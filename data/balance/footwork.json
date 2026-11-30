@@ -1,0 +1,45 @@
+{
+  "_comment": "Procedural leg and footwork animation (issue #14, spec docs/specs/boxer-footwork.md). ANIMATION ONLY: no value here changes timing, reach, damage, walk speed or any rule; the fight rules stay in player-moves.json. All values are GAMEPLAY ABSTRACTION tuning values, not measured boxing data. H = that fighter's height, W = that fighter's width (same meaning as fighters.json body). Frame counts are physics ticks (60 = 1 second). Values are written for orthodox; southpaw is the mirror (L/R roles swap, boxer-sideways offsets and foot yaw flip sign) with the same numbers. The developer may tune within about 30 percent so it reads well from the side-on camera, in both stances, and records final values here.",
+  "idle": {
+    "_comment": "Idle bounce: the hips rise and fall together so the knees flex (feet stay planted). Drop is 0 at tick 0 and peaks at half the period. 36 ticks = 0.6 s. opponentPhaseOffsetFrames shifts the idle opponent's bounce so the two boxers are not in lockstep (18 = half a period).",
+    "bounceH": 0.012,
+    "bouncePeriodFrames": 36,
+    "opponentPhaseOffsetFrames": 18
+  },
+  "step": {
+    "_comment": "Shuffle step while walking. One cycle = both feet each take one step and the root moves cycleDistanceM (0.6 m = about 2.7 cycles per second at 1.6 m/s; a calmer cadence than 0.4 m). The stride phase advances by distance walked, so cadence follows walk speed (also the slower guard walk). Moving forward the lead foot steps first and the rear foot follows; moving back the rear foot steps first. maxGapWideningM caps how much the stance gap opens mid-step (0 < it <= cycleDistanceM): each foot swings for share w = cycleDistanceM / (cycleDistanceM + maxGapWideningM) of the cycle, so the two swings overlap. The planted foot stays fixed in the world; the swinging foot lifts liftH x H at the middle of its step (small, a slide rather than a hop). walkBobH = hip drop twice per cycle while stepping; 0 because sliding with bent knees is taught while travelling (may be raised if it reads dead). settleFrames = ticks to ease both feet back to the built stance after walking stops (8 = 0.13 s). All are GAMEPLAY ABSTRACTION tuning values (no source gives step length or cadence).",
+    "cycleDistanceM": 0.6,
+    "maxGapWideningM": 0.25,
+    "liftH": 0.03,
+    "walkBobH": 0,
+    "settleFrames": 8
+  },
+  "guard": {
+    "_comment": "Held guard: the stance sinks by crouchH x H (blends with the guard raise) and the idle bounce shrinks to bounceShare of its size.",
+    "crouchH": 0.02,
+    "bounceShare": 0.4
+  },
+  "jab": {
+    "_comment": "Weight moves onto the lead leg at full jab blend: hips shift toward the opponent by hipShiftForwardH x H and drop by hipDropH x H (lead knee bends). Both feet stay planted.",
+    "hipShiftForwardH": 0.02,
+    "hipDropH": 0.015
+  },
+  "cross": {
+    "_comment": "At full cross blend the rear foot pivots about its ball: yaw rearFootPivotDeg toward the opponent (sign follows stance), heel lifts rearHeelLiftDeg (small: the real rear heel pivots close to the floor); the pelvis turns by hipTurnShare x visual.crossTorsoTurnDeg (player-moves.json) the same way as the torso; hips shift forward and drop a little. The lead foot stays flat and planted.",
+    "hipShiftForwardH": 0.015,
+    "hipDropH": 0.01,
+    "rearFootPivotDeg": 40,
+    "rearHeelLiftDeg": 10,
+    "hipTurnShare": 0.6
+  },
+  "smoothing": {
+    "_comment": "Playtest fix (PR #15): pose pieces must not snap, e.g. a slip holding a sideways hip shift then a cross. The sideways hip shift, forward hip shift, pelvis yaw, rear-foot yaw and heel lift each move toward their target by at most (that channel's full-scale value / transitionFrames) per tick, so a full swing takes transitionFrames ticks (12 = 0.2 s). The full-scale values are slip.hipShiftSideW, jab/cross hipShiftForwardH (the larger), cross.hipTurnShare x visual.crossTorsoTurnDeg, cross.rearFootPivotDeg, cross.rearHeelLiftDeg. Swinging from one slip side to the other is twice the distance, so it takes about 2 x transitionFrames. Hip drop and the idle bounce are NOT smoothed (they are already smooth and the head height rule depends on them). ANIMATION ONLY: no gameplay timing changes. Tune about 8 to 20 so it reads smooth but not laggy. PLAYTEST FIX ROUND 2: upperBodyFrames does the same for the upper-body lean (torso, shoulders, head, neck, face): slip yaw, slip roll, slip dip and the cross torso turn each move toward their target by at most (that channel's full-scale swing / upperBodyFrames) per tick. Full-scale swings: yaw = visual.crossTorsoTurnDeg + visual.slipTurnDeg (slip turn to the opposite-turning cross), roll = 2 x visual.slipLeanDeg (slip side flip), dip = visual.slipHeadDropH - slip.hipDropH (fraction of H). It is a separate, faster key because a punch startup is short: upperBodyFrames MUST stay <= the smaller startupFrames of jab and cross in player-moves.json (jab = 6), so the lean reaches the punch pose by the contact tick even when a slip is cancelled into the punch on the first recovery tick. Shipped 5 leaves one tick of margin; tune 4 to 6. Glove extension, the arm solve and the Core PoseBlend are NOT smoothed (they define contact).",
+    "transitionFrames": 12,
+    "upperBodyFrames": 5
+  },
+  "slip": {
+    "_comment": "At full slip blend the hips shift sideways toward the slip side (boxer's own side, NOT mirrored by stance) by hipShiftSideW x W and drop by hipDropH x H (the knee on that side bends more). The existing upper-body dip is reduced by hipDropH so the total head drop still equals visual.slipHeadDropH (player-moves.json). Feet stay planted.",
+    "hipShiftSideW": 0.15,
+    "hipDropH": 0.04
+  }
+}

@@ -10,6 +10,19 @@ internal static class TestData
     public static string MovesText() =>
         File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "player-moves.json"));
 
+    public static string FootworkText() =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "footwork.json"));
+
+    public static FootworkTuning Footwork() => FootworkTuning.Parse(FootworkText());
+
+    /// <summary>The shipped footwork text with one edit applied to the parsed tree.</summary>
+    public static string FootworkEdited(Action<JsonNode> edit)
+    {
+        var root = JsonNode.Parse(FootworkText())!;
+        edit(root);
+        return root.ToJsonString();
+    }
+
     public static FighterRoster Roster() => FighterRosterTests.Shipped();
 
     public static MoveSet Moves()

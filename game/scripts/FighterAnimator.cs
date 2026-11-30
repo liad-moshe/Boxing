@@ -53,26 +53,27 @@ public sealed class FighterAnimator
         _right = new Arm(root, "R");
     }
 
-    public void Apply(PoseBlend pose)
+    /// <param name="pose">Guard, punch and slip amounts.</param>
+    /// <param name="upperOffset">Translation the whole upper body rides with (hip drop and shift from footwork); zero when footwork is off.</param>
+    /// <param name="smoothedLean">Smoothed upper-body lean from footwork (slip dip already net of the hips' share); null when footwork is off, then the raw blend is used as on main.</param>
+    public void Apply(PoseBlend pose, Vector3 upperOffset = default, UpperBodyPose? smoothedLean = null)
     {
-        if (pose == default)
+        var lean = smoothedLean ?? UpperBodyLean.Raw(pose, _moves.Visual, 0.0);
+        if (pose == default && upperOffset == Vector3.Zero && lean == default)
         {
             Restore();
             return;
         }
 
-        var v = _moves.Visual;
         var fwd = new Vector3(_facing, 0f, 0f);
 
         // Upper-body transform: dip, then lean about the facing axis, then turn about the vertical (spine) axis.
-        var slip = (float)pose.Slip;
-        var slipSign = pose.SlipSide == EvadeSide.Right ? 1f : pose.SlipSide == EvadeSide.Left ? -1f : 0f;
-        var yaw = Mathf.DegToRad(((float)v.CrossTorsoTurnDeg * (float)pose.TorsoTurn) + ((float)v.SlipTurnDeg * slip * slipSign));
-        var roll = Mathf.DegToRad((float)v.SlipLeanDeg * slip * slipSign * _facing);
+        var yaw = Mathf.DegToRad((float)lean.YawDeg);
+        var roll = Mathf.DegToRad((float)lean.RollDeg * _facing);
         var rotation = new Basis(Vector3.Right, roll) * new Basis(Vector3.Up, yaw);
         var pivot = new Vector3(0f, _pivotY, 0f);
-        var dip = new Vector3(0f, -(float)v.SlipHeadDropH * _height * slip, 0f);
-        var upper = new Transform3D(rotation, pivot + dip - (rotation * pivot));
+        var dip = new Vector3(0f, -(float)lean.DipH * _height, 0f);
+        var upper = new Transform3D(Basis.Identity, upperOffset) * new Transform3D(rotation, pivot + dip - (rotation * pivot));
 
         foreach (var (node, home) in _upper)
         {
@@ -138,7 +139,7 @@ public sealed class FighterAnimator
     private static Vec3 ToVec(Vector3 v) => new(v.X, v.Y, v.Z);
 
     /// <summary>A cylinder limb from <paramref name="from"/> to <paramref name="to"/>, stretched along its own axis from its built length.</summary>
-    private static Transform3D Limb(Vector3 from, Vector3 to, float restLength)
+    internal static Transform3D Limb(Vector3 from, Vector3 to, float restLength)
     {
         var dir = to - from;
         var length = dir.Length();

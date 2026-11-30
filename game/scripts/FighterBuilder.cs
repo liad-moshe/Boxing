@@ -66,14 +66,35 @@ public static class FighterBuilder
         }
 
         // Shorts and waistband.
-        var hipWidth = W("torsoWidthW") * 0.95f;
-        var shortsDepth = W("torsoDepthW") * 1.15f;
-        root.AddChild(Part("Shorts", new BoxMesh { Size = new Vector3(shortsDepth, shortsH, hipWidth) }, ToColor(look.TrunksColor), new Vector3(0f, hipY, 0f)));
-        root.AddChild(Part("Waistband", new BoxMesh { Size = new Vector3(shortsDepth + 0.01f, bandH, hipWidth + 0.01f) }, ToColor(look.WaistbandColor), new Vector3(0f, shortsTop - (bandH * 0.5f), 0f)));
-
-        // Torso: tapered (wide shoulders, narrower waist), a cylinder scaled to an ellipse.
+        // Rounded (elliptical) and slightly flared: just wide enough to cover both thighs at the hem, and no wider than the torso needs at
+        // the waist. The band overlaps the torso's bottom plane and swallows the top of the shorts, so no two faces are ever coplanar
+        // (coplanar faces z-fight = the flicker the client saw on the old boxes).
         var shoulderHalf = W("shoulderSpanW") * (float)look.ShoulderScale * 0.5f;
         var waistHalf = Math.Min(shoulderHalf, W("torsoWidthW") * 0.5f * 0.8f);
+        var bandHalfWidth = waistHalf * 1.03f;
+        var bandHalfDepth = W("torsoDepthW") * 0.5f * 1.03f;
+        var hemHalfWidth = Math.Max(hipHalf + (legRadius * 1.05f), bandHalfWidth * 1.03f);
+        var hemHalfDepth = bandHalfDepth * 1.05f;
+        var shortsLength = shortsH * 0.85f;
+        var shortsMid = shortsTop - (bandH * 0.5f) - (shortsLength * 0.5f);
+        var shorts = Part(
+            "Shorts",
+            new CylinderMesh { TopRadius = 0.88f, BottomRadius = 1f, Height = shortsLength, RadialSegments = 24 },
+            ToColor(look.TrunksColor),
+            new Vector3(0f, shortsMid, 0f));
+        shorts.Scale = new Vector3(hemHalfDepth, 1f, hemHalfWidth);
+        root.AddChild(shorts);
+
+        var bandHeight = bandH + 0.003f;
+        var band = Part(
+            "Waistband",
+            new CylinderMesh { TopRadius = 1f, BottomRadius = 1f, Height = bandHeight, RadialSegments = 24 },
+            ToColor(look.WaistbandColor),
+            new Vector3(0f, shortsTop - (bandHeight * 0.5f), 0f));
+        band.Scale = new Vector3(bandHalfDepth, 1f, bandHalfWidth);
+        root.AddChild(band);
+
+        // Torso: tapered (wide shoulders, narrower waist), a cylinder scaled to an ellipse.
         var torso = Part(
             "Torso",
             new CylinderMesh { TopRadius = 1f, BottomRadius = waistHalf / shoulderHalf, Height = torsoH, RadialSegments = 24 },
