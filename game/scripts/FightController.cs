@@ -16,6 +16,11 @@ public partial class FightController : Node
     private Stance _stance;
     private Node3D _playerRoot = null!;
     private FighterAnimator _animator = null!;
+    private FighterFootwork _footwork = null!;
+    private float _slipDipReductionH;
+    private double _lastX;
+    private int _tick;
+    private bool _footworkShown;
     private ContactBanner _banner = null!;
     private Label _contactLabel = null!;
     private Label _hintLabel = null!;
@@ -29,13 +34,19 @@ public partial class FightController : Node
     /// <summary>The controls hint label at the bottom of the screen.</summary>
     public Label HintLabel => _hintLabel;
 
+    /// <summary>The tick number the footwork bounce used on the last physics tick (smoke and tests).</summary>
+    public int LastFootworkTick { get; private set; }
+
     /// <summary>Call before adding the node to the tree.</summary>
-    public void Setup(Node3D playerRoot, FighterDef player, FighterRoster roster, MoveSet moves, Stance stance)
+    public void Setup(Node3D playerRoot, FighterDef player, FighterRoster roster, MoveSet moves, Stance stance, FootworkTuning footwork)
     {
+        _footwork = new FighterFootwork(playerRoot, player, roster, moves, footwork, stance, 1f);
+        _slipDipReductionH = (float)footwork.Slip.HipDropH;
         _moves = moves;
         _stance = stance;
         _playerRoot = playerRoot;
         Fighter = new PlayerFighter(moves, roster.PlayerX, roster.OpponentX);
+        _lastX = Fighter.X;
         _banner = new ContactBanner(moves.ContactTextFrames);
         _animator = new FighterAnimator(playerRoot, player, roster, moves, 1f, stance);
     }
@@ -85,7 +96,29 @@ public partial class FightController : Node
         position.X = (float)Fighter.X;
         _playerRoot.Position = position;
 
-        _animator.Apply(PoseBlend.From(Fighter, _moves, _stance));
+        // Footwork is animation only: it reads the fighter's state and distance walked, and never feeds back into the fight.
+        var blend = PoseBlend.From(Fighter, _moves, _stance);
+        var walked = Fighter.X - _lastX;
+        _lastX = Fighter.X;
+        LastFootworkTick = _tick;
+        if (FootworkSwitch.Enabled)
+        {
+            var offset = _footwork.Tick(walked, blend, _tick);
+            _footworkShown = true;
+            _animator.Apply(blend, offset, _slipDipReductionH);
+        }
+        else
+        {
+            if (_footworkShown)
+            {
+                _footwork.Restore();
+                _footworkShown = false;
+            }
+
+            _animator.Apply(blend);
+        }
+
+        _tick++;
 
         _contactLabel.Text = _banner.Text;
         _contactLabel.Visible = _banner.IsVisible;

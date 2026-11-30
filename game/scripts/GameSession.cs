@@ -10,8 +10,11 @@ public static class GameSession
 
     public const string MovesPath = "res://data/balance/player-moves.json";
 
+    public const string FootworkPath = "res://data/balance/footwork.json";
+
     private static FighterRoster? _roster;
     private static MoveSet? _moves;
+    private static FootworkTuning? _footwork;
 
     public static string? PlayerId { get; set; }
 
@@ -27,6 +30,9 @@ public static class GameSession
 
     /// <summary>The player's move data, loaded once; validated against the ring positions of the roster.</summary>
     public static MoveSet Moves => _moves ??= MoveSet.Parse(FileAccess.GetFileAsString(MovesPath), Roster.PlayerX, Roster.OpponentX);
+
+    /// <summary>The footwork animation tuning, loaded once (animation only; changes no rule).</summary>
+    public static FootworkTuning Footwork => _footwork ??= FootworkTuning.Parse(FileAccess.GetFileAsString(FootworkPath));
 
     public static void Clear()
     {

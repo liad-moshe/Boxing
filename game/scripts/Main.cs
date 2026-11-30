@@ -61,8 +61,14 @@ public partial class Main : Node3D
 
         // The ring is the fight: the player's boxer is controllable from the first physics tick; the opponent stays idle.
         var fight = new FightController { Name = "Fight" };
-        fight.Setup(playerRoot, player, roster, moves, playerStance);
+        var footwork = GameSession.Footwork;
+        fight.Setup(playerRoot, player, roster, moves, playerStance, footwork);
         AddChild(fight);
+
+        // The idle opponent only bounces in place (footwork animation); it has no other behaviour yet.
+        var opponentController = new OpponentController { Name = "OpponentFootwork" };
+        opponentController.Setup(GetNode<Node3D>("OpponentFighter"), opponent, roster, moves, footwork, opponentStance);
+        AddChild(opponentController);
     }
 
     public override void _Process(double delta)

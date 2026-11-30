@@ -24,6 +24,9 @@ public partial class Smoke : Node
     {
         try
         {
+            // The pose checks of player-controls.md compare against the built stance, so they run with footwork off
+            // (identical to before issue #14). FootworkScript switches it on for its own checks.
+            FootworkSwitch.Enabled = false;
             var scene = GD.Load<PackedScene>(MainScenePath);
             if (scene is null)
             {
@@ -84,6 +87,11 @@ public partial class Smoke : Node
 
         try
         {
+            if (_legWatch.Count > 0)
+            {
+                CheckLegsNow();
+            }
+
             _frames++;
             if (_frames < FramesToRun || _scriptStarted)
             {

@@ -44,6 +44,9 @@ public partial class Smoke
             await StanceScript(Stance.Southpaw, walkClose: true);
             GameSession.Clear();
 
+            // Issue #14: footwork on (the checks above ran with it off).
+            await FootworkScript();
+
             Expect(_turnSize.ContainsKey(Stance.Orthodox) && _turnSize.ContainsKey(Stance.Southpaw), "cross torso turn was not measured for both stances");
             Expect(
                 Math.Abs(_turnSize[Stance.Orthodox] - _turnSize[Stance.Southpaw]) <= 0.05f * _turnSize[Stance.Orthodox],

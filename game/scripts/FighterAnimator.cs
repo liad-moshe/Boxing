@@ -53,9 +53,12 @@ public sealed class FighterAnimator
         _right = new Arm(root, "R");
     }
 
-    public void Apply(PoseBlend pose)
+    /// <param name="pose">Guard, punch and slip amounts.</param>
+    /// <param name="upperOffset">Translation the whole upper body rides with (hip drop and shift from footwork); zero when footwork is off.</param>
+    /// <param name="slipDipReductionH">Fraction of H taken off the slip dip because the hips already sank that much; zero when footwork is off.</param>
+    public void Apply(PoseBlend pose, Vector3 upperOffset = default, float slipDipReductionH = 0f)
     {
-        if (pose == default)
+        if (pose == default && upperOffset == Vector3.Zero)
         {
             Restore();
             return;
@@ -71,8 +74,8 @@ public sealed class FighterAnimator
         var roll = Mathf.DegToRad((float)v.SlipLeanDeg * slip * slipSign * _facing);
         var rotation = new Basis(Vector3.Right, roll) * new Basis(Vector3.Up, yaw);
         var pivot = new Vector3(0f, _pivotY, 0f);
-        var dip = new Vector3(0f, -(float)v.SlipHeadDropH * _height * slip, 0f);
-        var upper = new Transform3D(rotation, pivot + dip - (rotation * pivot));
+        var dip = new Vector3(0f, -((float)v.SlipHeadDropH - slipDipReductionH) * _height * slip, 0f);
+        var upper = new Transform3D(Basis.Identity, upperOffset) * new Transform3D(rotation, pivot + dip - (rotation * pivot));
 
         foreach (var (node, home) in _upper)
         {
@@ -138,7 +141,7 @@ public sealed class FighterAnimator
     private static Vec3 ToVec(Vector3 v) => new(v.X, v.Y, v.Z);
 
     /// <summary>A cylinder limb from <paramref name="from"/> to <paramref name="to"/>, stretched along its own axis from its built length.</summary>
-    private static Transform3D Limb(Vector3 from, Vector3 to, float restLength)
+    internal static Transform3D Limb(Vector3 from, Vector3 to, float restLength)
     {
         var dir = to - from;
         var length = dir.Length();
