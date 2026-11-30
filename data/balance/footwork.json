@@ -1,0 +1,39 @@
+{
+  "_comment": "Procedural leg and footwork animation (issue #14, spec docs/specs/boxer-footwork.md). ANIMATION ONLY: no value here changes timing, reach, damage, walk speed or any rule; the fight rules stay in player-moves.json. All values are GAMEPLAY ABSTRACTION tuning values, not measured boxing data. H = that fighter's height, W = that fighter's width (same meaning as fighters.json body). Frame counts are physics ticks (60 = 1 second). Values are written for orthodox; southpaw is the mirror (L/R roles swap, boxer-sideways offsets and foot yaw flip sign) with the same numbers. The developer may tune within about 30 percent so it reads well from the side-on camera, in both stances, and records final values here.",
+  "idle": {
+    "_comment": "Idle bounce: the hips rise and fall together so the knees flex (feet stay planted). Drop is 0 at tick 0 and peaks at half the period. 36 ticks = 0.6 s. opponentPhaseOffsetFrames shifts the idle opponent's bounce so the two boxers are not in lockstep (18 = half a period).",
+    "bounceH": 0.012,
+    "bouncePeriodFrames": 36,
+    "opponentPhaseOffsetFrames": 18
+  },
+  "step": {
+    "_comment": "Shuffle step while walking. One cycle = both feet each take one step and the root moves cycleDistanceM; the stride phase advances by distance walked, so cadence follows walk speed (also the slower guard walk). Moving forward the lead foot steps first and the rear foot follows; moving back the rear foot steps first. The planted foot stays fixed in the world; the swinging foot lifts liftH x H at the middle of its step. walkBobH = hip drop twice per cycle while stepping. settleFrames = ticks to ease both feet back to the built stance after walking stops (8 = 0.13 s).",
+    "cycleDistanceM": 0.4,
+    "liftH": 0.04,
+    "walkBobH": 0.012,
+    "settleFrames": 8
+  },
+  "guard": {
+    "_comment": "Held guard: the stance sinks by crouchH x H (blends with the guard raise) and the idle bounce shrinks to bounceShare of its size.",
+    "crouchH": 0.02,
+    "bounceShare": 0.4
+  },
+  "jab": {
+    "_comment": "Weight moves onto the lead leg at full jab blend: hips shift toward the opponent by hipShiftForwardH x H and drop by hipDropH x H (lead knee bends). Both feet stay planted.",
+    "hipShiftForwardH": 0.02,
+    "hipDropH": 0.015
+  },
+  "cross": {
+    "_comment": "At full cross blend the rear foot pivots about its ball: yaw rearFootPivotDeg toward the opponent (sign follows stance), heel lifts rearHeelLiftDeg; the pelvis turns by hipTurnShare x visual.crossTorsoTurnDeg (player-moves.json) the same way as the torso; hips shift forward and drop a little. The lead foot stays flat and planted.",
+    "hipShiftForwardH": 0.015,
+    "hipDropH": 0.01,
+    "rearFootPivotDeg": 40,
+    "rearHeelLiftDeg": 30,
+    "hipTurnShare": 0.6
+  },
+  "slip": {
+    "_comment": "At full slip blend the hips shift sideways toward the slip side (boxer's own side, NOT mirrored by stance) by hipShiftSideW x W and drop by hipDropH x H (the knee on that side bends more). The existing upper-body dip is reduced by hipDropH so the total head drop still equals visual.slipHeadDropH (player-moves.json). Feet stay planted.",
+    "hipShiftSideW": 0.15,
+    "hipDropH": 0.04
+  }
+}

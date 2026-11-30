@@ -1,1 +1,2 @@
 - 2026-11-30 intake: route table (mechanic, trimmed), awaiting G1
+- 2026-11-30 game-designer: DONE — docs/specs/boxer-footwork.md + data/balance/footwork.json; 3 questions (opponent bounce, cadence, 2cm bob)
