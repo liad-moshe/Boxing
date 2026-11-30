@@ -1,3 +1,4 @@
 - 2026-11-30 intake: route table (mechanic, trimmed), awaiting G1
 - 2026-11-30 game-designer: DONE — docs/specs/boxer-footwork.md + data/balance/footwork.json; 3 questions (opponent bounce, cadence, 2cm bob)
 - 2026-11-30 boxing-consultant: DONE — work/14/boxing-review.md, docs/boxing/footwork.md; 4 CHANGE (bounce wording, walkBobH, gap width, rearHeelLiftDeg), ESCALATE game-designer for cadence vs gap trade-off
+- 2026-11-30 game-designer (rev): DONE — spec revised per boxing review (cycleDistanceM 0.6, maxGapWideningM 0.25, walkBobH 0, rearHeelLiftDeg 10); awaiting G2

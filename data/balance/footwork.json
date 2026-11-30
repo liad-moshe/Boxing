@@ -7,10 +7,11 @@
     "opponentPhaseOffsetFrames": 18
   },
   "step": {
-    "_comment": "Shuffle step while walking. One cycle = both feet each take one step and the root moves cycleDistanceM; the stride phase advances by distance walked, so cadence follows walk speed (also the slower guard walk). Moving forward the lead foot steps first and the rear foot follows; moving back the rear foot steps first. The planted foot stays fixed in the world; the swinging foot lifts liftH x H at the middle of its step. walkBobH = hip drop twice per cycle while stepping. settleFrames = ticks to ease both feet back to the built stance after walking stops (8 = 0.13 s).",
-    "cycleDistanceM": 0.4,
-    "liftH": 0.04,
-    "walkBobH": 0.012,
+    "_comment": "Shuffle step while walking. One cycle = both feet each take one step and the root moves cycleDistanceM (0.6 m = about 2.7 cycles per second at 1.6 m/s; a calmer cadence than 0.4 m). The stride phase advances by distance walked, so cadence follows walk speed (also the slower guard walk). Moving forward the lead foot steps first and the rear foot follows; moving back the rear foot steps first. maxGapWideningM caps how much the stance gap opens mid-step (0 < it <= cycleDistanceM): each foot swings for share w = cycleDistanceM / (cycleDistanceM + maxGapWideningM) of the cycle, so the two swings overlap. The planted foot stays fixed in the world; the swinging foot lifts liftH x H at the middle of its step (small, a slide rather than a hop). walkBobH = hip drop twice per cycle while stepping; 0 because sliding with bent knees is taught while travelling (may be raised if it reads dead). settleFrames = ticks to ease both feet back to the built stance after walking stops (8 = 0.13 s). All are GAMEPLAY ABSTRACTION tuning values (no source gives step length or cadence).",
+    "cycleDistanceM": 0.6,
+    "maxGapWideningM": 0.25,
+    "liftH": 0.03,
+    "walkBobH": 0,
     "settleFrames": 8
   },
   "guard": {
@@ -24,11 +25,11 @@
     "hipDropH": 0.015
   },
   "cross": {
-    "_comment": "At full cross blend the rear foot pivots about its ball: yaw rearFootPivotDeg toward the opponent (sign follows stance), heel lifts rearHeelLiftDeg; the pelvis turns by hipTurnShare x visual.crossTorsoTurnDeg (player-moves.json) the same way as the torso; hips shift forward and drop a little. The lead foot stays flat and planted.",
+    "_comment": "At full cross blend the rear foot pivots about its ball: yaw rearFootPivotDeg toward the opponent (sign follows stance), heel lifts rearHeelLiftDeg (small: the real rear heel pivots close to the floor); the pelvis turns by hipTurnShare x visual.crossTorsoTurnDeg (player-moves.json) the same way as the torso; hips shift forward and drop a little. The lead foot stays flat and planted.",
     "hipShiftForwardH": 0.015,
     "hipDropH": 0.01,
     "rearFootPivotDeg": 40,
-    "rearHeelLiftDeg": 30,
+    "rearHeelLiftDeg": 10,
     "hipTurnShare": 0.6
   },
   "slip": {

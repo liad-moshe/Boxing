@@ -31,14 +31,15 @@ Called once per physics tick per boxer (player and opponent), pure and determini
 - At rest (idle tick 0, no walking, no pose) the output is all zero: the built stance.
 
 ### Idle bounce
-Free-running. The hips drop by `idle.bounceH` x H following a smooth cycle: drop 0 at tick 0, peak at half of `idle.bouncePeriodFrames`, back to 0 at the full period. Feet stay planted; the knees flex because the hips move. The whole upper body (head, torso, arms, gloves) rides with the hips. The opponent bounces too (nothing else about it changes); its cycle starts `idle.opponentPhaseOffsetFrames` ticks later than the player's.
+Bounce is a visual style, not a boxing rule: some schools teach rising and dropping on the balls of the feet, others teach sliding with bent knees and no hopping [S3][S1]. The game uses the bounce while standing and sliding steps while travelling (see Walking). Free-running. The hips drop by `idle.bounceH` x H following a smooth cycle: drop 0 at tick 0, peak at half of `idle.bouncePeriodFrames`, back to 0 at the full period. Feet stay planted; the knees flex because the hips move. The whole upper body (head, torso, arms, gloves) rides with the hips. The opponent bounces too (nothing else about it changes); its cycle starts `idle.opponentPhaseOffsetFrames` ticks later than the player's.
 
 ### Walking (shuffle step)
 - A stride phase u in [0,1) advances by distance walked divided by `step.cycleDistanceM`, so cadence follows the real walk speed (slower while guarding) and a stationary boxer does not step.
-- **Forward:** first half of the cycle the lead foot swings, second half the rear foot swings. **Backward:** the rear foot swings first, then the lead foot. This keeps the feet apart (the stance spread never closes).
-- Root-relative foot offsets (d = `step.cycleDistanceM`, direction sign s = +1 forward, -1 back). The **first-moving foot** (lead going forward, rear going back) swings during u 0 to 0.5: its offset goes linearly 0 to s x d/2; during u 0.5 to 1 it is planted and its offset goes linearly s x d/2 back to 0 (the root carries it). The **second foot** is planted during u 0 to 0.5, its offset going linearly 0 to -s x d/2, then swings during u 0.5 to 1 from -s x d/2 back to 0. Consequence, and the rule that stops foot sliding: **a planted foot stays fixed in world space while the root moves** (exactly, within rounding).
-- A swinging foot lifts by `step.liftH` x H, smoothly, peaking at the middle of its swing (u = 0.25 for the first foot, 0.75 for the second) and zero at both ends; a planted foot has lift 0.
-- Hip drop while stepping follows `step.walkBobH` x H twice per cycle (lowest as each foot lands). The idle bounce blends out as walking starts and back in as it ends.
+- **Forward:** the lead foot starts swinging first and the rear foot finishes last. **Backward:** the rear foot swings first, then the lead foot. This keeps the feet apart (the stance spread never closes) [S3][S1][S2].
+- **Design decision (cadence versus gap width).** Each foot travels d = `step.cycleDistanceM` in the world per cycle, so at the full walk speed the cycle rate is speed / d. A short step means a fast, busy shuffle (d 0.4 m would be 4 cycles per second); a long step calms it but, if the feet alternate, opens the stance by d, which the coach manuals call too wide [S1][S2][S3]. The review found no sourced step length or cadence, so both are tuning values. Choice: **calm the cadence with d = 0.6 m (about 2.7 cycles per second at 1.6 m/s) and cap the mid-step stance widening at `step.maxGapWideningM` = 0.25 m by letting the two swings overlap in time.** Reasoning: a busy 4 per second shuffle looks nervous on screen, and an uncapped 0.6 m gap would be more than the stance width; the cap keeps the stance close to its built spread at every moment while the cadence stays readable. The cost is a short moment where both feet are slightly off the floor, so the lift is kept small (`step.liftH`).
+- **Swing windows.** Let g = `step.maxGapWideningM` and w = d / (d + g) (the share of the cycle each foot spends swinging; 0.5 < w <= 1). The **first-moving foot** (lead going forward, rear going back) swings during u in [0, w]; the **second foot** swings during u in [1 - w, 1]. The windows overlap in [1 - w, w]. Each foot's step progress is linear in its window: s1(u) = min(u / w, 1) and s2(u) = clamp((u - (1 - w)) / w, 0, 1). With direction sign s = +1 forward, -1 back, root-relative offsets are: first foot = s x d x (s1(u) - u), second foot = s x d x (s2(u) - u). Both are 0 at u = 0 and u = 1. Consequences: a planted foot (outside its window) stays **fixed in world space while the root moves** (exactly, within rounding), which is the rule that stops foot sliding; the first foot is always at least as far along as the second, so the feet never cross; and the stance gap widening, d x (s1 - s2), peaks at u = 1 - w at exactly g and returns to 0 at u = 1.
+- A swinging foot lifts by `step.liftH` x H, smoothly (sine shape), peaking at the middle of its own swing window (u = w / 2 for the first foot, u = 1 - w / 2 for the second) and zero at both ends; a planted foot has lift 0. Feet slide low rather than hop [S1][S2].
+- No hip bob while stepping: `step.walkBobH` is 0, because the manuals teach sliding with bent knees while travelling, not bouncing [S1]. The key stays so it can be tuned (hip drop would follow `step.walkBobH` x H twice per cycle, lowest as each foot lands). The idle bounce blends out as walking starts and back in as it ends.
 - **Settle:** when walking stops mid-cycle, both feet ease back to the built stance over `step.settleFrames` ticks (linear blend of the offsets and lifts to zero), then u resets to 0. If walking resumes during the settle, the blend reverses at the same rate. This is the only place a foot may slide on the floor.
 - Feet never go below the floor and never cross each other.
 
@@ -49,7 +50,7 @@ Over the existing guard raise blend the hips sink by `guard.crouchH` x H; the id
 At jab blend b the hips shift toward the opponent by `jab.hipShiftForwardH` x H x b and drop by `jab.hipDropH` x H x b (the lead knee flexes, weight onto the lead leg). Both feet stay planted. Same size in both stances (the lead leg is the left in orthodox, the right in southpaw).
 
 ### Cross
-At cross blend b: the **rear** foot yaws by `cross.rearFootPivotDeg` x b toward the opponent and its heel lifts by `cross.rearHeelLiftDeg` x b (the foot rotates about its ball, so the ankle rises a little); the pelvis yaws by `cross.hipTurnShare` x `visual.crossTorsoTurnDeg` x b in the same direction as the torso turn (`PoseBlend.TorsoTurn`); the hips shift forward by `cross.hipShiftForwardH` x H x b and drop by `cross.hipDropH` x H x b. The lead foot stays flat and planted. The hip joints follow the pelvis yaw so the legs stay attached.
+At cross blend b: the **rear** foot yaws by `cross.rearFootPivotDeg` x b toward the opponent and its heel lifts by `cross.rearHeelLiftDeg` x b (the foot rotates about its ball, so the ankle rises a little; the value is small because the real rear heel pivots close to the floor [S1][S3]); the pelvis yaws by `cross.hipTurnShare` x `visual.crossTorsoTurnDeg` x b in the same direction as the torso turn (`PoseBlend.TorsoTurn`); the hips shift forward by `cross.hipShiftForwardH` x H x b and drop by `cross.hipDropH` x H x b. The lead foot stays flat and planted. The hip joints follow the pelvis yaw so the legs stay attached.
 
 ### Slips
 At slip blend b toward the boxer's own side: hips shift sideways toward that side by `slip.hipShiftSideW` x W x b and drop by `slip.hipDropH` x H x b (the knee on that side bends more). The existing upper-body dip is reduced by `slip.hipDropH` x H x b so the total head drop at full slip still equals `visual.slipHeadDropH` (head height unchanged by this task, within 1 cm). Both feet stay planted.
@@ -64,7 +65,7 @@ Footwork moves the whole upper body by up to a few centimetres, so the existing 
 Core ones (AC1 to AC13) are xUnit tests in `tests/Core.Tests` using the shipped `footwork.json` text. AC14 to AC20 are smoke-scene checks (headless, scripted input as in `SmokeFight`) or the playtest. "Both stances" means once as Orthodox and once as Southpaw. d, H and W are the values from `footwork.json` and `fighters.json`.
 
 **Data**
-- AC1. **Given** the shipped `data/balance/footwork.json`, **when** parsed, **then** it yields every key listed in the Balance values section with the shipped numbers; **and given** a copy with a missing key, a non-positive `bouncePeriodFrames`, `cycleDistanceM` or `settleFrames`, a negative offset or amplitude, or `bounceShare` or `hipTurnShare` outside 0..1, **when** parsed, **then** it throws and the message names the bad key.
+- AC1. **Given** the shipped `data/balance/footwork.json`, **when** parsed, **then** it yields every key listed in the Balance values section with the shipped numbers; **and given** a copy with a missing key, a non-positive `bouncePeriodFrames`, `cycleDistanceM`, `maxGapWideningM` or `settleFrames`, a `maxGapWideningM` larger than `cycleDistanceM`, a negative offset or amplitude (`walkBobH` of 0 is valid), or `bounceShare` or `hipTurnShare` outside 0..1, **when** parsed, **then** it throws and the message names the bad key.
 - AC2. **Given** the change is complete, **when** `data/balance/player-moves.json` and all existing tests are checked, **then** the file is unchanged from main and every existing unit test still passes untouched (no gameplay or balance change).
 
 **Idle bounce**
@@ -72,9 +73,9 @@ Core ones (AC1 to AC13) are xUnit tests in `tests/Core.Tests` using the shipped 
 - AC4. **Given** the guard blend at 1, **when** the idle bounce is at its peak, **then** hip drop equals `guard.crouchH + idle.bounceH x guard.bounceShare` (within 1e-9); **given** blend 0.5, **then** the guard terms are half of those.
 
 **Walking**
-- AC5. **Given** a boxer at rest, **when** it walks forward exactly `step.cycleDistanceM` in any number of ticks (equal or unequal steps), **then** the feet offsets are zero again (the cycle completes); **and when** it has walked a quarter cycle (u = 0.25), **then** the lead foot offset is d/4 and its lift equals `step.liftH` (within 1e-9) while the rear foot offset is -d/4 with lift 0; **and at** u = 0.5 the lead offset is d/2 and the rear -d/2; **and at** u = 0.75 the rear foot lift equals `step.liftH` (all within 1e-9, in both stances with feet mapped by role).
-- AC6. **Given** a boxer walking forward at any speed, **when** every tick is checked, **then** the foot that is not swinging has a constant world position (root X + facing x its root-relative offset) within 1e-6 m for the whole time it is planted; **and** the same holds walking backward; **and** a foot's lift is 0 whenever it is planted.
-- AC7. **Given** forward walking, **then** the lead foot swings first and the rear second; **given** backward walking, **then** the rear foot swings first; **and** the feet never cross: the lead foot stays ahead of the rear foot in the facing direction for the whole cycle, in both directions and both stances. (The stance gap widens by d at u = 0.5 and returns to the built gap at u = 1; the developer checks the widest gap still looks right and the leg solve still reaches, AC16.)
+- AC5. **Given** a boxer at rest, with d, g, `liftH` from the file and w = d / (d + g), **when** it walks forward exactly `step.cycleDistanceM` in any number of ticks (equal or unequal steps), **then** the feet offsets are zero again (the cycle completes); **and at** every sampled u the lead foot offset equals d x (s1(u) - u) and the rear foot offset equals d x (s2(u) - u) (formulas in Walking, within 1e-9, both stances with feet mapped by role); **and at** u = w / 2 the lead foot lift equals `step.liftH` and at u = 1 - w / 2 the rear foot lift equals `step.liftH` (within 1e-9); **and** a foot's lift is 0 at u = 0 and u = 1.
+- AC6. **Given** a boxer walking forward at any speed, **when** every tick is checked, **then** the foot that is not swinging (u outside its swing window) has a constant world position (root X + facing x its root-relative offset) within 1e-6 m for the whole time it is planted; **and** the same holds walking backward; **and** a foot's lift is 0 whenever it is planted.
+- AC7. **Given** forward walking, **then** the lead foot starts swinging first and the rear finishes last; **given** backward walking, **then** the rear foot swings first; **and** the feet never cross: the lead foot stays ahead of the rear foot in the facing direction for the whole cycle, in both directions and both stances; **and** the stance gap widening (lead offset minus rear offset, forward walking) never exceeds `step.maxGapWideningM` + 1e-9, reaches it at u = 1 - w, and is 0 at u = 0 and u = 1 (the developer checks that the leg solve still reaches, AC16).
 - AC8. **Given** walking at guard speed (`guard.moveSpeedMultiplier` x walk speed) and at full speed over the same distance, **when** compared, **then** the poses at equal distance are identical (phase is by distance, not time).
 - AC9. **Given** a boxer that stops at any stride phase with no other input, **when** `step.settleFrames` ticks pass, **then** feet offsets and lifts are 0 within 1e-6 and the phase is 0; **and** during the settle the offsets move monotonically toward 0.
 - AC10. **Given** a boxer that is not moving (distance 0 every tick), **when** many ticks pass, **then** no foot offset ever becomes non-zero (it never steps in place).
@@ -95,30 +96,34 @@ Core ones (AC1 to AC13) are xUnit tests in `tests/Core.Tests` using the shipped 
 
 ## Balance values
 All numbers live in `data/balance/footwork.json` (new; shipped values already written). Specs and code never hard-code them.
-Pointer: `data/balance/footwork.json` -> `idle.bounceH`, `idle.bouncePeriodFrames`, `idle.opponentPhaseOffsetFrames`; `step.cycleDistanceM`, `step.liftH`, `step.walkBobH`, `step.settleFrames`; `guard.crouchH`, `guard.bounceShare`; `jab.hipShiftForwardH`, `jab.hipDropH`; `cross.hipShiftForwardH`, `cross.hipDropH`, `cross.rearFootPivotDeg`, `cross.rearHeelLiftDeg`, `cross.hipTurnShare`; `slip.hipShiftSideW`, `slip.hipDropH`.
+Pointer: `data/balance/footwork.json` -> `idle.bounceH`, `idle.bouncePeriodFrames`, `idle.opponentPhaseOffsetFrames`; `step.cycleDistanceM`, `step.maxGapWideningM`, `step.liftH`, `step.walkBobH`, `step.settleFrames`; `guard.crouchH`, `guard.bounceShare`; `jab.hipShiftForwardH`, `jab.hipDropH`; `cross.hipShiftForwardH`, `cross.hipDropH`, `cross.rearFootPivotDeg`, `cross.rearHeelLiftDeg`, `cross.hipTurnShare`; `slip.hipShiftSideW`, `slip.hipDropH`.
 Read-only references to existing data: `data/balance/player-moves.json` -> `visual.crossTorsoTurnDeg`, `visual.slipHeadDropH`, `guard.raiseFrames`, `guard.moveSpeedMultiplier`, `movement.walkSpeedMps`; `data/balance/fighters.json` -> `body.upperLegLengthH`, `body.lowerLegLengthH`, `body.stanceFootSpreadW`, `body.stanceLeadFootForwardW`, `body.footHeightH`. Parsing and validation in Core; the adapter only reads the file, which must be in the exported build.
 
 ## Boxing notes
-Nothing in this spec is sourced yet. Every real-boxing claim is listed under "Boxing claims for consultant" and waits for review; the game-side choices are abstractions.
-
-### Boxing claims for consultant
-Please confirm, correct or give a source for each (uncited here on purpose):
-1. Boxers keep a light rhythmic bounce, with knees slightly flexed, rather than standing still, and stay near the balls of the feet.
-2. Footwork is a shuffle, not a walk: moving forward the lead foot steps first and the rear foot follows; moving back the rear foot steps first; the feet are not brought together or crossed, so the stance width is kept.
-3. A shuffle step is roughly one short step (about 0.4 m per foot here, so the stance gap momentarily widens by that much) and cadence is quick (about 4 cycles per second at the full walk speed of 1.6 m/s: plausible, or too fast?).
-4. On the cross the rear foot pivots on its ball with the heel lifting, the hips rotate with the torso and weight moves onto the lead leg.
-5. On the jab weight moves slightly onto the lead leg and the hips go slightly forward, the feet staying in place (no step) in this game.
-6. In a slip the knees bend and weight moves toward the slip side while the feet stay planted.
-7. Guarding lowers the stance a little and reduces the bounce.
-8. Boxers in orthodox and southpaw do the same footwork mirrored (lead foot role, not left/right foot).
+Reviewed by boxing-consultant (work/14/boxing-review.md; topic note docs/boxing/footwork.md). Supported claims:
+- Stance: knees slightly bent, weight on the balls of the feet, feet about shoulder width; too wide a stance restricts movement [S1][S2][S3]. The rear heel is already slightly raised in a real stance [S1][S2][S3].
+- Bounce is a style: taught in some schools, while others teach sliding with bent knees and no hopping [S3][S1].
+- Moving: the foot nearest the direction of travel moves first (lead forward, rear back), the other follows, feet never cross or close together, and the spacing returns to shoulder width after each step [S3][S1][S2].
+- Cross: the rear leg drives, the rear foot turns on its ball with the heel close to the floor, hips and shoulders rotate, weight goes toward the lead leg (measured split varies a lot between boxers) [S1][S3][S10][S8].
+- Jab: weight goes from the rear leg to the lead leg [S3][S10].
+- Slip: a move to one side with bent knees, head kept on the opponent, feet planted [S2][S3].
+- Southpaw is the mirror of orthodox by lead and rear role; the jab stays the lead hand [S10][S3].
+- Not sourced (no allowed source gives them): shuffle cadence, step length in metres, bounce size. They are tuning values (abstraction lines below).
 
 ### GAMEPLAY ABSTRACTION lines
+GAMEPLAY ABSTRACTION: the swinging foot lifts a little (`step.liftH`) in a visible step instead of a low slide where one foot stays on the floor [S1][S2][S3] — readability from the side-on camera.
+GAMEPLAY ABSTRACTION: shuffle cadence (about 2.7 cycles per second at full walk speed) and step length (0.6 m per foot per cycle, stance widening capped at 0.25 m with overlapping swings) are tuning values instead of measured footwork, because no source gives them — they follow the existing 1.6 m/s walk speed and the readability of the side-on camera.
+GAMEPLAY ABSTRACTION: guard sinks the stance slightly and calms the bounce instead of keeping one unchanged stance [S2][S3] — a visible cue that guard is on.
+GAMEPLAY ABSTRACTION: the slip is a pure sideways hip shift with the knee bending instead of a slip that also rotates the trunk [S2][S3] — simple, readable animation.
+GAMEPLAY ABSTRACTION: all amplitudes (bounce, lift, shifts, pivots, heel lift) are exaggerated and unmeasured instead of real values — readability.
+GAMEPLAY ABSTRACTION: the built stance has both feet flat instead of a slightly raised rear heel [S1][S2][S3] — the existing static legs are unchanged by this task; only the cross adds a small heel lift.
+GAMEPLAY ABSTRACTION: the jab and cross are thrown without a step instead of the lead foot sliding or stepping in with the punch [S1][S9] — committed moves and simple controls.
 GAMEPLAY ABSTRACTION: the boxer glides on one axis and the feet are choreographed to match the distance, instead of real step-and-drag footwork whose steps determine the movement — the movement rule stays as built (roadmap M1); the legs only follow it.
-GAMEPLAY ABSTRACTION: the boxer cannot step while punching or slipping, so jab and cross use weight shift and a foot pivot with no step, instead of stepping into the punch — committed moves, simple controls (carried from player-controls.md).
 GAMEPLAY ABSTRACTION: both boxers use identical footwork numbers instead of a style per boxer — stats are display-only until combat tuning.
 GAMEPLAY ABSTRACTION: the idle opponent bounces on a fixed cycle instead of reacting to the player — it has no AI yet.
 GAMEPLAY ABSTRACTION: all amplitudes (bounce, lift, shifts, pivots) are exaggerated a little for the side-on camera instead of measured values — readability.
 GAMEPLAY ABSTRACTION: the stride phase advances by distance and the settle blend may slide a foot briefly on the floor instead of a full final step — simple deterministic logic.
+GAMEPLAY ABSTRACTION: the jab and cross cannot step because the boxer cannot move while punching or slipping (carried from player-controls.md).
 
 ## Out of scope
 - Any gameplay or balance change: timings, reach, damage, walk speed, bounds, cancels, contact.
@@ -135,10 +140,10 @@ GAMEPLAY ABSTRACTION: the stride phase advances by distance and the settle blend
 ## QUESTIONS
 For the client (Producer relays):
 1. Should the idle opponent also bounce? Proposed: yes (otherwise only the player looks alive and the opponent looks like a statue). If not, the opponent stays static.
-2. Cadence: while walking the feet shuffle about 4 cycles per second at full walk speed (0.4 m of movement per cycle). Is a quicker or calmer shuffle preferred? It is one number (`step.cycleDistanceM`).
+2. Cadence: while walking the feet shuffle about 2.7 cycles per second at full walk speed (0.6 m of movement per cycle, stance widening capped at 0.25 m). Is a quicker or calmer shuffle preferred? It is two numbers (`step.cycleDistanceM`, `step.maxGapWideningM`).
 3. The whole body bobs a little with the bounce, so the gloves and head also rise and fall by about 2 cm. Acceptable, or should the head stay almost still and only the knees flex? (Proposed: acceptable, it is how a boxer looks.)
 For the developer (no client answer needed): existing smoke pose checks must run with footwork off (see "Interaction with existing checks"); the opponent needs a tick source (it has no per-tick controller today).
-For boxing-consultant: the eight items under "Boxing claims for consultant".
+For boxing-consultant: none open (review done; cadence and step length stay as abstractions).
 
 ## Playtest checklist
 Five things the client checks by hand at G3.
