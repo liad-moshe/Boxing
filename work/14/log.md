@@ -1,1 +1,2 @@
 - 2026-11-30 playtest-feedback round 2: PR #15 item: upper-body lean snaps from slip to opposite punch lean; client OK'd proceed
+- 2026-11-30 game-designer: DONE — spec Upper-body lean smoothing, smoothing.upperBodyFrames 5, AC26-AC33; cause: yaw/roll/dip dropped from raw PoseBlend when slip cancels into punch
