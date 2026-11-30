@@ -1,1 +1,2 @@
 - 2026-11-30 playtest-feedback: PR #15 items 1,2,3 (shorts size/shape, waistband flicker, slip-to-punch snap); client OK'd proceed
+- 2026-11-30 game-designer: DONE — spec Transition smoothing (smoothing.transitionFrames 12), AC21-25
