@@ -1,0 +1,1 @@
+- 2026-11-30 playtest-feedback round 2: PR #15 item: upper-body lean snaps from slip to opposite punch lean; client OK'd proceed
