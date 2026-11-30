@@ -2,3 +2,4 @@
 - 2026-11-30 game-designer: DONE — spec Upper-body lean smoothing, smoothing.upperBodyFrames 5, AC26-AC33; cause: yaw/roll/dip dropped from raw PoseBlend when slip cancels into punch
 - 2026-11-30 developer: DONE — UpperBodyLean slew limit; 287 tests, smoke PASS; repro failed 11 tests before fix
 - 2026-11-30 qa: PASS — 0 defects, 287 tests, smoke PASS
+- 2026-11-30 kb-keeper: DONE — feature-map rows updated
