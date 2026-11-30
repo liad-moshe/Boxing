@@ -22,3 +22,6 @@ none (designer opus not requested: this is an animation of an existing mechanic,
 
 ## Constraints
 Milestone 1 scope; no external assets (procedural primitives only); likely touches boxer rig/animation in game/ and src/Core.
+
+## Re-classification note (2026-11-30)
+Code diff is ~1450 added lines (about 520 are xUnit tests, 290 smoke), over the ~400-line trigger. Production code is about 500 lines in one system (footwork: Core logic + 3 adapters). The route already includes every mechanic-route role and all gates, so re-asking G1 would change nothing; disclosed to the client in the G3 briefing.
