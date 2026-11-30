@@ -1,0 +1,1 @@
+- 2026-11-30 intake: route table (mechanic, trimmed), awaiting G1
