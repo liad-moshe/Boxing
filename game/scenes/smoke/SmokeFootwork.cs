@@ -206,10 +206,15 @@ public partial class Smoke
         // AC25: slip, then throw the punch as soon as the fight allows it: the pelvis never jumps (per physics tick, sideways and forward).
         var sideLimit = (float)tuning.Slip.HipShiftSideW * width / tuning.Smoothing.TransitionFrames;
         var forwardLimit = (float)Math.Max(tuning.Jab.HipShiftForwardH, tuning.Cross.HipShiftForwardH) * height / tuning.Smoothing.TransitionFrames;
+        // AC33: the upper body (head and torso) turns and leans by at most the Core limit per tick, as one rotation angle between ticks.
+        var visual = moves.Visual;
+        var leanLimit = Mathf.DegToRad((float)(((visual.CrossTorsoTurnDeg + visual.SlipTurnDeg) / tuning.Smoothing.UpperBodyFrames) + (2 * visual.SlipLeanDeg / tuning.Smoothing.UpperBodyFrames)));
         foreach (var (slipAction, slipState, punchAction, punchState) in new[]
         {
             (InputActions.FightSlipLeft, FighterState.SlipLeft, InputActions.FightCross, FighterState.Cross),
             (InputActions.FightSlipRight, FighterState.SlipRight, InputActions.FightJab, FighterState.Jab),
+            (InputActions.FightSlipLeft, FighterState.SlipLeft, InputActions.FightJab, FighterState.Jab),
+            (InputActions.FightSlipRight, FighterState.SlipRight, InputActions.FightCross, FighterState.Cross),
         })
         {
             await Tap(slipAction);
@@ -217,6 +222,9 @@ public partial class Smoke
             var last = player.GetNode<Node3D>("Waistband").Position;
             var worstSide = 0f;
             var worstForward = 0f;
+            var worstLean = 0f;
+            var lastHead = player.GetNode<Node3D>("Head").Transform.Basis;
+            var lastTorso = player.GetNode<Node3D>("Torso").Transform.Basis;
             var thrown = false;
             for (var i = 0; i < 120 && !(thrown && fighter.State == FighterState.Idle); i++)
             {
@@ -232,12 +240,18 @@ public partial class Smoke
                 worstSide = Math.Max(worstSide, Math.Abs(now.Z - last.Z));
                 worstForward = Math.Max(worstForward, Math.Abs(now.X - last.X));
                 last = now;
+                var head = player.GetNode<Node3D>("Head").Transform.Basis;
+                var torso = player.GetNode<Node3D>("Torso").Transform.Basis;
+                worstLean = Math.Max(worstLean, Math.Max((lastHead.Inverse() * head).GetRotationQuaternion().GetAngle(), (lastTorso.Inverse() * torso).GetRotationQuaternion().GetAngle()));
+                lastHead = head;
+                lastTorso = torso;
             }
 
             Expect(thrown, $"{stance} {slipState}: could not throw {punchState} after the slip");
             Expect(worstSide <= sideLimit + 1e-4f, $"{stance} {slipState} then {punchState}: the pelvis moved {worstSide:0.0000} m sideways in one tick, limit {sideLimit:0.0000}");
             Expect(worstForward <= forwardLimit + 1e-4f, $"{stance} {slipState} then {punchState}: the pelvis moved {worstForward:0.0000} m forward in one tick, limit {forwardLimit:0.0000}");
-            GD.Print($"SMOKE: {stance} {slipState} then {punchState}: worst pelvis step {worstSide:0.0000} m sideways (limit {sideLimit:0.0000}), {worstForward:0.0000} m forward (limit {forwardLimit:0.0000})");
+            Expect(worstLean <= leanLimit + 0.002f, $"{stance} {slipState} then {punchState}: head or torso turned {Mathf.RadToDeg(worstLean):0.0} deg in one tick, limit {Mathf.RadToDeg(leanLimit):0.0}");
+            GD.Print($"SMOKE: {stance} {slipState} then {punchState}: worst upper-body turn {Mathf.RadToDeg(worstLean):0.0} deg per tick (limit {Mathf.RadToDeg(leanLimit):0.0}); worst pelvis step {worstSide:0.0000} m sideways (limit {sideLimit:0.0000}), {worstForward:0.0000} m forward (limit {forwardLimit:0.0000})");
             await WaitUntil(() => fighter.State == FighterState.Idle, 60, "idle after AC25");
         }
 

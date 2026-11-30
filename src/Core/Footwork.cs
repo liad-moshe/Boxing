@@ -38,7 +38,7 @@ public sealed class Footwork
     private double _footYaw;
     private double _heelLift;
 
-    private static double Slew(double current, double target, double maxStep)
+    internal static double Slew(double current, double target, double maxStep)
     {
         var delta = target - current;
         return Math.Abs(delta) <= maxStep ? target : current + (Math.Sign(delta) * maxStep);
@@ -117,12 +117,6 @@ public sealed class Footwork
         var right = lead == BodySide.Left ? rearFoot : leadFoot;
         return new FootworkPose(drop, shiftForward, shiftSide, pelvisYaw, left, right);
     }
-
-    /// <summary>
-    /// Upper-body dip for a slip as a fraction of H: the data's total head drop (<paramref name="slipHeadDropH"/>) minus what the hips already
-    /// sank, so the head ends where it did before footwork existed.
-    /// </summary>
-    public double UpperDipH(double slipHeadDropH, double slip) => (slipHeadDropH - _t.Slip.HipDropH) * slip;
 
     private void UpdateStride(double walked)
     {

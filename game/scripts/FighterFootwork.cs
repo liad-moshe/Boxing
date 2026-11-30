@@ -18,6 +18,7 @@ public static class FootworkSwitch
 public sealed class FighterFootwork
 {
     private readonly Footwork _core;
+    private readonly UpperBodyLean _lean;
     private readonly float _facing;
     private readonly float _height;
     private readonly float _width;
@@ -32,6 +33,7 @@ public sealed class FighterFootwork
     public FighterFootwork(Node3D root, FighterDef fighter, FighterRoster roster, MoveSet moves, FootworkTuning tuning, Stance stance, float facing)
     {
         _core = new Footwork(tuning, stance, moves.Visual.CrossTorsoTurnDeg);
+        _lean = new UpperBodyLean(tuning, moves.Visual);
         _facing = facing;
         _height = (float)(roster.BaseHeight * fighter.Look.HeightScale);
         _width = (float)(roster.BaseWidth * fighter.Look.WidthScale);
@@ -47,10 +49,14 @@ public sealed class FighterFootwork
     /// <summary>The Core footwork state (for tests and the smoke).</summary>
     public Footwork Core => _core;
 
+    /// <summary>The smoothed upper-body lean of the last <see cref="Tick"/> (the animator poses the torso, shoulders and head with it).</summary>
+    public UpperBodyPose Lean { get; private set; }
+
     /// <summary>Advances the footwork one tick and poses the lower body. Returns the translation the upper body must follow.</summary>
     public Vector3 Tick(double walked, PoseBlend blend, int tick)
     {
         var pose = _core.Step(walked, blend, tick);
+        Lean = _lean.Step(blend);
 
         var drop = (float)pose.HipDrop * _height;
         var shift = new Vector3(_facing * (float)pose.HipShiftForward * _height, -drop, _facing * (float)pose.HipShiftSide * _width);

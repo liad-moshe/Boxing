@@ -21,8 +21,8 @@ public sealed record CrossTuning(double HipShiftForwardH, double HipDropH, doubl
 /// <summary>Slip: hips sideways (fraction of W) and down (fraction of H).</summary>
 public sealed record SlipTuning(double HipShiftSideW, double HipDropH);
 
-/// <summary>Transition smoothing: ticks a full-scale pose swing takes (issue #14 playtest fix).</summary>
-public sealed record SmoothingTuning(int TransitionFrames);
+/// <summary>Transition smoothing: ticks a full-scale hip and foot swing takes, and (shorter) the upper-body lean swing (issue #14 playtest fixes).</summary>
+public sealed record SmoothingTuning(int TransitionFrames, int UpperBodyFrames);
 
 /// <summary>Thrown when footwork data is invalid; the message names the bad key.</summary>
 public sealed class FootworkDataException : Exception
@@ -78,7 +78,7 @@ public sealed record FootworkTuning(IdleTuning Idle, StepTuning Step, GuardTunin
                     NonNegative(cross, "rearHeelLiftDeg", "cross"),
                     Share(cross, "hipTurnShare", "cross")),
                 new SlipTuning(NonNegative(slip, "hipShiftSideW", "slip"), NonNegative(slip, "hipDropH", "slip")),
-                new SmoothingTuning(Whole(smoothing, "transitionFrames", "smoothing", 1)));
+                new SmoothingTuning(Whole(smoothing, "transitionFrames", "smoothing", 1), Whole(smoothing, "upperBodyFrames", "smoothing", 1)));
         }
     }
 

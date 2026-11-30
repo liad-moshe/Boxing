@@ -34,7 +34,7 @@ public partial class OpponentController : Node
         {
             var offset = _footwork.Tick(0.0, default, LastFootworkTick);
             _footworkShown = true;
-            _animator.Apply(default, offset);
+            _animator.Apply(default, offset, _footwork.Lean);
         }
         else if (_footworkShown)
         {

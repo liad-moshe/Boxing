@@ -17,7 +17,6 @@ public partial class FightController : Node
     private Node3D _playerRoot = null!;
     private FighterAnimator _animator = null!;
     private FighterFootwork _footwork = null!;
-    private float _slipDipReductionH;
     private double _lastX;
     private int _tick;
     private bool _footworkShown;
@@ -41,7 +40,6 @@ public partial class FightController : Node
     public void Setup(Node3D playerRoot, FighterDef player, FighterRoster roster, MoveSet moves, Stance stance, FootworkTuning footwork)
     {
         _footwork = new FighterFootwork(playerRoot, player, roster, moves, footwork, stance, 1f);
-        _slipDipReductionH = (float)footwork.Slip.HipDropH;
         _moves = moves;
         _stance = stance;
         _playerRoot = playerRoot;
@@ -105,7 +103,7 @@ public partial class FightController : Node
         {
             var offset = _footwork.Tick(walked, blend, _tick);
             _footworkShown = true;
-            _animator.Apply(blend, offset, _slipDipReductionH);
+            _animator.Apply(blend, offset, _footwork.Lean);
         }
         else
         {

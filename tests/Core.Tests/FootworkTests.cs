@@ -353,16 +353,6 @@ public class FootworkTests
         Assert.Equal(default, right.Right);
     }
 
-    [Fact]
-    public void Slip_dip_plus_hip_drop_keeps_the_head_drop_of_the_data()
-    {
-        var visual = TestData.Moves().Visual;
-        var fw = Make(Stance.Orthodox);
-        var p = fw.Step(0, new PoseBlend(0, 0, 0, 0, 1, EvadeSide.Left), 0);
-        Assert.Equal(visual.SlipHeadDropH, p.HipDrop + fw.UpperDipH(visual.SlipHeadDropH, 1), 9);
-        Assert.Equal(0.0, fw.UpperDipH(visual.SlipHeadDropH, 0), 9);
-    }
-
     // ---- AC13: mirror ----
 
     [Fact]
