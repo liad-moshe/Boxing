@@ -260,7 +260,43 @@ public partial class Smoke : Node
             return $"{label} head is not above the torso";
         }
 
-        var shortsTop = WorldBox(root.GetNode<MeshInstance3D>("Shorts")).End.Y;
+        // Playtest fix (PR #15): the shorts' top face flickered because it lay in the same plane as the waistband's top face (z-fighting).
+        // No two flat faces of the shorts, waistband and torso may share a height (1 mm), and the shorts are smaller than the old box.
+        var shortsBox = WorldBox(root.GetNode<MeshInstance3D>("Shorts"));
+        var bandBox = WorldBox(root.GetNode<MeshInstance3D>("Waistband"));
+        var torsoBox = WorldBox(root.GetNode<MeshInstance3D>("Torso"));
+        var planes = new (string Name, float Y)[]
+        {
+            ("Shorts top", shortsBox.End.Y), ("Shorts bottom", shortsBox.Position.Y),
+            ("Waistband top", bandBox.End.Y), ("Waistband bottom", bandBox.Position.Y),
+            ("Torso bottom", torsoBox.Position.Y),
+        };
+        for (var i = 0; i < planes.Length; i++)
+        {
+            for (var j = i + 1; j < planes.Length; j++)
+            {
+                if (Math.Abs(planes[i].Y - planes[j].Y) < 0.001f)
+                {
+                    return $"{label}: {planes[i].Name} and {planes[j].Name} are coplanar (z-fighting)";
+                }
+            }
+        }
+
+        // Smaller and rounder than the old box (which was 0.95 of the torso width): the hem still covers both thigh tops.
+        var upperLeg = root.GetNode<MeshInstance3D>("UpperLegL");
+        var hipZ = Math.Abs((upperLeg.Position - (upperLeg.Transform.Basis.Y * (((CylinderMesh)upperLeg.Mesh).Height * 0.5f))).Z);
+        var thighOuter = hipZ + ((CylinderMesh)upperLeg.Mesh).BottomRadius;
+        if (shortsBox.Size.Z > torsoBox.Size.Z * 0.9f || shortsBox.Size.Z * 0.5f < thighOuter)
+        {
+            return $"{label}: the shorts are {shortsBox.Size.Z:0.000} m wide (torso {torsoBox.Size.Z:0.000} m, thigh needs {thighOuter * 2f:0.000} m)";
+        }
+
+        if (bandBox.Size.Z < (torsoBox.Size.Z * 0.5f) || bandBox.Size.Z < shortsBox.Size.Z * 0.9f)
+        {
+            return $"{label}: the waistband is narrower than the torso waist or the shorts";
+        }
+
+        var shortsTop = shortsBox.End.Y;
         foreach (var side in new[] { "L", "R" })
         {
             var glove = Center(root, "Glove" + side);

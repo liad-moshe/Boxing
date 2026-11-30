@@ -186,6 +186,7 @@ public partial class Smoke
         {
             await Tap(action);
             await WaitUntil(() => fighter.State == state && fighter.Phase == MovePhase.Active, 12, "slip active");
+            await Frames(Math.Min(tuning.Smoothing.TransitionFrames, 12) - 2); // the sideways shift eases in over the transition time (still inside the 15 active ticks)
             var waist = player.GetNode<Node3D>("Waistband").Position;
             var restWaist = restPlayer["Waistband"].Origin;
             Expect((waist.Z - restWaist.Z) * side >= 0.5f * (float)tuning.Slip.HipShiftSideW * width, $"{stance} {state}: the pelvis did not shift toward the slip side");
@@ -200,6 +201,44 @@ public partial class Smoke
             var head = player.GetNode<Node3D>("Head").Position.Y;
             Expect(Math.Abs(head - (headOff[state] - bounce)) < 0.01f, $"{stance} {state}: the head is {head:0.000} m, expected {headOff[state] - bounce:0.000} m (pre-footwork height minus the bounce)");
             await WaitUntil(() => fighter.State == FighterState.Idle, 60, "idle after slip");
+        }
+
+        // AC25: slip, then throw the punch as soon as the fight allows it: the pelvis never jumps (per physics tick, sideways and forward).
+        var sideLimit = (float)tuning.Slip.HipShiftSideW * width / tuning.Smoothing.TransitionFrames;
+        var forwardLimit = (float)Math.Max(tuning.Jab.HipShiftForwardH, tuning.Cross.HipShiftForwardH) * height / tuning.Smoothing.TransitionFrames;
+        foreach (var (slipAction, slipState, punchAction, punchState) in new[]
+        {
+            (InputActions.FightSlipLeft, FighterState.SlipLeft, InputActions.FightCross, FighterState.Cross),
+            (InputActions.FightSlipRight, FighterState.SlipRight, InputActions.FightJab, FighterState.Jab),
+        })
+        {
+            await Tap(slipAction);
+            await WaitUntil(() => fighter.State == slipState && fighter.Phase == MovePhase.Active, 12, "slip active (AC25)");
+            var last = player.GetNode<Node3D>("Waistband").Position;
+            var worstSide = 0f;
+            var worstForward = 0f;
+            var thrown = false;
+            for (var i = 0; i < 120 && !(thrown && fighter.State == FighterState.Idle); i++)
+            {
+                if (!thrown && fighter.State == slipState && fighter.Phase == MovePhase.Recovery)
+                {
+                    Input.ActionPress(punchAction);
+                }
+
+                await NextFrame();
+                Input.ActionRelease(punchAction);
+                thrown |= fighter.State == punchState;
+                var now = player.GetNode<Node3D>("Waistband").Position;
+                worstSide = Math.Max(worstSide, Math.Abs(now.Z - last.Z));
+                worstForward = Math.Max(worstForward, Math.Abs(now.X - last.X));
+                last = now;
+            }
+
+            Expect(thrown, $"{stance} {slipState}: could not throw {punchState} after the slip");
+            Expect(worstSide <= sideLimit + 1e-4f, $"{stance} {slipState} then {punchState}: the pelvis moved {worstSide:0.0000} m sideways in one tick, limit {sideLimit:0.0000}");
+            Expect(worstForward <= forwardLimit + 1e-4f, $"{stance} {slipState} then {punchState}: the pelvis moved {worstForward:0.0000} m forward in one tick, limit {forwardLimit:0.0000}");
+            GD.Print($"SMOKE: {stance} {slipState} then {punchState}: worst pelvis step {worstSide:0.0000} m sideways (limit {sideLimit:0.0000}), {worstForward:0.0000} m forward (limit {forwardLimit:0.0000})");
+            await WaitUntil(() => fighter.State == FighterState.Idle, 60, "idle after AC25");
         }
 
         _legWatch.Clear();

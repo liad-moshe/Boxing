@@ -312,7 +312,7 @@ public class FootworkTests
     {
         var lead = StanceRules.LeadSide(stance);
         var jab = new PoseBlend(lead == BodySide.Left ? 1 : 0, lead == BodySide.Right ? 1 : 0, 0, 0, 0, EvadeSide.None);
-        var p = Make(stance).Step(0, jab, 0);
+        var p = Held(Make(stance), jab);
         Assert.Equal(T.Jab.HipShiftForwardH, p.HipShiftForward, 9);
         Assert.Equal(T.Jab.HipDropH, p.HipDrop, 9);
         Assert.Equal(default, p.Left);
@@ -327,7 +327,7 @@ public class FootworkTests
         var sign = StanceRules.MirrorSign(stance);
         var rear = StanceRules.RearSide(stance);
         var cross = new PoseBlend(rear == BodySide.Left ? 1 : 0, rear == BodySide.Right ? 1 : 0, sign, 0, 0, EvadeSide.None);
-        var p = Make(stance).Step(0, cross, 0);
+        var p = Held(Make(stance), cross);
         var rearFoot = Rear(p, stance);
         var leadFoot = Lead(p, stance);
         Assert.Equal(sign * T.Cross.RearFootPivotDeg, rearFoot.YawDeg, 9);
@@ -344,8 +344,8 @@ public class FootworkTests
     [MemberData(nameof(Stances))]
     public void Slip_shifts_toward_the_own_side_in_both_stances(Stance stance)
     {
-        var left = Make(stance).Step(0, new PoseBlend(0, 0, 0, 0, 1, EvadeSide.Left), 0);
-        var right = Make(stance).Step(0, new PoseBlend(0, 0, 0, 0, 1, EvadeSide.Right), 0);
+        var left = Held(Make(stance), new PoseBlend(0, 0, 0, 0, 1, EvadeSide.Left));
+        var right = Held(Make(stance), new PoseBlend(0, 0, 0, 0, 1, EvadeSide.Right));
         Assert.Equal(-T.Slip.HipShiftSideW, left.HipShiftSide, 9);
         Assert.Equal(T.Slip.HipShiftSideW, right.HipShiftSide, 9);
         Assert.Equal(T.Slip.HipDropH, left.HipDrop, 9);
@@ -406,6 +406,146 @@ public class FootworkTests
         Assert.Equal(orthodox.Lift, southpaw.Lift, 9);
         Assert.Equal(-orthodox.YawDeg, southpaw.YawDeg, 9);
         Assert.Equal(orthodox.HeelLiftDeg, southpaw.HeelLiftDeg, 9);
+    }
+
+    // ---- AC21 to AC23: transition smoothing ----
+
+    private static readonly int Frames = T.Smoothing.TransitionFrames;
+
+    /// <summary>Holds one input for twice the transition time (tick 0 for the bounce) and returns the last pose (AC21).</summary>
+    private static FootworkPose Held(Footwork fw, PoseBlend pose)
+    {
+        FootworkPose last = default;
+        for (var i = 0; i < 2 * Frames; i++)
+        {
+            last = fw.Step(0, pose, 0);
+        }
+
+        return last;
+    }
+
+    private static PoseBlend Cross(Stance stance, double a)
+    {
+        var rear = StanceRules.RearSide(stance);
+        return new PoseBlend(rear == BodySide.Left ? a : 0, rear == BodySide.Right ? a : 0, StanceRules.MirrorSign(stance) * a, 0, 0, EvadeSide.None);
+    }
+
+    private static PoseBlend Jab(Stance stance, double a)
+    {
+        var lead = StanceRules.LeadSide(stance);
+        return new PoseBlend(lead == BodySide.Left ? a : 0, lead == BodySide.Right ? a : 0, 0, 0, 0, EvadeSide.None);
+    }
+
+    private static PoseBlend Slip(double a, EvadeSide side) => new(0, 0, 0, 0, a, side);
+
+    private static void AssertStep(FootworkPose a, FootworkPose b, Stance stance)
+    {
+        var forwardLimit = Math.Max(T.Jab.HipShiftForwardH, T.Cross.HipShiftForwardH) / Frames;
+        Assert.True(Math.Abs(b.HipShiftSide - a.HipShiftSide) <= (T.Slip.HipShiftSideW / Frames) + Eps, "sideways shift jumped");
+        Assert.True(Math.Abs(b.HipShiftForward - a.HipShiftForward) <= forwardLimit + Eps, "forward shift jumped");
+        Assert.True(Math.Abs(b.PelvisYawDeg - a.PelvisYawDeg) <= (T.Cross.HipTurnShare * CrossTurn / Frames) + Eps, "pelvis yaw jumped");
+        Assert.True(Math.Abs(Rear(b, stance).YawDeg - Rear(a, stance).YawDeg) <= (T.Cross.RearFootPivotDeg / Frames) + Eps, "foot yaw jumped");
+        Assert.True(Math.Abs(Rear(b, stance).HeelLiftDeg - Rear(a, stance).HeelLiftDeg) <= (T.Cross.RearHeelLiftDeg / Frames) + Eps, "heel lift jumped");
+    }
+
+    [Theory]
+    [MemberData(nameof(Stances))]
+    public void Held_input_reaches_the_steady_state_after_the_transition_time(Stance stance)
+    {
+        var s = StanceRules.MirrorSign(stance);
+        var cross = Held(Make(stance), Cross(stance, 1));
+        Assert.Equal(s * T.Cross.RearFootPivotDeg, Rear(cross, stance).YawDeg, 9);
+        Assert.Equal(T.Cross.RearHeelLiftDeg, Rear(cross, stance).HeelLiftDeg, 9);
+        Assert.Equal(s * T.Cross.HipTurnShare * CrossTurn, cross.PelvisYawDeg, 9);
+        Assert.Equal(T.Cross.HipShiftForwardH, cross.HipShiftForward, 9);
+        Assert.Equal(T.Jab.HipShiftForwardH, Held(Make(stance), Jab(stance, 1)).HipShiftForward, 9);
+        Assert.Equal(-T.Slip.HipShiftSideW, Held(Make(stance), Slip(1, EvadeSide.Left)).HipShiftSide, 9);
+    }
+
+    [Theory]
+    [MemberData(nameof(Stances))]
+    public void The_first_tick_of_a_full_cross_moves_each_channel_by_at_most_its_limit(Stance stance)
+    {
+        var p = Make(stance).Step(0, Cross(stance, 1), 0);
+        AssertStep(default, p, stance);
+        Assert.True(Math.Abs(p.PelvisYawDeg) > 0, "smoothing froze the pelvis");
+    }
+
+    [Theory]
+    [MemberData(nameof(Stances))]
+    public void Slip_then_the_opposite_cross_changes_each_channel_slowly_and_ends_on_the_cross_pose(Stance stance)
+    {
+        foreach (var rampTicks in new[] { 1, 10 })
+        {
+            var fw = Make(stance);
+            var prev = Held(fw, Slip(1, EvadeSide.Left));
+            for (var i = 1; i <= 4 * Frames; i++)
+            {
+                var a = Math.Min(1.0, (double)i / rampTicks);
+                var p = fw.Step(0, Cross(stance, a), 0);
+                AssertStep(prev, p, stance);
+                prev = p;
+            }
+
+            var target = Held(Make(stance), Cross(stance, 1));
+            Assert.Equal(target.HipShiftSide, prev.HipShiftSide, 9);
+            Assert.Equal(target.HipShiftForward, prev.HipShiftForward, 9);
+            Assert.Equal(target.PelvisYawDeg, prev.PelvisYawDeg, 9);
+            Assert.Equal(Rear(target, stance).YawDeg, Rear(prev, stance).YawDeg, 9);
+            Assert.Equal(Rear(target, stance).HeelLiftDeg, Rear(prev, stance).HeelLiftDeg, 9);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Stances))]
+    public void Slip_right_then_jab_obeys_the_limits_and_never_overshoots(Stance stance)
+    {
+        var fw = Make(stance);
+        var prev = Held(fw, Slip(1, EvadeSide.Right));
+        for (var i = 0; i < 3 * Frames; i++)
+        {
+            var p = fw.Step(0, Jab(stance, 1), 0);
+            AssertStep(prev, p, stance);
+            Assert.InRange(p.HipShiftSide, -Eps, T.Slip.HipShiftSideW + Eps);
+            Assert.True(p.HipShiftSide <= prev.HipShiftSide + Eps, "sideways shift moved the wrong way");
+            Assert.InRange(p.HipShiftForward, -Eps, T.Jab.HipShiftForwardH + Eps);
+            prev = p;
+        }
+
+        Assert.Equal(0.0, prev.HipShiftSide, 9);
+        Assert.Equal(T.Jab.HipShiftForwardH, prev.HipShiftForward, 9);
+    }
+
+    [Theory]
+    [MemberData(nameof(Stances))]
+    public void Slip_side_flip_travels_the_full_distance_at_the_limited_rate(Stance stance)
+    {
+        var fw = Make(stance);
+        var prev = Held(fw, Slip(1, EvadeSide.Left));
+        var reached = -1;
+        for (var i = 1; i <= 3 * Frames; i++)
+        {
+            var p = fw.Step(0, Slip(1, EvadeSide.Right), 0);
+            AssertStep(prev, p, stance);
+            Assert.InRange(p.HipShiftSide, -T.Slip.HipShiftSideW - Eps, T.Slip.HipShiftSideW + Eps);
+            if (reached < 0 && Math.Abs(p.HipShiftSide - T.Slip.HipShiftSideW) < Eps)
+            {
+                reached = i;
+            }
+
+            prev = p;
+        }
+
+        Assert.InRange(reached, 1, 2 * Frames);
+    }
+
+    [Fact]
+    public void Smoothing_leaves_hip_drop_and_walking_untouched()
+    {
+        var fw = Make(Stance.Orthodox);
+        var p = fw.Step(0.1, Slip(1, EvadeSide.Left), 0);
+        Assert.Equal(T.Slip.HipDropH, p.HipDrop, 9);
+        Assert.True(Math.Abs(p.Left.Forward) > 0 || Math.Abs(p.Right.Forward) > 0);
     }
 
     // ---- leg reach ----

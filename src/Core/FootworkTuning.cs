@@ -21,6 +21,9 @@ public sealed record CrossTuning(double HipShiftForwardH, double HipDropH, doubl
 /// <summary>Slip: hips sideways (fraction of W) and down (fraction of H).</summary>
 public sealed record SlipTuning(double HipShiftSideW, double HipDropH);
 
+/// <summary>Transition smoothing: ticks a full-scale pose swing takes (issue #14 playtest fix).</summary>
+public sealed record SmoothingTuning(int TransitionFrames);
+
 /// <summary>Thrown when footwork data is invalid; the message names the bad key.</summary>
 public sealed class FootworkDataException : Exception
 {
@@ -31,7 +34,7 @@ public sealed class FootworkDataException : Exception
 }
 
 /// <summary>Footwork animation tuning, parsed and validated from data/balance/footwork.json text.</summary>
-public sealed record FootworkTuning(IdleTuning Idle, StepTuning Step, GuardTuning Guard, JabTuning Jab, CrossTuning Cross, SlipTuning Slip)
+public sealed record FootworkTuning(IdleTuning Idle, StepTuning Step, GuardTuning Guard, JabTuning Jab, CrossTuning Cross, SlipTuning Slip, SmoothingTuning Smoothing)
 {
     public static FootworkTuning Parse(string json)
     {
@@ -54,6 +57,7 @@ public sealed record FootworkTuning(IdleTuning Idle, StepTuning Step, GuardTunin
             var jab = Require(root, "jab", "root");
             var cross = Require(root, "cross", "root");
             var slip = Require(root, "slip", "root");
+            var smoothing = Require(root, "smoothing", "root");
 
             var cycle = Positive(step, "cycleDistanceM", "step");
             var gap = Positive(step, "maxGapWideningM", "step");
@@ -73,7 +77,8 @@ public sealed record FootworkTuning(IdleTuning Idle, StepTuning Step, GuardTunin
                     NonNegative(cross, "rearFootPivotDeg", "cross"),
                     NonNegative(cross, "rearHeelLiftDeg", "cross"),
                     Share(cross, "hipTurnShare", "cross")),
-                new SlipTuning(NonNegative(slip, "hipShiftSideW", "slip"), NonNegative(slip, "hipDropH", "slip")));
+                new SlipTuning(NonNegative(slip, "hipShiftSideW", "slip"), NonNegative(slip, "hipDropH", "slip")),
+                new SmoothingTuning(Whole(smoothing, "transitionFrames", "smoothing", 1)));
         }
     }
 

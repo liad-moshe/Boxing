@@ -31,6 +31,19 @@ public sealed class Footwork
     private double _k = 1;
     private double _m;
 
+    // Smoothed channels (playtest fix, PR #15): each moves toward its target by at most full-scale / transitionFrames per tick.
+    private double _shiftForward;
+    private double _shiftSide;
+    private double _pelvisYaw;
+    private double _footYaw;
+    private double _heelLift;
+
+    private static double Slew(double current, double target, double maxStep)
+    {
+        var delta = target - current;
+        return Math.Abs(delta) <= maxStep ? target : current + (Math.Sign(delta) * maxStep);
+    }
+
     public Footwork(FootworkTuning tuning, Stance stance, double crossTorsoTurnDeg)
     {
         _t = tuning;
@@ -73,13 +86,12 @@ public sealed class Footwork
         var leadFoot = _dir == 0 ? default : forward ? new FootPose(first, firstLift, 0, 0) : new FootPose(second, secondLift, 0, 0);
         var rearFoot = _dir == 0 ? default : forward ? new FootPose(second, secondLift, 0, 0) : new FootPose(first, firstLift, 0, 0);
 
-        // Cross: the rear foot pivots on its ball.
+        // Cross: the rear foot pivots on its ball. Targets are slew-limited (see Slew) so poses ease in instead of snapping.
         var mirror = StanceRules.MirrorSign(_stance);
-        rearFoot = rearFoot with
-        {
-            YawDeg = mirror * _t.Cross.RearFootPivotDeg * rearExtend,
-            HeelLiftDeg = _t.Cross.RearHeelLiftDeg * rearExtend,
-        };
+        var frames = _t.Smoothing.TransitionFrames;
+        _footYaw = Slew(_footYaw, mirror * _t.Cross.RearFootPivotDeg * rearExtend, _t.Cross.RearFootPivotDeg / frames);
+        _heelLift = Slew(_heelLift, _t.Cross.RearHeelLiftDeg * rearExtend, _t.Cross.RearHeelLiftDeg / frames);
+        rearFoot = rearFoot with { YawDeg = _footYaw, HeelLiftDeg = _heelLift };
 
         // Hips: bounce (scaled), guard, punch or slip, walking bob.
         var bounceScale = (1 - _m) * (1 - (guard * (1 - _t.Guard.BounceShare)));
@@ -93,9 +105,13 @@ public sealed class Footwork
             + (_t.Cross.HipDropH * rearExtend)
             + (_t.Slip.HipDropH * slip)
             + bob;
-        var shiftForward = (_t.Jab.HipShiftForwardH * leadExtend) + (_t.Cross.HipShiftForwardH * rearExtend);
-        var shiftSide = _t.Slip.HipShiftSideW * slip * slipSign;
-        var pelvisYaw = _t.Cross.HipTurnShare * _crossTorsoTurnDeg * pose.TorsoTurn;
+        var turnScale = _t.Cross.HipTurnShare * _crossTorsoTurnDeg;
+        _shiftForward = Slew(_shiftForward, (_t.Jab.HipShiftForwardH * leadExtend) + (_t.Cross.HipShiftForwardH * rearExtend), Math.Max(_t.Jab.HipShiftForwardH, _t.Cross.HipShiftForwardH) / frames);
+        _shiftSide = Slew(_shiftSide, _t.Slip.HipShiftSideW * slip * slipSign, _t.Slip.HipShiftSideW / frames);
+        _pelvisYaw = Slew(_pelvisYaw, turnScale * pose.TorsoTurn, Math.Abs(turnScale) / frames);
+        var shiftForward = _shiftForward;
+        var shiftSide = _shiftSide;
+        var pelvisYaw = _pelvisYaw;
 
         var left = lead == BodySide.Left ? leadFoot : rearFoot;
         var right = lead == BodySide.Left ? rearFoot : leadFoot;

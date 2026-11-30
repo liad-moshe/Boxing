@@ -30,19 +30,20 @@ public class FootworkTuningTests
         Assert.Equal(0.6, t.Cross.HipTurnShare);
         Assert.Equal(0.15, t.Slip.HipShiftSideW);
         Assert.Equal(0.04, t.Slip.HipDropH);
+        Assert.Equal(12, t.Smoothing.TransitionFrames);
     }
 
     public static IEnumerable<object[]> BadCases()
     {
         static object[] Case(string key, Action<JsonNode> edit) => new object[] { key, edit };
 
-        foreach (var key in new[] { "idle.bounceH", "idle.bouncePeriodFrames", "idle.opponentPhaseOffsetFrames", "step.cycleDistanceM", "step.maxGapWideningM", "step.liftH", "step.walkBobH", "step.settleFrames", "guard.crouchH", "guard.bounceShare", "jab.hipShiftForwardH", "jab.hipDropH", "cross.hipShiftForwardH", "cross.hipDropH", "cross.rearFootPivotDeg", "cross.rearHeelLiftDeg", "cross.hipTurnShare", "slip.hipShiftSideW", "slip.hipDropH" })
+        foreach (var key in new[] { "idle.bounceH", "idle.bouncePeriodFrames", "idle.opponentPhaseOffsetFrames", "step.cycleDistanceM", "step.maxGapWideningM", "step.liftH", "step.walkBobH", "step.settleFrames", "guard.crouchH", "guard.bounceShare", "jab.hipShiftForwardH", "jab.hipDropH", "cross.hipShiftForwardH", "cross.hipDropH", "cross.rearFootPivotDeg", "cross.rearHeelLiftDeg", "cross.hipTurnShare", "slip.hipShiftSideW", "slip.hipDropH", "smoothing.transitionFrames" })
         {
             var (group, name) = Split(key);
             yield return Case(key, n => n[group]!.AsObject().Remove(name));
         }
 
-        foreach (var key in new[] { "idle.bouncePeriodFrames", "step.cycleDistanceM", "step.maxGapWideningM", "step.settleFrames" })
+        foreach (var key in new[] { "idle.bouncePeriodFrames", "step.cycleDistanceM", "step.maxGapWideningM", "step.settleFrames", "smoothing.transitionFrames" })
         {
             var (group, name) = Split(key);
             yield return Case(key, n => n[group]![name] = 0);
