@@ -1,9 +1,0 @@
-- 2026-12-01 intake: route ui (designer light -> developer -> qa -> kb), G1 G2 G3 G4
-- 2026-12-01 game-designer: DONE — spec docs/specs/dynamic-fight-camera.md + data/balance/camera.json; awaiting G2
-- 2026-12-01 G2: client approved spec + X2 punch-in (clock does not wait for intro, playerShare 0.65)
-- 2026-12-01 game-designer: DONE — X2 promoted (AC18-24), spec APPROVED
-- 2026-12-01 developer: DONE — rig in src/Core, FightCamera adapter, smoke; build 0 warn, 440 tests pass, smoke PASS. ESCALATE: diff over ~400 lines -> re-classify, re-ask G1
-- 2026-12-01 G1 re-ask (diff >400 lines): client kept ui route
-- 2026-12-01 game-designer: DONE — AC20 wording aligned with formula
-- 2026-12-01 qa: PASS — 446 tests, smoke PASS x3; non-blocking D1 (same-tick contacts don't stack, unreachable), D2 (narrow-aspect guard snap), C1/C2 minor gaps
-- 2026-12-01 kb-keeper: DONE — feature-map: 1 row added, 2 changed
