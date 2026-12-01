@@ -1,0 +1,1 @@
+- 2026-12-01 intake: route ui (designer light -> developer -> qa -> kb), G1 G2 G3 G4
