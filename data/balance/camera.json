@@ -33,5 +33,13 @@
     "maxCameraOffsetM": 1.5,
     "edgeMarginM": 0.6,
     "maxFrameDeltaSeconds": 0.1
+  },
+  "punchIn": {
+    "_comment": "Contact punch-in (accepted optional extra X2, G2 2026-12-01). When the player's jab or cross lands (the existing Contact result, same tick as the on-screen 'Contact:' text) the camera pushes IN along its view axis: effective distance = base distance - amount, nothing else about the pose changes (not a shake, no sideways or vertical motion). jabM / crossM are the peak push-in per contact (metres; the cross is a bit bigger like its heavier feel). The amount ramps linearly from its current value to the new peak over attackSeconds, then falls back to 0 as peak x (1 - u)^2 where u = (time since the ramp ended) / returnSeconds, 0..1. A new contact while a push-in is active sets the new peak = min(current amount + that contact's magnitude, maxM) and restarts the ramp from the current amount (so one-two stacks but never beyond maxM and never jumps). maxM must be >= jabM and crossM and <= 0.1 x intro.endDistanceM so the zoomed-in framing never gets close enough to break the both-in-frame guard or show the whole ring. Contacts before the intro finishes (IntroHold/IntroZoom) are ignored. Presentation only: no gameplay effect. Real seconds (render time).",
+    "jabM": 0.12,
+    "crossM": 0.2,
+    "maxM": 0.3,
+    "attackSeconds": 0.04,
+    "returnSeconds": 0.3
   }
 }

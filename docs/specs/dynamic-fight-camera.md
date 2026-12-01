@@ -1,12 +1,14 @@
 # Spec: Dynamic fight camera
 
-Status: DRAFT   Issue: #16
+Status: APPROVED (G2, client, 2026-12-01)   Issue: #16
+
+G2 decisions: the client approved this spec and accepted optional extra X2 (contact punch-in), which is now part of the core spec below. The round clock does NOT wait for the intro (QUESTION 1 resolved as proposed) and `follow.playerShare` stays at its shipped 0.65 (QUESTION 2 resolved as proposed). Extras X1, X3, X4, X5 and X6 are declined.
 
 ## Goal
-The fight camera stops being a fixed picture. At the start of a match it shows the whole ring, then dollies in quickly to a closer framing to signal "the fight is on". During the fight it follows the human player left and right while still keeping the opponent and part of the ring in view. This is presentation only: no fight rule, timing, reach, walk speed or balance number changes.
+The fight camera stops being a fixed picture. At the start of a match it shows the whole ring, then dollies in quickly to a closer framing to signal "the fight is on". During the fight it follows the human player left and right while still keeping the opponent and part of the ring in view, and it gives a short small push-in each time one of the player's punches lands. This is presentation only: no fight rule, timing, reach, walk speed or balance number changes.
 
 ## Player story
-As a player, I want the camera to open on the whole ring, punch in when the fight starts and then track my boxer as I move, so that the fight feels more exciting and less static while I can still read the distance to my opponent.
+As a player, I want the camera to open on the whole ring, punch in when the fight starts, track my boxer as I move and nudge in when my punch lands, so that the fight feels more exciting and less static while I can still read the distance to my opponent.
 
 ## Controls
 None added or changed. No new action, no re-bound key; docs/kb/input-map.md is unaffected. The fight keys (A / D, J, K, S, Q, E, Esc) behave exactly as today. The player can move and punch from the first tick, including during the intro (the intro does not block input or pause the round clock).
@@ -18,9 +20,9 @@ None added or changed. No new action, no re-bound key; docs/kb/input-map.md is u
 - Everything the camera sees is the fight plane (world Z = 0), where both boxers stand.
 
 ## Design (3 pieces)
-1. **Pure logic, `src/Core`** (unit-tested, no Godot): a camera rig type (name is the developer's call, e.g. `FightCameraRig`) plus a parsed tuning type for `data/balance/camera.json`, plus a small pinhole projection helper used by the tests to answer "is this world point inside the frame".
+1. **Pure logic, `src/Core`** (unit-tested, no Godot): a camera rig type (name is the developer's call, e.g. `FightCameraRig`) plus a parsed tuning type for `data/balance/camera.json`, plus a small pinhole projection helper used by the tests to answer "is this world point inside the frame". The rig has a `RegisterContact(ContactKind)` entry (the existing `ContactKind` from `PlayerFighter`; `None` is ignored) for the punch-in.
 2. **Data:** `data/balance/camera.json` (new, shipped values already written).
-3. **Godot adapter, `game/`:** `Main.cs` (or a small `FightCamera` node) builds the `Camera3D`, feeds the rig each rendered frame with `delta`, the player's root X, the opponent's root X and the viewport aspect (width / height), and applies the returned pose. `Main.cs` also builds the floor from `ring.halfWidthM` and `ring.halfDepthM`.
+3. **Godot adapter, `game/`:** `Main.cs` (or a small `FightCamera` node) builds the `Camera3D`, feeds the rig each rendered frame with `delta`, the player's root X, the opponent's root X and the viewport aspect (width / height), and applies the returned pose. `Main.cs` also builds the floor from `ring.halfWidthM` and `ring.halfDepthM`. The fight runs on the physics tick and the camera on render time, so the adapter calls `RegisterContact` in the physics tick that `Fighter.Contact` is not `None` (same tick as the on-screen "Contact:" text) and the rig applies it on its next `Tick`; it must not be lost or applied twice if physics and render frames do not line up.
 
 ### Camera geometry
 The camera is always side-on: it sits on +Z at `distance` from the fight plane, at `height`, looks straight along -Z at the point (X, `lookHeight`, 0). Its X equals its look-at X (the view direction never yaws), and there is never any roll. The vertical FOV is `fovDeg` (Godot default), so the visible width at the fight plane is 2 x tan(fovDeg / 2) x distance x aspect. The rig's output (a pose value) is: X, height, lookHeight, distance, fovDeg and the current phase.
@@ -47,8 +49,16 @@ Each frame, with the capped delta dt (`follow.maxFrameDeltaSeconds`):
 
 With the shipped numbers the clamp (b) and limit (a) do not trigger at 16:9 in normal play; they are guard rails (AC10, AC11).
 
+### Contact punch-in (accepted extra X2)
+A short, small push-in when the player's jab or cross lands. It is a distance overlay on the Follow pose, not a shake: only the camera's distance to the fight plane changes.
+- **Trigger:** `RegisterContact(kind)` with kind Jab or Cross. Magnitude m = `punchIn.jabM` or `punchIn.crossM`. `None` does nothing. Contacts registered during IntroHold or IntroZoom are ignored (the pose then is exactly the intro pose); they take effect only in Follow.
+- **Amount a(t):** the current push-in in metres, 0 when idle. On a contact the new peak is P = min(a + m, `punchIn.maxM`), where a is the amount at that moment. a then ramps linearly from its value at the contact to P over `punchIn.attackSeconds`, and afterwards falls as P x (1 - u)^2 with u = (time since the ramp ended) / `punchIn.returnSeconds` (clamped 0..1), reaching exactly 0 at u = 1. A contact during the ramp or the fall restarts from the current a: a never jumps, and a one-two stacks but never exceeds `punchIn.maxM`.
+- **Effect:** effective distance = phase distance - a. X, height, lookHeight, fov, yaw and roll are untouched, so the view stays side-on and nothing moves sideways or vertically. The Follow limits (a) and (b) use the effective distance, so both boxers stay in frame; `punchIn.maxM` is validated to be at most 0.1 x `intro.endDistanceM`, so the zoomed-in framing stays within the "ring does not fit" and both-in-frame rules.
+- **Reset:** `Reset()` or a new rig clears a to 0. It uses the same capped frame delta as the follow rule.
+GAMEPLAY ABSTRACTION: the camera nudges in on a landed jab or cross instead of staying still — punches feel heavier; it is a fixed small dolly, not shake, and changes no fight rule.
+
 ### What the shipped numbers do (for the client's mental picture)
-Start framing is about 9.5 m back and 3 m up looking down on the ring: all four corners of the floor are in frame. The end framing is about 4.4 m back and 1.55 m up, much closer than today's 7 m: the boxers are roughly 1.6x bigger on screen, and the near edge of the floor is cut off by the bottom of the frame, so the ring no longer fits. The zoom takes under a second after a short hold, with a fast start and a soft landing. While walking, the camera follows about two thirds of the player's movement, so the boxer still drifts a little on screen, but the opponent stays in view.
+Start framing is about 9.5 m back and 3 m up looking down on the ring: all four corners of the floor are in frame. The end framing is about 4.4 m back and 1.55 m up, much closer than today's 7 m: the boxers are roughly 1.6x bigger on screen, and the near edge of the floor is cut off by the bottom of the frame, so the ring no longer fits. The zoom takes under a second after a short hold, with a fast start and a soft landing. While walking, the camera follows about two thirds of the player's movement, so the boxer still drifts a little on screen, but the opponent stays in view. A landed jab nudges the camera in by about 12 cm and a landed cross by about 20 cm for a fraction of a second (at most 30 cm if they stack), then it eases back.
 
 ## Edge cases
 - **Boxer at the ring edge (player at `movement.minX`, or at minimum separation):** the camera X is clamped by `follow.maxCameraOffsetM`; with 16:9 it never needs to, and the left and right of the frame then show the floor edge and the empty background, as today. No walls or extra scenery are added.
@@ -59,10 +69,11 @@ Start framing is about 9.5 m back and 3 m up looking down on the ring: all four 
 - **Restart of match:** a new fight (Escape to menu then New Game, which reloads the ring scene) creates a new rig, so the intro plays again. If the rig lives across restarts, `Reset()` returns it to IntroHold, elapsed 0, and the first frame after it re-seeds the smoothed value from the target (equal to a new rig).
 - **Frame hitch or paused game:** dt <= 0 changes nothing; dt > `follow.maxFrameDeltaSeconds` is treated as that cap.
 - **Window resize:** the aspect is read each frame; nothing is cached.
-- **Round clock and fight rules during the intro:** unchanged. The 3-minute clock runs from the first frame as today (open question 1).
+- **Round clock and fight rules during the intro:** unchanged. The 3-minute clock runs from the first frame as today (client decision at G2: nothing waits for the intro).
+- **Contact during the intro:** ignored by the punch-in (the starting gap is also beyond punching reach, so it should not happen). **Rapid punches:** the push-in stacks up to `punchIn.maxM`; it never jumps. **Contact while the player is at the ring edge or at the minimum separation:** the punch-in only changes distance, so the clamp and both-in-frame limits still apply. **Restart:** clears any push-in.
 
 ## Acceptance criteria
-Core ones (AC1 to AC13) are xUnit tests in `tests/Core.Tests` using the shipped `camera.json` text, a fixed fight-plane setup (player/opponent roots from fighters.json and player-moves.json) and the pinhole helper. "Frame" means the viewport at a stated aspect; the helper projects a world point for a camera at (X, height, distance) looking at (X, lookHeight, 0) with vertical FOV `fovDeg`, and the point is in frame when its horizontal and vertical offsets are inside tan(fov/2) (horizontal scaled by aspect). Tests run at 16:9, 4:3 and 21:9 where stated. dt = 1/60 unless stated. AC14 to AC17 are Godot smoke-scene checks (headless, scripted input as in `SmokeFight`) or the playtest.
+Core ones (AC1 to AC13 and AC18 to AC23) are xUnit tests in `tests/Core.Tests` using the shipped `camera.json` text, a fixed fight-plane setup (player/opponent roots from fighters.json and player-moves.json) and the pinhole helper. "Frame" means the viewport at a stated aspect; the helper projects a world point for a camera at (X, height, distance) looking at (X, lookHeight, 0) with vertical FOV `fovDeg`, and the point is in frame when its horizontal and vertical offsets are inside tan(fov/2) (horizontal scaled by aspect). Tests run at 16:9, 4:3 and 21:9 where stated. dt = 1/60 unless stated. AC14 to AC17 and AC24 are Godot smoke-scene checks (headless, scripted input as in `SmokeFight`) or the playtest.
 
 **Data**
 - AC1. **Given** the shipped `data/balance/camera.json`, **when** parsed, **then** it yields every key in Balance values with the shipped numbers; **and given** a copy with a missing key, `intro.zoomSeconds` <= 0 or > 1.5, a negative `holdSeconds`, an `easing` that is not `easeOutCubic`, `smoothstep` or `linear`, `intro.endDistanceM` not smaller than both `intro.startDistanceM` and `baseline.distanceM`, a non-positive distance, height or fov, `follow.playerShare` outside the open range 0 to 1, a non-positive `smoothSeconds` or `maxFrameDeltaSeconds`, a negative `edgeMarginM`, or `follow.maxCameraOffsetM` above `ring.halfWidthM`, **when** parsed, **then** it throws and the message names the bad key.
@@ -85,15 +96,24 @@ Core ones (AC1 to AC13) are xUnit tests in `tests/Core.Tests` using the shipped 
 **Restart and robustness**
 - AC13. **Given** a rig that has run into Follow with the player far from `ring.playerX`, **when** `Reset()` is called (or a new rig is created) and the next tick is read, **then** the pose equals a fresh rig's tick 0 and the phase is IntroHold; **and given** dt = 0 or negative, **then** the pose does not change; **and given** dt = 5 s once, **then** the result equals one tick of `follow.maxFrameDeltaSeconds`.
 
+**Contact punch-in (accepted extra X2; Core tests, shipped `camera.json`, rig in Follow and settled, dt = 1/60 unless stated; "base distance" = the contact-free distance, `intro.endDistanceM` in Follow)**
+- AC18. **Given** the shipped `camera.json`, **when** parsed, **then** it yields every `punchIn.*` key with the shipped numbers; **and given** a copy with a missing `punchIn` key, a negative `jabM` or `crossM`, a `maxM` smaller than `jabM` or `crossM` or above 0.1 x `intro.endDistanceM`, or a non-positive `attackSeconds` or `returnSeconds`, **when** parsed, **then** it throws and the message names the bad key.
+- AC19. **Given** a settled rig, **when** `RegisterContact(Jab)` then ticks follow, **then** the effective distance equals base distance - `punchIn.jabM` within 1e-9 once `punchIn.attackSeconds` has elapsed, rising linearly in between from 0; **then** it returns toward the base distance following peak x (1 - u)^2 (checked at u = 0.5, within 1e-9), never increases the effective distance during the return, and equals the base distance exactly once `attackSeconds` + `returnSeconds` have elapsed; **and** the same with `RegisterContact(Cross)` and `punchIn.crossM`; **and** `RegisterContact(None)` changes nothing; **and** two runs of the same second at 60 and at 30 ticks per second differ by less than 1e-3 m at their end (the ramp and fall are time based).
+- AC20. **Given** a settled rig, **when** a Jab then a Cross are registered within `punchIn.attackSeconds`, and separately when ten contacts are registered one tick apart, **then** the push-in amount (base distance minus effective distance) is at most `punchIn.maxM` on every tick, the first case peaks at min(`jabM` + `crossM`, `maxM`), and the amount never drops from one tick to the next by more than the fall rate allows (no jump on a new contact: the tick after a contact is >= the tick before it).
+- AC21. **Given** any contact sequence, **when** all ticks are checked, **then** X, height, lookHeight, fov, yaw and roll equal those of a rig with no contacts and the same player/opponent/dt script (within 1e-12): only distance differs; **and when** `attackSeconds` + `returnSeconds` have passed since the last contact, **then** the whole pose equals the contact-free pose exactly.
+- AC22. **Given** the scripted walk of AC11 with a Cross registered at every tick where the player is within `moves.cross.reachM` of the opponent, plus a synthetic worst case (Jab and Cross stacked to `punchIn.maxM` while the boxers are at the widest gap, player at `movement.minX`), **when** every tick is checked at 16:9 and 21:9, **then** both roots stay at least `follow.edgeMarginM` inside the frame edges, |camera X| <= `follow.maxCameraOffsetM`, at least one floor corner is outside the frame at 16:9, 4:3 and 21:9, and the effective distance is always >= `intro.endDistanceM` - `punchIn.maxM`.
+- AC23. **Given** contacts registered during IntroHold and IntroZoom, **when** the intro runs, **then** the poses are identical to a run without contacts (AC3 to AC7 still hold exactly), and no push-in appears when Follow begins; **and given** a push-in active in Follow, **when** `Reset()` is called, **then** the next pose equals a fresh rig's tick 0.
+
 **Godot adapter (smoke or playtest)**
 - AC14. **Given** the ring just loaded, **when** the first frame is rendered, **then** exactly one `Camera3D` is current, its Z equals `intro.startDistanceM`, its Fov equals `intro.startFovDeg`, and `Camera3D.IsPositionInFrustum` is true for all four floor corners and for both boxers' `Head`.
 - AC15. **Given** the fight has run `intro.holdSeconds` + `intro.zoomSeconds` + 0.1 s with no input, **when** the camera is read, **then** its Z is within 1 mm of `intro.endDistanceM`, `IsPositionInFrustum` is false for at least one floor corner and true for both boxers' `Head`, and its forward vector has X of 0 (side-on).
 - AC16. **Given** the fight is in Follow, **when** the scripted player holds D for 1 s then A for 2 s (both stances), **then** the camera X increases during the first and decreases during the second, `Head` of both boxers is inside the frustum on every frame, and the camera stays within +-`follow.maxCameraOffsetM`.
 - AC17. **Given** the same input script with the new camera and with the camera frozen at the baseline framing, **when** root X per tick, state timings, `Contact` results and walk speed are compared, **then** they are identical (the camera changes no gameplay); **and** the floor mesh size equals 2 x `ring.halfWidthM` by 2 x `ring.halfDepthM`.
+- AC24. **Given** the fight is in Follow and the scripted player walks into jab reach and throws a jab (then, in a second run, a cross) until the existing "Contact:" result shows, **when** the camera Z is sampled every frame, **then** it decreases by about `punchIn.jabM` (cross: `punchIn.crossM`), within 2 cm, within `punchIn.attackSeconds` + 0.05 s of the Contact tick, returns to its pre-contact Z within `punchIn.attackSeconds` + `punchIn.returnSeconds` + 0.1 s, the camera X never jumps during it, both boxers' `Head` stay inside the frustum on every frame, and root X, state timings and `Contact` results equal a run with the punch-in disabled (same as AC17).
 
 ## Balance values
 All numbers live in `data/balance/camera.json` (new; shipped values already written). Specs and code never hard-code them.
-Pointer: `data/balance/camera.json` -> `baseline.distanceM`, `baseline.heightM`, `baseline.lookHeightM`, `baseline.fovDeg` (read-only reference); `ring.halfWidthM`, `ring.halfDepthM`; `intro.holdSeconds`, `intro.zoomSeconds`, `intro.easing`, `intro.startDistanceM`, `intro.endDistanceM`, `intro.startHeightM`, `intro.endHeightM`, `intro.startLookHeightM`, `intro.endLookHeightM`, `intro.startFovDeg`, `intro.endFovDeg`; `follow.playerShare`, `follow.smoothSeconds`, `follow.maxCameraOffsetM`, `follow.edgeMarginM`, `follow.maxFrameDeltaSeconds`.
+Pointer: `data/balance/camera.json` -> `baseline.distanceM`, `baseline.heightM`, `baseline.lookHeightM`, `baseline.fovDeg` (read-only reference); `ring.halfWidthM`, `ring.halfDepthM`; `intro.holdSeconds`, `intro.zoomSeconds`, `intro.easing`, `intro.startDistanceM`, `intro.endDistanceM`, `intro.startHeightM`, `intro.endHeightM`, `intro.startLookHeightM`, `intro.endLookHeightM`, `intro.startFovDeg`, `intro.endFovDeg`; `follow.playerShare`, `follow.smoothSeconds`, `follow.maxCameraOffsetM`, `follow.edgeMarginM`, `follow.maxFrameDeltaSeconds`; `punchIn.jabM`, `punchIn.crossM`, `punchIn.maxM`, `punchIn.attackSeconds`, `punchIn.returnSeconds`.
 Read-only references to existing data: `data/balance/player-moves.json` -> `movement.minX`, `movement.minSeparationM`, `movement.walkSpeedMps`; `data/balance/fighters.json` -> `ring.playerX`, `ring.opponentX`. Parsing and validation in Core; the adapter only reads the file, which must be in the exported build.
 
 ## Boxing notes
@@ -101,20 +121,21 @@ None. This is camera presentation; it makes no claim about real boxing. (The sid
 GAMEPLAY ABSTRACTION: the camera follows a weighted point between the two boxers (mostly the player) instead of a fixed ring-side view or a lock on the player alone — the client wants the player followed while the opponent and ring stay in view.
 GAMEPLAY ABSTRACTION: the zoom is a dolly in a straight line with constant FOV instead of a lens zoom — keeps perspective consistent with today's side-on look.
 
-## Optional extras (NOT part of the request; none is in the acceptance criteria)
-The client accepts or drops each at G2. If accepted, the designer adds their acceptance criteria and keys to this spec before development; until then the developer builds none of them.
-| # | Idea | Cost / benefit (one line) | Recommendation |
+## Optional extras (decided at G2, 2026-12-01)
+Only X2 is accepted and is part of the core spec (see "Contact punch-in" and AC18 to AC24). The others are declined and are NOT built; they stay here as a record.
+| # | Idea | Cost / benefit (one line) | Decision |
 |---|---|---|---|
-| X1 | Gap-based zoom: closer when the boxers are close, wider when apart (one extra tuning pair, one more rule beside AC5). | Cost: a second moving variable that fights the fixed "ring does not fit" rule and needs its own tests; benefit: dramatic clinch-range framing and an even safer both-in-frame guarantee. | Skip for now; reconsider after the first playtest. |
-| X2 | Contact punch-in: on a landed jab or cross the camera pushes in a few percent for about 8 ticks, then eases back (reads the existing `Contact` result; not a shake). | Cost: one small tuning block plus one Core function and tests; benefit: punches feel weightier with no new assets. | Include (cheap, low risk), but only if the client wants more impact. |
-| X3 | Screen shake on contact. | Cost: motion-sickness risk and tuning time; benefit: impact feel. | Skip (the core request is a cleaner follow, and shake hides readability). |
-| X4 | Skip the intro early on the first fight key press. | Cost: reads input into the camera and would need a control note; benefit: faster restarts. | Skip (the intro is under two seconds; vision says the first punch is already seconds away). |
-| X5 | Round-end pull-back when time runs out or on a KO. | Cost: needs the round-end event, which the ring does not expose yet; benefit: a clean closing shot. | Skip until the decision flow exists, then add as its own task. |
-| X6 | A "FIGHT!" label or flash at the end of the zoom. | Cost: HUD work that M2 owns (docs/roadmap.md); benefit: clearer start signal. | Skip (M2 HUD). |
+| X1 | Gap-based zoom: closer when the boxers are close, wider when apart. | Cost: a second moving variable that fights the fixed "ring does not fit" rule; benefit: dramatic clinch-range framing. | DECLINED |
+| X2 | Contact punch-in: a landed jab or cross pushes the camera in briefly, then eases back (not a shake). | Cost: one small tuning block plus Core logic and tests; benefit: punches feel weightier with no new assets. | ACCEPTED (now core) |
+| X3 | Screen shake on contact. | Cost: motion-sickness risk and tuning time; benefit: impact feel. | DECLINED |
+| X4 | Skip the intro early on the first fight key press. | Cost: reads input into the camera and needs a control note; benefit: faster restarts. | DECLINED |
+| X5 | Round-end pull-back when time runs out or on a KO. | Cost: needs a round-end event the ring does not expose yet; benefit: a clean closing shot. | DECLINED |
+| X6 | A "FIGHT!" label or flash at the end of the zoom. | Cost: HUD work that M2 owns; benefit: clearer start signal. | DECLINED |
 
 ## Out of scope
 - Any gameplay, balance or input change: timings, reach, damage, walk speed, bounds, cancels, contact, keys, the round clock (it keeps running during the intro) and the controls hint.
-- Screen shake, camera bob or sway, motion blur, depth of field, vignette, lens flare (unless accepted in Optional extras, and shake is recommended skip).
+- Screen shake, camera bob or sway, motion blur, depth of field, vignette, lens flare (the accepted punch-in is a distance nudge, not a shake). Punch-in for any move other than a landed jab or cross (no slip, guard or miss reaction), and any punch-in when the opponent is hit by something else.
+- Declined extras X1, X3, X4, X5, X6 (see Optional extras).
 - Any new asset: no image, model, font or sound; no ropes, posts, walls or scenery added to hide the empty background at the frame edges (that is M2 look work).
 - Camera yaw, orbit or tilt; a free or user-controlled camera; a first-person view; a replay camera.
 - KO, knockdown, round-end or victory cameras; per-boxer camera targets by height or reach; split screen.
@@ -122,10 +143,7 @@ The client accepts or drops each at G2. If accepted, the designer adds their acc
 - Gamepad and rebinding.
 
 ## QUESTIONS
-For the client (Producer relays), none blocking:
-1. Should the 3-minute round clock (and the opponent, once it has AI) wait for the intro zoom, about 1.7 s? Proposed: no, nothing waits, so behaviour stays identical to today and short sessions stay short. If yes, that is an input/rule change and becomes its own small task.
-2. The player boxer still drifts a little on screen while walking because the camera follows only about two thirds of the move (so the opponent stays in frame). If you want the player pinned closer to the screen centre, raise `follow.playerShare` (one number); the cost is that the opponent can leave the frame earlier on narrow windows (limit (a) then pulls the camera back).
-3. Accept or drop each optional extra X1 to X6.
+For the client: none open. Resolved at G2 (2026-12-01): (1) the round clock does not wait for the intro; (2) `follow.playerShare` stays 0.65 (raising it pins the player nearer the screen centre but lets the opponent leave a narrow frame sooner; it is one number if the client changes their mind at playtest); (3) X2 accepted, X1, X3, X4, X5, X6 declined.
 For the developer (no client answer needed): existing smoke scenes that assume the fixed camera should measure from the final pose or ignore the camera; the camera must update in render time (`_Process`), while all fight state stays on the physics tick.
 For boxing-consultant: none (no real-boxing claim).
 For tech-artist: none (no shader or look decision; M1).
@@ -135,5 +153,5 @@ Five things the client checks by hand at G3.
 1. Start a New Game and watch the first two seconds without touching anything: the camera opens zoomed out with the whole ring (all four corners of the floor) visible, holds for a moment, then pushes in quickly and settles with both boxers clearly bigger than before.
 2. When the push-in has finished, the whole floor is no longer in frame (the near edge is cut off by the bottom of the screen), and the camera is closer than the old fixed view.
 3. Hold D to walk toward the opponent, then hold A to back away to the far end: the camera slides left and right along with you (it follows your boxer), the opponent stays visible at both extremes, and the motion is smooth with no snapping or shaking.
-4. Stand still for a few seconds after walking: the camera settles and stops, with no drifting. Throw jab, cross, guard and slips (J, K, S, Q, E) while moving and standing: the fight plays exactly as before (same timing, same walking speed, same contact text) and the camera never lurches.
+4. Stand still for a few seconds after walking: the camera settles and stops, with no drifting. Walk up and land a jab (J) and then a cross (K) so "Contact:" shows: each landing gives a quick small push-in that eases back in about half a second (the cross a little bigger), a fast J then K stacks but never zooms in much further, and the camera never shakes or moves sideways. Guard and slips (S, Q, E) do not move the camera, and the fight plays exactly as before (same timing, same walking speed, same contact text).
 5. Press Escape to the menu and start a New Game again (also try the other stance): the intro plays again from the zoomed-out view every time, and resizing the window to a narrower shape keeps both boxers in view.

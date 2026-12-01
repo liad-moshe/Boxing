@@ -7,6 +7,11 @@
 - Ring size is not data today (hard-coded 6 x 6 in Main.cs); added ring.halfWidthM/halfDepthM to camera.json so tests and scene share one source.
 - Intro does not block input or the round clock (kept gameplay identical); asked as open question 1.
 
+## G2 update (2026-12-01)
+- Spec APPROVED; X2 contact punch-in accepted and promoted to core (camera.json `punchIn` block, AC18 to AC24). X1, X3 to X6 declined. Q1 (clock does not wait) and Q2 (playerShare 0.65) kept as proposed.
+- Punch-in design: distance-only overlay (jab 0.12 m, cross 0.20 m, cap 0.30 m, linear attack 0.04 s, quadratic fall over 0.30 s), stacking capped, ignored during the intro. Cap validated at <= 0.1 x end distance: at 16:9 the effective distance 4.1 m still gives 6.8 m visible width vs 5.5 m needed for the widest gap plus margins, and the near floor edge stays out of frame.
+- Chosen: time-based (render dt) not tick-based, so contact is latched from the physics tick and consumed on the next render tick.
+
 ## Alternatives considered
 - Camera X = midpoint of the two boxers: simplest, but the camera moves only half as far as the player, so "follows the player" is weak.
 - Smoothing by a fixed per-frame lerp: frame-rate dependent; used exponential with dt instead (testable at two frame rates).

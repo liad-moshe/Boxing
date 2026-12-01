@@ -1,2 +1,4 @@
 - 2026-12-01 intake: route ui (designer light -> developer -> qa -> kb), G1 G2 G3 G4
 - 2026-12-01 game-designer: DONE — spec docs/specs/dynamic-fight-camera.md + data/balance/camera.json; awaiting G2
+- 2026-12-01 G2: client approved spec + X2 punch-in (clock does not wait for intro, playerShare 0.65)
+- 2026-12-01 game-designer: DONE — X2 promoted (AC18-24), spec APPROVED
