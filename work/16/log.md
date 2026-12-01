@@ -1,0 +1,1 @@
+- 2026-12-01 playtest-feedback: PR #17 item 1 (zoom much closer), client OK: fix on this branch, endDistanceM ~3.0
