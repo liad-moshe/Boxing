@@ -6,3 +6,4 @@
 - 2026-12-01 G1 re-ask (diff >400 lines): client kept ui route
 - 2026-12-01 game-designer: DONE — AC20 wording aligned with formula
 - 2026-12-01 qa: PASS — 446 tests, smoke PASS x3; non-blocking D1 (same-tick contacts don't stack, unreachable), D2 (narrow-aspect guard snap), C1/C2 minor gaps
+- 2026-12-01 kb-keeper: DONE — feature-map: 1 row added, 2 changed
