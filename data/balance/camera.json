@@ -13,25 +13,25 @@
     "halfDepthM": 3.0
   },
   "intro": {
-    "_comment": "Match start. Phase IntroHold: the camera sits at the start pose for holdSeconds so the whole ring is seen. Phase IntroZoom: for zoomSeconds it moves to the end pose; progress u = elapsed / zoomSeconds in 0..1 is shaped by easing (allowed: easeOutCubic = 1-(1-u)^3, fast start and soft landing; smoothstep = 3u^2-2u^3; linear). Every start/end pair is interpolated with the same eased progress. Start pose must show all four floor corners (AC3); end pose must be closer than baseline.distanceM and must NOT show all four floor corners (AC4, AC5). Zoom is a camera move (dolly), so the FOV pair is equal by default; unequal values would add a lens zoom. zoomSeconds must stay <= 1.5 so it reads as quick.",
+    "_comment": "Match start. Phase IntroHold: the camera sits at the start pose for holdSeconds so the whole ring is seen. Phase IntroZoom: for zoomSeconds it moves to the end pose; progress u = elapsed / zoomSeconds in 0..1 is shaped by easing (allowed: easeOutCubic = 1-(1-u)^3, fast start and soft landing; smoothstep = 3u^2-2u^3; linear). Every start/end pair is interpolated with the same eased progress. Start pose must show all four floor corners (AC3); end pose must be closer than baseline.distanceM and must NOT show all four floor corners (AC4, AC5). Zoom is a camera move (dolly), so the FOV pair is equal by default; unequal values would add a lens zoom. zoomSeconds must stay <= 1.5 so it reads as quick. G3 playtest retune (2026-12-01, client: 'zoom in much closer'): endDistanceM 4.4 -> 3.1, endHeightM 1.55 -> 1.6, endLookHeightM 0.9 -> 1.0 (keeps heads, gloves and feet framed at the closer distance). endDistanceM 3.1 (not 3.0) is chosen together with follow.edgeMarginM 0.4 so both boxers still fit at 16:9 at the widest gap (see follow comment).",
     "holdSeconds": 0.8,
     "zoomSeconds": 0.9,
     "easing": "easeOutCubic",
     "startDistanceM": 9.5,
-    "endDistanceM": 4.4,
+    "endDistanceM": 3.1,
     "startHeightM": 3.0,
-    "endHeightM": 1.55,
+    "endHeightM": 1.6,
     "startLookHeightM": 0.5,
-    "endLookHeightM": 0.9,
+    "endLookHeightM": 1.0,
     "startFovDeg": 50,
     "endFovDeg": 50
   },
   "follow": {
-    "_comment": "Phase Follow (and the X part of the zoom). The camera follows the player but keeps the opponent in view: raw target X = playerShare x playerX + (1 - playerShare) x opponentX (0 < playerShare < 1; 1 would lock onto the player and push the opponent out of frame). smoothSeconds is the time constant of an exponential ease toward the target (after smoothSeconds the camera has covered about 63 percent of a jump), frame-rate independent. During IntroZoom the followed X is multiplied by the eased progress, so the camera slides from the ring centre into the follow. maxCameraOffsetM is the horizontal clamp: |camera X| never exceeds it (must be <= ring.halfWidthM, so the camera never leaves the ring area). edgeMarginM: both boxer roots stay at least this far (metres, includes the body half-width and a little glove room) inside the left and right frame edges whenever the frame is wide enough (gap + 2 x margin <= visible width at the fight plane). maxFrameDeltaSeconds caps one frame's dt so a hitch cannot skip the intro or snap the camera.",
+    "_comment": "Phase Follow (and the X part of the zoom). The camera follows the player but keeps the opponent in view: raw target X = playerShare x playerX + (1 - playerShare) x opponentX (0 < playerShare < 1; 1 would lock onto the player and push the opponent out of frame). smoothSeconds is the time constant of an exponential ease toward the target (after smoothSeconds the camera has covered about 63 percent of a jump), frame-rate independent. During IntroZoom the followed X is multiplied by the eased progress, so the camera slides from the ring centre into the follow. maxCameraOffsetM is the horizontal clamp: |camera X| never exceeds it (must be <= ring.halfWidthM, so the camera never leaves the ring area). edgeMarginM: both boxer roots stay at least this far (metres, includes the body half-width and a little glove room) inside the left and right frame edges whenever the frame is wide enough (gap + 2 x margin <= visible width at the fight plane). maxFrameDeltaSeconds caps one frame's dt so a hitch cannot skip the intro or snap the camera. Tuning constraint (G3 retune): at 16:9 the widest gap (player at movement.minX -2.8, opponent at 1.5 = 4.3 m) plus 2 x edgeMarginM must stay <= visible width at endDistanceM (2 x tan(25 deg) x 3.1 x 16/9 = 5.14 m; 4.3 + 0.8 = 5.1), otherwise the both-in-frame limit becomes infeasible and the camera snaps. edgeMarginM was 0.6 before the retune.",
     "playerShare": 0.65,
     "smoothSeconds": 0.3,
     "maxCameraOffsetM": 1.5,
-    "edgeMarginM": 0.6,
+    "edgeMarginM": 0.4,
     "maxFrameDeltaSeconds": 0.1
   },
   "punchIn": {
