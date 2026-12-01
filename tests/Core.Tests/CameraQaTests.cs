@@ -35,6 +35,100 @@ public class CameraQaTests
         }
     }
 
+    // ---- Closer-zoom retune (G3, issue #16): independent recomputation, own pinhole maths, literal numbers (not the rig's output). ----
+
+    private static readonly double Tan25 = Math.Tan(25.0 * Math.PI / 180.0);
+
+    /// <summary>Own pinhole: camera at (cx, h, d) looking at (cx, lh, 0), vertical half-FOV 25 deg, point on the fight plane z = zw.</summary>
+    private static bool InFrame(double cx, double h, double lh, double d, double aspect, double wx, double wy, double wz)
+    {
+        var pitch = Math.Atan2(h - lh, d);
+        var relY = wy - h;
+        var relZ = wz - d;
+        var depth = (-relY * Math.Sin(pitch)) + (-relZ * Math.Cos(pitch));
+        var up = (relY * Math.Cos(pitch)) + (relZ * -Math.Sin(pitch));
+        if (depth <= 1e-9)
+        {
+            return false;
+        }
+
+        return Math.Abs((wx - cx) / depth) <= Tan25 * aspect && Math.Abs(up / depth) <= Tan25;
+    }
+
+    [Fact]
+    public void The_retuned_numbers_satisfy_the_spec_arithmetic_at_16_9()
+    {
+        var width169 = 2 * Tan25 * 3.1 * 16.0 / 9.0;
+        Assert.Equal(5.140, width169, 3);
+        Assert.True((2.8 + 1.5) + (2 * 0.4) <= width169, "the widest gap plus margins must fit the 16:9 frame");
+        Assert.True(T.PunchIn.MaxM <= (0.1 * T.Intro.EndDistanceM) + 1e-12);
+        Assert.Equal(3.1, T.Intro.EndDistanceM);
+        Assert.Equal(0.3, T.PunchIn.MaxM);
+
+        // The lowest camera X that still keeps the opponent 0.4 m inside the right edge is -0.670 m (player about -1.84 m).
+        var lowest = 1.5 + 0.4 - (width169 / 2);
+        Assert.Equal(-0.670, lowest, 3);
+        Assert.Equal(-1.838, (lowest - (0.35 * 1.5)) / 0.65, 3);
+
+        // 4:3: both-in-frame is feasible only up to a gap of about 3.055 m (player X about -1.555 m).
+        var width43 = 2 * Tan25 * 3.1 * 4.0 / 3.0;
+        Assert.Equal(3.0548, width43 - 0.8, 3);
+    }
+
+    [Theory]
+    [InlineData(16.0 / 9.0)]
+    [InlineData(4.0 / 3.0)]
+    [InlineData(21.0 / 9.0)]
+    public void The_start_pose_shows_the_whole_ring_and_the_end_pose_never_does(double aspect)
+    {
+        var corners = new[] { (-3.0, -3.0), (3.0, -3.0), (-3.0, 3.0), (3.0, 3.0) };
+        foreach (var (cx, cz) in corners)
+        {
+            Assert.True(InFrame(0, 3.0, 0.5, 9.5, aspect, cx, 0, cz), $"start pose misses corner {cx},{cz}");
+        }
+
+        for (var x = -1.5; x <= 1.5 + 1e-9; x += 0.25)
+        {
+            foreach (var d in new[] { 3.1, 2.8 })
+            {
+                var all = true;
+                foreach (var (cx, cz) in corners)
+                {
+                    all &= InFrame(x, 1.6, 1.0, d, aspect, cx, 0, cz);
+                }
+
+                Assert.False(all, $"the whole ring fits at camera X {x}, distance {d}, aspect {aspect:0.00}");
+            }
+        }
+    }
+
+    [Fact]
+    public void At_the_end_pose_feet_and_heads_of_both_boxers_fit_vertically_including_the_full_push_in()
+    {
+        // Tallest boxer 1.8 x 1.1 = 1.98 m, head top at 1.015 H = 2.01 m; feet at y = 0.
+        foreach (var d in new[] { 3.1, 2.8 })
+        {
+            foreach (var y in new[] { 0.0, 1.98, 2.01 })
+            {
+                Assert.True(InFrame(0, 1.6, 1.0, d, 16.0 / 9.0, 0, y, 0), $"y={y} is outside the frame at distance {d}");
+            }
+        }
+    }
+
+    [Fact]
+    public void At_16_9_the_settled_follow_camera_keeps_both_roots_0_4_m_inside_the_edges_on_the_widest_gap()
+    {
+        var o = 1.5;
+        var rig = RigKit.Settled(-2.8, o);
+        var half = Tan25 * 3.1 * (16.0 / 9.0);
+        Assert.Equal(-0.670, rig.Pose.X, 3);
+        Assert.True((-2.8) - (rig.Pose.X - half) >= 0.4 - 1e-9, "the player is closer than 0.4 m to the left edge");
+        Assert.True((rig.Pose.X + half) - o >= 0.4 - 1e-9, "the opponent is closer than 0.4 m to the right edge");
+        Assert.Equal(3.1, rig.Pose.Distance, 9);
+        Assert.Equal(1.6, rig.Pose.Height, 9);
+        Assert.Equal(1.0, rig.Pose.LookHeight, 9);
+    }
+
     // Robustness: random frame times (including hitches and zeros), random aspects (window resize), random positions, random contacts.
     [Theory]
     [InlineData(1)]

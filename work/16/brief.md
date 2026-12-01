@@ -13,7 +13,7 @@ Item 1 (tweak): retune the zoomed-in framing so the fight view is much closer. C
 ## Roles skipped
 - boxing-consultant · presentation only
 - tech-artist · Milestone 1
-- kb-keeper · skipped unless src/ or game/ changes (record below)
+- kb-keeper · skipped: no src/, game/ or project.godot change since ae74055 (recorded 2026-12-01)
 
 ## Gates
 G3 again after the push (client re-approves client-approval). G4 merge by client.
