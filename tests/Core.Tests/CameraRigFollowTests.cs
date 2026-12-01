@@ -11,16 +11,49 @@ public class CameraRigFollowTests
 
     private static double Blend(double p, double o) => (T.Follow.PlayerShare * p) + ((1 - T.Follow.PlayerShare) * o);
 
+    // Spec formulas written out, independent of the rig and of CameraProjection: visible width at the fight plane in Follow
+    // (end distance and fov) is 2 x tan(fov / 2) x distance x aspect.
+    private static double EndWidth(double aspect) => 2 * Math.Tan(T.Intro.EndFovDeg * Math.PI / 360.0) * T.Intro.EndDistanceM * aspect;
+
+    /// <summary>The spec's settled camera X in Follow: the raw target limited by (a) both boxers in frame, then (b) the offset clamp.</summary>
+    private static double SpecX(double p, double o, double aspect)
+    {
+        var x = Blend(p, o);
+        var width = EndWidth(aspect);
+        var left = Math.Min(p, o);
+        var right = Math.Max(p, o);
+        if ((right - left) + (2 * T.Follow.EdgeMarginM) <= width)
+        {
+            x = Math.Clamp(x, right + T.Follow.EdgeMarginM - (width / 2), left - T.Follow.EdgeMarginM + (width / 2));
+        }
+
+        return Math.Clamp(x, -T.Follow.MaxCameraOffsetM, T.Follow.MaxCameraOffsetM);
+    }
+
+    /// <summary>At 16:9 limit (a) binds below this player X (about -1.84 m): the lowest X the camera may take is o + margin - width / 2.</summary>
+    private static double WideLowestCameraX(double o) => o + T.Follow.EdgeMarginM - (EndWidth(RigKit.Wide) / 2);
+
     // AC8
     [Fact]
     public void A_standing_player_settles_the_camera_at_the_share_blend_and_it_stops_moving()
     {
         var o = RigKit.OpponentX;
-        foreach (var p in new[] { -2.8, -1.5, 0.0, 0.75 })
+        foreach (var p in new[] { -2.8, -2.0, -1.5, 0.0, 0.75 })
         {
             var rig = new FightCameraRig(T);
             var pose = RigKit.Run(rig, RigKit.IntroSeconds + (10 * T.Follow.SmoothSeconds), p, o);
-            Assert.Equal(Blend(p, o), pose.X, 3);
+            Assert.Equal(SpecX(p, o, RigKit.Wide), pose.X, 3);
+            if (Blend(p, o) >= WideLowestCameraX(o))
+            {
+                // Neither limit binds: exactly the raw target.
+                Assert.Equal(Blend(p, o), pose.X, 3);
+            }
+            else
+            {
+                // Limit (a) binds (p below about -1.84 m at 16:9): the camera holds both boxers in frame instead of following.
+                Assert.Equal(WideLowestCameraX(o), pose.X, 3);
+            }
+
             for (var k = 0; k < 60; k++)
             {
                 var next = rig.Tick(Dt, p, o, RigKit.Wide);
@@ -42,21 +75,45 @@ public class CameraRigFollowTests
         }
 
         var pose = RigKit.Run(rig, 20 * T.Follow.SmoothSeconds, x, RigKit.OpponentX);
-        Assert.Equal(Blend(x, RigKit.OpponentX), pose.X, 3);
+        Assert.Equal(SpecX(x, RigKit.OpponentX, RigKit.Wide), pose.X, 3);
+        Assert.Equal(WideLowestCameraX(RigKit.OpponentX), pose.X, 3); // x is -2.8: limit (a) binds
         var next = rig.Tick(Dt, x, RigKit.OpponentX, RigKit.Wide);
         Assert.True(Math.Abs(next.X - pose.X) < 1e-6);
     }
 
     [Fact]
-    public void A_smaller_player_X_gives_a_smaller_camera_X()
+    public void A_smaller_player_X_never_gives_a_larger_camera_X_and_a_strictly_smaller_one_while_no_limit_binds()
     {
+        var o = RigKit.OpponentX;
+        var lowest = WideLowestCameraX(o);
         var previous = double.NegativeInfinity;
+        var previousP = double.NaN;
+        var strictSteps = 0;
+        var heldSteps = 0;
         for (var p = -2.8; p <= 0.75 + 1e-9; p += 0.25)
         {
-            var pose = RigKit.Run(new FightCameraRig(T), RigKit.IntroSeconds + 3.0, p, RigKit.OpponentX);
-            Assert.True(pose.X > previous, $"camera X did not grow with player X at {p}");
+            var pose = RigKit.Run(new FightCameraRig(T), RigKit.IntroSeconds + 3.0, p, o);
+            Assert.True(pose.X >= previous - 1e-6, $"camera X shrank as the player moved right at {p}");
+            if (!double.IsNaN(previousP))
+            {
+                if (Blend(p, o) > lowest + 1e-9)
+                {
+                    Assert.True(pose.X > previous + 1e-6, $"camera X did not grow with player X at {p}");
+                    strictSteps++;
+                }
+                else
+                {
+                    // Both this and the previous player X are below about -1.84 m: the limited X is constant.
+                    Assert.True(Math.Abs(pose.X - previous) < 1e-6, $"camera X moved while limit (a) holds at {p}");
+                    heldSteps++;
+                }
+            }
+
             previous = pose.X;
+            previousP = p;
         }
+
+        Assert.True(strictSteps > 8 && heldSteps >= 3, "the sweep did not cover both the following and the holding part");
     }
 
     // AC9
@@ -67,6 +124,10 @@ public class CameraRigFollowTests
         var rig = RigKit.Settled(-1.5, o);
         var x0 = rig.Pose.X;
         var move = T.Follow.PlayerShare * 1.0;
+
+        // Precondition (spec AC9): limits (a) and (b) bind neither before nor after the jump at 16:9, so the move is the plain blend.
+        Assert.Equal(Blend(-1.5, o), SpecX(-1.5, o, RigKit.Wide), 9);
+        Assert.Equal(Blend(-0.5, o), SpecX(-0.5, o, RigKit.Wide), 9);
         var ticks = RigKit.Ticks(T.Follow.SmoothSeconds, Dt);
         var previous = x0;
         CameraPose pose = default;
@@ -154,23 +215,25 @@ public class CameraRigFollowTests
             Assert.True(CameraProjection.IsInFrame(pose, aspect, o, 1.8, 0), "the opponent's head is out of frame");
         }
 
-        Assert.True(checkedTicks > 100, "the check never ran");
+        // Ticks where the spec says the check applies (gap + 2 x margin <= visible width), counted from the formula, not from the rig.
+        var expected = 0;
+        var total = 0;
+        foreach (var p in WalkPath(moves.MinX, o - moves.MinSeparationM))
+        {
+            total++;
+            if ((o - p) + (2 * T.Follow.EdgeMarginM) <= EndWidth(aspect))
+            {
+                expected++;
+            }
+        }
+
+        Assert.True(checkedTicks > 50, "the check never ran");
+        Assert.Equal(expected, checkedTicks);
         if (aspect > 1.7)
         {
             // At 16:9 and 21:9 the frame always fits the widest gap, so every tick was checked.
-            Assert.Equal(WalkTickCount(moves.MinX, o - moves.MinSeparationM), checkedTicks);
+            Assert.Equal(total, checkedTicks);
         }
-    }
-
-    private static int WalkTickCount(double minX, double maxX)
-    {
-        var n = 0;
-        foreach (var unused in WalkPath(minX, maxX))
-        {
-            n++;
-        }
-
-        return n;
     }
 
     // AC12
@@ -253,7 +316,7 @@ public class CameraRigFollowTests
         var rig = RigKit.Settled(-2.8, RigKit.OpponentX, RigKit.Wide);
         var wide = rig.Tick(Dt, -2.8, RigKit.OpponentX, RigKit.UltraWide);
         var narrow = rig.Tick(Dt, -2.8, RigKit.OpponentX, 1.0);
-        // At aspect 1 the frame (5.1 m) cannot hold the 4.3 m gap plus margins, so the guard is skipped and the plain value is used.
+        // At aspect 1 the frame (about 2.9 m) cannot hold the 4.3 m gap plus margins, so the guard is skipped and the plain value is used.
         Assert.Equal(Blend(-2.8, RigKit.OpponentX), narrow.X, 2);
         Assert.Equal(Blend(-2.8, RigKit.OpponentX), wide.X, 2);
     }

@@ -37,17 +37,17 @@ public class CameraTuningTests
         Assert.Equal(0.9, t.Intro.ZoomSeconds);
         Assert.Equal(CameraEasing.EaseOutCubic, t.Intro.Easing);
         Assert.Equal(9.5, t.Intro.StartDistanceM);
-        Assert.Equal(4.4, t.Intro.EndDistanceM);
+        Assert.Equal(3.1, t.Intro.EndDistanceM);
         Assert.Equal(3.0, t.Intro.StartHeightM);
-        Assert.Equal(1.55, t.Intro.EndHeightM);
+        Assert.Equal(1.6, t.Intro.EndHeightM);
         Assert.Equal(0.5, t.Intro.StartLookHeightM);
-        Assert.Equal(0.9, t.Intro.EndLookHeightM);
+        Assert.Equal(1.0, t.Intro.EndLookHeightM);
         Assert.Equal(50.0, t.Intro.StartFovDeg);
         Assert.Equal(50.0, t.Intro.EndFovDeg);
         Assert.Equal(0.65, t.Follow.PlayerShare);
         Assert.Equal(0.3, t.Follow.SmoothSeconds);
         Assert.Equal(1.5, t.Follow.MaxCameraOffsetM);
-        Assert.Equal(0.6, t.Follow.EdgeMarginM);
+        Assert.Equal(0.4, t.Follow.EdgeMarginM);
         Assert.Equal(0.1, t.Follow.MaxFrameDeltaSeconds);
         Assert.Equal(0.12, t.PunchIn.JabM);
         Assert.Equal(0.2, t.PunchIn.CrossM);
@@ -114,6 +114,7 @@ public class CameraTuningTests
         yield return Case("punchIn.crossM", Set("punchIn.crossM", -0.01));
         yield return Case("punchIn.maxM", Set("punchIn.maxM", 0.1));
         yield return Case("punchIn.maxM", Set("punchIn.maxM", 0.19));
+        yield return Case("punchIn.maxM", Set("punchIn.maxM", 0.32));
         yield return Case("punchIn.maxM", Set("punchIn.maxM", 0.45));
         yield return Case("intro.startFovDeg", Set("intro.startFovDeg", "wide"));
     }
@@ -142,9 +143,9 @@ public class CameraTuningTests
             n["intro"]!["holdSeconds"] = 0;
             n["follow"]!["edgeMarginM"] = 0;
             n["follow"]!["maxCameraOffsetM"] = 3.0;
-            n["punchIn"]!["maxM"] = 0.44;
+            n["punchIn"]!["maxM"] = 0.31;
         }));
         Assert.Equal(1.5, t.Intro.ZoomSeconds);
-        Assert.Equal(0.44, t.PunchIn.MaxM);
+        Assert.Equal(0.31, t.PunchIn.MaxM);
     }
 }

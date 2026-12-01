@@ -105,7 +105,7 @@ public class CameraQaTests
     }
 
     // KNOWN GAP found by QA (qa-report D2, advisory): on a narrow window the both-in-frame guard switches on and off at the
-    // feasibility boundary, so the camera X snaps by far more than the walk step (0.36 m in one tick at 4:3, 0.71 m at 1:1).
+    // feasibility boundary, so the camera X snaps by far more than the walk step (after the G3 closer-zoom retune, edge margin 0.4 and end distance 3.1: 0.73 m in one tick at 4:3 where the gap passes about 3.05 m, i.e. player X about -1.55 m, and 0.63 m at 1:1; it was 0.36 m and 0.71 m at the old 4.4 m framing).
     [Theory(Skip = "qa-report D2: camera X snaps where the both-in-frame guard becomes (in)feasible on narrow windows")]
     [InlineData(4.0 / 3.0)]
     [InlineData(1.0)]

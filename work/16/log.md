@@ -1,2 +1,3 @@
 - 2026-12-01 playtest-feedback: PR #17 item 1 (zoom much closer), client OK: fix on this branch, endDistanceM ~3.0
 - 2026-12-01 game-designer: DONE — endDistanceM 4.4->3.1, endHeightM 1.55->1.6, endLookHeightM 0.9->1.0, edgeMarginM 0.6->0.4; AC8/9/12/16/21/22 + checklist reworded. ESCALATE (producer): 4:3 snap now in normal play; rule unchanged, to be reported to client at G3
+- 2026-12-01 developer: DONE — tests updated to 3.1 m zoom spec; build 0 warn, 447 pass 2 skip, build-solutions ok, smoke PASS; no src/game change

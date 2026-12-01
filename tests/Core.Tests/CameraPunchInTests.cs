@@ -193,23 +193,31 @@ public class CameraPunchInTests
         Assert.Equal(T.PunchIn.MaxM, max, 9);
     }
 
-    // AC21
+    // AC21: with the boxers within cross reach, neither limit binds (at 16:9 the lowest camera X is -0.67 m, and even with the
+    // full 0.3 m push-in -0.43 m, while the camera X for a player within reach is at least 0.65 x 0.25 + 0.35 x 1.5 = 0.69 m),
+    // so the narrower frame of the push-in cannot move X.
     [Fact]
     public void Only_the_distance_differs_from_a_run_without_contacts()
     {
         var moves = TestData.Moves();
         var o = RigKit.OpponentX;
-        var with = Settled();
-        var without = Settled();
-        var x = P;
+        var reach = moves.Get(FighterState.Cross).ReachM;
+        var inReachFar = o - reach;
+        var inReachNear = o - moves.MinSeparationM;
+        var with = RigKit.Settled(0.5, o);
+        var without = RigKit.Settled(0.5, o);
+        var x = 0.5;
         var lastContact = -1;
+        var contacts = 0;
         for (var k = 0; k < 400; k++)
         {
-            x = RigKit.Step(x, k < 150 ? moves.MinX : o - moves.MinSeparationM);
+            x = RigKit.Step(x, (k / 40) % 2 == 0 ? inReachFar : inReachNear);
+            Assert.True(o - x <= reach + 1e-9, "the script left cross reach");
             if (k % 23 == 5 && k < 300)
             {
                 with.RegisterContact(k % 2 == 0 ? ContactKind.Jab : ContactKind.Cross);
                 lastContact = k;
+                contacts++;
             }
 
             var a = with.Tick(RigKit.Dt, x, o, RigKit.Wide);
@@ -228,6 +236,7 @@ public class CameraPunchInTests
             }
         }
 
+        Assert.True(contacts > 10, "the script registered too few contacts");
         Assert.Equal(without.Pose, with.Pose);
     }
 
@@ -288,28 +297,28 @@ public class CameraPunchInTests
     [InlineData(4.0 / 3.0)]
     public void A_stacked_worst_case_at_the_widest_gap_keeps_the_ring_cut_off(double aspect)
     {
+        // The widest gap at which a cross can land: root gap equals the cross reach (a wider gap cannot land a punch, and with
+        // the push-in at maxM the 16:9 frame is too narrow for the full 4.3 m gap).
         var moves = TestData.Moves();
         var o = RigKit.OpponentX;
-        var rig = RigKit.Settled(moves.MinX, o, aspect);
+        var p = o - moves.Get(FighterState.Cross).ReachM;
+        var rig = RigKit.Settled(p, o, aspect);
         rig.RegisterContact(ContactKind.Jab);
         for (var k = 0; k < RigKit.Ticks(T.PunchIn.AttackSeconds, Fine); k++)
         {
-            rig.Tick(Fine, moves.MinX, o, aspect);
+            rig.Tick(Fine, p, o, aspect);
         }
 
         rig.RegisterContact(ContactKind.Cross);
         var max = 0.0;
         for (var k = 0; k < 60; k++)
         {
-            var pose = rig.Tick(Fine, moves.MinX, o, aspect);
+            var pose = rig.Tick(Fine, p, o, aspect);
             max = Math.Max(max, Push(pose));
             Assert.False(RigKit.AllCornersInFrame(pose, aspect, T));
             Assert.True(pose.Distance >= T.Intro.EndDistanceM - T.PunchIn.MaxM - 1e-12);
             Assert.True(Math.Abs(pose.X) <= T.Follow.MaxCameraOffsetM + 1e-12);
-            if (aspect > 1.7)
-            {
-                AssertFrameRules(pose, moves.MinX, o, aspect, "worst case");
-            }
+            AssertFrameRules(pose, p, o, aspect, "worst case");
         }
 
         Assert.Equal(T.PunchIn.MaxM, max, 9);
