@@ -3,3 +3,5 @@
 - 2026-12-01 G2: client approved spec + X2 punch-in (clock does not wait for intro, playerShare 0.65)
 - 2026-12-01 game-designer: DONE — X2 promoted (AC18-24), spec APPROVED
 - 2026-12-01 developer: DONE — rig in src/Core, FightCamera adapter, smoke; build 0 warn, 440 tests pass, smoke PASS. ESCALATE: diff over ~400 lines -> re-classify, re-ask G1
+- 2026-12-01 G1 re-ask (diff >400 lines): client kept ui route
+- 2026-12-01 game-designer: DONE — AC20 wording aligned with formula

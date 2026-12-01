@@ -20,6 +20,9 @@ Make the fight camera more exciting and less static.
 ## Gates
 G1 (borderline class: ui vs visual M2+), G2, G3, G4
 
+## Re-classification check (2026-12-01)
+Developer diff ~2375 lines (~911 src+game, rest tests/spec), 3 systems. Over the ~400-line trigger, so G1 was re-asked; client chose to KEEP the ui route (lean: QA then kb-keeper).
+
 ## Model overrides
 none
 
