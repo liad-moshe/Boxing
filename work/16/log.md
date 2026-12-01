@@ -1,1 +1,2 @@
 - 2026-12-01 intake: route ui (designer light -> developer -> qa -> kb), G1 G2 G3 G4
+- 2026-12-01 game-designer: DONE — spec docs/specs/dynamic-fight-camera.md + data/balance/camera.json; awaiting G2
