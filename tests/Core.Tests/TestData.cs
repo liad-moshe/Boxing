@@ -23,6 +23,19 @@ internal static class TestData
         return root.ToJsonString();
     }
 
+    public static string CameraText() =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "camera.json"));
+
+    public static CameraTuning Camera() => CameraTuning.Parse(CameraText());
+
+    /// <summary>The shipped camera text with one edit applied to the parsed tree.</summary>
+    public static string CameraEdited(Action<JsonNode> edit)
+    {
+        var root = JsonNode.Parse(CameraText())!;
+        edit(root);
+        return root.ToJsonString();
+    }
+
     public static FighterRoster Roster() => FighterRosterTests.Shipped();
 
     public static MoveSet Moves()

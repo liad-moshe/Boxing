@@ -21,12 +21,14 @@ public partial class Main : Node3D
 
     public override void _Ready()
     {
+        // The floor size comes from the camera data (ring.halfWidthM / halfDepthM), so the camera maths and the scene cannot drift apart.
+        var cameraTuning = GameSession.Camera;
         var ringFloor = new MeshInstance3D
         {
             Name = "RingFloor",
             Mesh = new BoxMesh
             {
-                Size = new Vector3(6f, 0.2f, 6f),
+                Size = new Vector3((float)(2 * cameraTuning.Ring.HalfWidthM), 0.2f, (float)(2 * cameraTuning.Ring.HalfDepthM)),
                 Material = new StandardMaterial3D { AlbedoColor = new Color(0.78f, 0.74f, 0.66f) },
             },
             Position = new Vector3(0f, -0.1f, 0f),
@@ -40,11 +42,6 @@ public partial class Main : Node3D
             ShadowEnabled = true,
         };
         AddChild(light);
-
-        // Side-on camera, like a classic fighting game (client decision, docs/vision.md).
-        var camera = new Camera3D { Name = "Camera", Fov = 50f, Current = true };
-        AddChild(camera);
-        camera.LookAtFromPosition(new Vector3(0f, 1.6f, 7f), new Vector3(0f, 0.8f, 0f), Vector3.Up);
 
         // Picks come from character select; a direct launch (smoke test) falls back to the first roster entry.
         var roster = GameSession.Roster;
@@ -64,6 +61,11 @@ public partial class Main : Node3D
         var footwork = GameSession.Footwork;
         fight.Setup(playerRoot, player, roster, moves, playerStance, footwork);
         AddChild(fight);
+
+        // Side-on camera, like a classic fighting game (client decision, docs/vision.md): opens on the whole ring, dollies in, then follows the player.
+        var camera = new FightCamera { Name = "Camera" };
+        camera.Setup(cameraTuning, playerRoot, GetNode<Node3D>("OpponentFighter"), fight);
+        AddChild(camera);
 
         // The idle opponent only bounces in place (footwork animation); it has no other behaviour yet.
         var opponentController = new OpponentController { Name = "OpponentFootwork" };

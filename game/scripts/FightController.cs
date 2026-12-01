@@ -1,3 +1,4 @@
+using System;
 using Boxing.Core;
 using Godot;
 
@@ -26,6 +27,9 @@ public partial class FightController : Node
 
     /// <summary>The player's move state machine from Boxing.Core.</summary>
     public PlayerFighter Fighter { get; private set; } = null!;
+
+    /// <summary>Raised in the physics tick where a player punch lands (the same tick the "Contact:" text appears). Presentation hooks only.</summary>
+    public event Action<ContactKind>? ContactLanded;
 
     /// <summary>The "Contact: ..." label, visible while the banner is.</summary>
     public Label ContactLabel => _contactLabel;
@@ -87,6 +91,7 @@ public partial class FightController : Node
         {
             _banner.Show(Fighter.Contact);
             GD.Print($"Contact: {Fighter.Contact} (gap {Fighter.OpponentX - Fighter.X:0.00} m)");
+            ContactLanded?.Invoke(Fighter.Contact);
         }
 
         // Only X changes; the root's Y and Z stay where the ring put them.

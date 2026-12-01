@@ -1,0 +1,229 @@
+using System;
+
+namespace Boxing.Core;
+
+/// <summary>
+/// The dynamic fight camera: a three-phase script (IntroHold, IntroZoom, Follow) plus a short contact punch-in.
+/// Pure logic, driven by elapsed render time; no Godot types. The adapter calls <see cref="Tick"/> once per rendered
+/// frame and <see cref="RegisterContact"/> from the physics tick where a punch lands (it is applied on the next Tick).
+/// The camera is side-on: only X, distance, height, look height and fov ever change (never yaw or roll).
+/// </summary>
+public sealed class FightCameraRig
+{
+    private const double Epsilon = 1e-9;
+
+    private readonly CameraTuning _tuning;
+    private double _elapsed;
+    private double _smoothedX;
+    private bool _seeded;
+    private int _pendingJabs;
+    private int _pendingCrosses;
+    private double _pushStart;
+    private double _pushPeak;
+    private double _pushTime;
+
+    public FightCameraRig(CameraTuning tuning)
+    {
+        _tuning = tuning;
+        Pose = StartPose();
+    }
+
+    /// <summary>The pose returned by the last <see cref="Tick"/> (the start pose before the first one).</summary>
+    public CameraPose Pose { get; private set; }
+
+    /// <summary>The current punch-in amount in metres (0 when idle): phase distance minus the effective distance.</summary>
+    public double PushInM => Amount(_pushTime);
+
+    /// <summary>Back to IntroHold at elapsed 0 with no push-in; the next Tick re-seeds the smoothed X from the target.</summary>
+    public void Reset()
+    {
+        _elapsed = 0;
+        _seeded = false;
+        _smoothedX = 0;
+        _pendingJabs = 0;
+        _pendingCrosses = 0;
+        _pushStart = 0;
+        _pushPeak = 0;
+        _pushTime = double.MaxValue;
+        Pose = StartPose();
+    }
+
+    /// <summary>
+    /// A landed player punch. Only Jab and Cross count, and only once the rig is in Follow: contacts during the intro
+    /// are ignored. Latched until the next <see cref="Tick"/>; never lost and never applied twice.
+    /// </summary>
+    public void RegisterContact(ContactKind kind)
+    {
+        if (Pose.Phase != CameraPhase.Follow)
+        {
+            return;
+        }
+
+        switch (kind)
+        {
+            case ContactKind.Jab:
+                _pendingJabs++;
+                break;
+            case ContactKind.Cross:
+                _pendingCrosses++;
+                break;
+        }
+    }
+
+    /// <summary>
+    /// Advances by <paramref name="dt"/> real seconds (capped at follow.maxFrameDeltaSeconds; zero or negative changes nothing)
+    /// and returns the pose for the given root X positions and window aspect (width / height).
+    /// </summary>
+    public CameraPose Tick(double dt, double playerX, double opponentX, double aspect)
+    {
+        if (dt <= 0 && _seeded)
+        {
+            return Pose;
+        }
+
+        dt = Math.Clamp(dt, 0, _tuning.Follow.MaxFrameDeltaSeconds);
+
+        // Contacts latched since the last frame happened at the start of this frame's interval.
+        ApplyPendingContacts();
+
+        _elapsed += dt;
+        _pushTime += dt;
+
+        var target = (_tuning.Follow.PlayerShare * playerX) + ((1 - _tuning.Follow.PlayerShare) * opponentX);
+        if (!_seeded)
+        {
+            _smoothedX = target;
+            _seeded = true;
+        }
+        else if (dt > 0)
+        {
+            _smoothedX += (target - _smoothedX) * (1 - Math.Exp(-dt / _tuning.Follow.SmoothSeconds));
+        }
+
+        var intro = _tuning.Intro;
+        CameraPhase phase;
+        double e;
+        if (_elapsed < intro.HoldSeconds + Epsilon)
+        {
+            phase = CameraPhase.IntroHold;
+            e = 0;
+        }
+        else if ((_elapsed - intro.HoldSeconds) / intro.ZoomSeconds < 1 - Epsilon)
+        {
+            phase = CameraPhase.IntroZoom;
+            e = intro.Easing.Apply((_elapsed - intro.HoldSeconds) / intro.ZoomSeconds);
+        }
+        else
+        {
+            phase = CameraPhase.Follow;
+            e = 1;
+        }
+
+        double distance, height, lookHeight, fov;
+        switch (phase)
+        {
+            case CameraPhase.IntroHold:
+                distance = intro.StartDistanceM;
+                height = intro.StartHeightM;
+                lookHeight = intro.StartLookHeightM;
+                fov = intro.StartFovDeg;
+                break;
+            case CameraPhase.Follow:
+                distance = intro.EndDistanceM - Amount(_pushTime);
+                height = intro.EndHeightM;
+                lookHeight = intro.EndLookHeightM;
+                fov = intro.EndFovDeg;
+                break;
+            default:
+                distance = Lerp(intro.StartDistanceM, intro.EndDistanceM, e);
+                height = Lerp(intro.StartHeightM, intro.EndHeightM, e);
+                lookHeight = Lerp(intro.StartLookHeightM, intro.EndLookHeightM, e);
+                fov = Lerp(intro.StartFovDeg, intro.EndFovDeg, e);
+                break;
+        }
+
+        var x = ApplyLimits(_smoothedX * e, playerX, opponentX, distance, fov, aspect);
+        Pose = new CameraPose(x, height, lookHeight, distance, fov, phase);
+        return Pose;
+    }
+
+    private CameraPose StartPose() => new(
+        0,
+        _tuning.Intro.StartHeightM,
+        _tuning.Intro.StartLookHeightM,
+        _tuning.Intro.StartDistanceM,
+        _tuning.Intro.StartFovDeg,
+        CameraPhase.IntroHold);
+
+    private static double Lerp(double a, double b, double t) => a + ((b - a) * t);
+
+    private double ApplyLimits(double x, double playerX, double opponentX, double distance, double fov, double aspect)
+    {
+        var follow = _tuning.Follow;
+
+        // (a) Both boxers in frame, while the frame is wide enough for them plus their margins.
+        if (aspect > 0)
+        {
+            var width = CameraProjection.VisibleWidth(distance, fov, aspect);
+            var left = Math.Min(playerX, opponentX);
+            var right = Math.Max(playerX, opponentX);
+            if ((right - left) + (2 * follow.EdgeMarginM) <= width)
+            {
+                var min = right + follow.EdgeMarginM - (width / 2);
+                var max = left - follow.EdgeMarginM + (width / 2);
+                x = Math.Clamp(x, min, max);
+            }
+        }
+
+        // (b) The camera never leaves the ring area; this wins over (a).
+        return Math.Clamp(x, -follow.MaxCameraOffsetM, follow.MaxCameraOffsetM);
+    }
+
+    private void ApplyPendingContacts()
+    {
+        var punch = _tuning.PunchIn;
+        for (var i = 0; i < _pendingJabs; i++)
+        {
+            StartPush(punch.JabM);
+        }
+
+        for (var i = 0; i < _pendingCrosses; i++)
+        {
+            StartPush(punch.CrossM);
+        }
+
+        _pendingJabs = 0;
+        _pendingCrosses = 0;
+    }
+
+    private void StartPush(double magnitude)
+    {
+        var current = Amount(_pushTime);
+        _pushStart = current;
+        _pushPeak = Math.Min(current + magnitude, _tuning.PunchIn.MaxM);
+        _pushTime = 0;
+    }
+
+    /// <summary>Push-in amount t seconds after the last contact: a linear ramp to the peak, then peak x (1 - u)^2 down to exactly 0.</summary>
+    private double Amount(double t)
+    {
+        var punch = _tuning.PunchIn;
+        if (_pushPeak <= 0)
+        {
+            return 0;
+        }
+
+        if (t < punch.AttackSeconds)
+        {
+            return _pushStart + ((_pushPeak - _pushStart) * (t / punch.AttackSeconds));
+        }
+
+        var u = (t - punch.AttackSeconds) / punch.ReturnSeconds;
+        if (u >= 1 - Epsilon)
+        {
+            return 0;
+        }
+
+        return _pushPeak * (1 - u) * (1 - u);
+    }
+}

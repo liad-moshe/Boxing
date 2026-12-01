@@ -12,9 +12,12 @@ public static class GameSession
 
     public const string FootworkPath = "res://data/balance/footwork.json";
 
+    public const string CameraPath = "res://data/balance/camera.json";
+
     private static FighterRoster? _roster;
     private static MoveSet? _moves;
     private static FootworkTuning? _footwork;
+    private static CameraTuning? _camera;
 
     public static string? PlayerId { get; set; }
 
@@ -33,6 +36,9 @@ public static class GameSession
 
     /// <summary>The footwork animation tuning, loaded once (animation only; changes no rule).</summary>
     public static FootworkTuning Footwork => _footwork ??= FootworkTuning.Parse(FileAccess.GetFileAsString(FootworkPath));
+
+    /// <summary>The dynamic fight camera tuning and ring size, loaded once (presentation only; changes no rule).</summary>
+    public static CameraTuning Camera => _camera ??= CameraTuning.Parse(FileAccess.GetFileAsString(CameraPath));
 
     public static void Clear()
     {
