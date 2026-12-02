@@ -1,2 +1,3 @@
 - 2026-12-02 intake: route table (mechanic visual feedback; designer, boxing, developer, qa, kb; no tech-artist in M1); G1 pending
 - 2026-12-02 game-designer: DONE — docs/specs/punch-contact.md (DRAFT, 16 ACs), data/balance/hit-reaction.json, work/21/design-notes.md; escalate: diff may pass ~400 lines (3 systems), decide at G2
+- 2026-12-02 boxing-consultant: DONE — work/21/boxing-review.md, sources S12-S15; 2 SUPPORTED, 6 ABSTRACTION-OK; ESCALATE game-designer: chest-hit head snap, add missing GAMEPLAY ABSTRACTION markers, tune jab/cross yaw
