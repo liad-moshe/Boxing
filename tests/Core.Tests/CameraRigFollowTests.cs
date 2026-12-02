@@ -204,6 +204,8 @@ public class CameraRigFollowTests
             var gap = o - p;
             if (gap + (2 * T.Follow.EdgeMarginM) > width)
             {
+                // Infeasible (4:3 only): the camera is centred on the middle of the two boxers, so both roots are equally far inside their edges.
+                Assert.True(Math.Abs((p - (pose.X - (width / 2))) - ((pose.X + (width / 2)) - o)) <= 1e-9, $"roots not equally placed at player X {p}, aspect {aspect:0.00}");
                 continue;
             }
 
@@ -250,10 +252,8 @@ public class CameraRigFollowTests
         {
             var pose = rig.Tick(Dt, p, o, aspect);
             Assert.Equal(CameraPhase.Follow, pose.Phase);
-            if (aspect > 1.7)
-            {
-                Assert.True(Math.Abs(pose.X - previous) <= limit + 1e-12, $"camera moved {Math.Abs(pose.X - previous)} in one tick");
-            }
+            // Never faster than the walk at any aspect, also across the 4:3 feasibility boundary (spec AC12, amendment #18).
+            Assert.True(Math.Abs(pose.X - previous) <= limit + 1e-9, $"camera moved {Math.Abs(pose.X - previous)} in one tick at aspect {aspect:0.00}");
 
             Assert.Equal(pose.X, pose.LookX);
             Assert.Equal(0.0, pose.YawDeg);
@@ -316,8 +316,8 @@ public class CameraRigFollowTests
         var rig = RigKit.Settled(-2.8, RigKit.OpponentX, RigKit.Wide);
         var wide = rig.Tick(Dt, -2.8, RigKit.OpponentX, RigKit.UltraWide);
         var narrow = rig.Tick(Dt, -2.8, RigKit.OpponentX, 1.0);
-        // At aspect 1 the frame (about 2.9 m) cannot hold the 4.3 m gap plus margins, so the guard is skipped and the plain value is used.
-        Assert.Equal(Blend(-2.8, RigKit.OpponentX), narrow.X, 2);
+        // At aspect 1 the frame (about 2.9 m) cannot hold the 4.3 m gap plus margins, so the camera centres on the middle of the two boxers (amendment #18).
+        Assert.Equal((-2.8 + RigKit.OpponentX) / 2, narrow.X, 9);
         Assert.Equal(Blend(-2.8, RigKit.OpponentX), wide.X, 2);
     }
 }

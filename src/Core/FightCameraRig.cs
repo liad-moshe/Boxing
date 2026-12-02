@@ -161,18 +161,20 @@ public sealed class FightCameraRig
     {
         var follow = _tuning.Follow;
 
-        // (a) Both boxers in frame, while the frame is wide enough for them plus their margins.
+        // (a) Both boxers in frame. lo and hi are the camera X range that keeps both roots edgeMarginM inside the frame; it is empty
+        // (lo > hi) when the frame cannot hold the gap plus both margins (narrow windows). lo and hi are always symmetric about the
+        // middle of the two boxers, so widening each bound to include that middle makes the range collapse onto it when it is empty:
+        // the camera centres on the two boxers instead of dropping the limit. The result is continuous where lo meets hi, and it is
+        // exactly clamp(x, lo, hi) whenever the limit is feasible (then lo <= mid <= hi).
         if (aspect > 0)
         {
             var width = CameraProjection.VisibleWidth(distance, fov, aspect);
             var left = Math.Min(playerX, opponentX);
             var right = Math.Max(playerX, opponentX);
-            if ((right - left) + (2 * follow.EdgeMarginM) <= width)
-            {
-                var min = right + follow.EdgeMarginM - (width / 2);
-                var max = left - follow.EdgeMarginM + (width / 2);
-                x = Math.Clamp(x, min, max);
-            }
+            var mid = (left + right) / 2;
+            var lo = right + follow.EdgeMarginM - (width / 2);
+            var hi = left - follow.EdgeMarginM + (width / 2);
+            x = Math.Clamp(x, Math.Min(lo, mid), Math.Max(hi, mid));
         }
 
         // (b) The camera never leaves the ring area; this wins over (a).
