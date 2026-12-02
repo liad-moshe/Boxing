@@ -1,2 +1,3 @@
 - 2026-12-02 intake: route table (type:ui), designer(light)->developer->qa->kb(if needed); G1 pending
 - 2026-12-02 game-designer: DONE — midpoint fallback chosen (X=clamp(S,min(lo,mid),max(hi,mid))), spec amended (AC11/12 reworded, AC25/26 new); G2 pending
+- 2026-12-02 G2: client approved spec (Spec OK, build)
