@@ -21,10 +21,26 @@
 - Struck part = head / neck / torso at the glove's height, guard gloves excluded (QUESTION 1).
 - Camera push-in unchanged.
 - Reaction applies to the opponent only (the only boxer that can be hit in M1).
-- Numbers shipped in `data/balance/hit-reaction.json`: jab head 12 deg, cross 20 deg; torso 4 / 8 deg; rock back 0.012 / 0.025 H; jab 4+1+16 ticks (0.35 s), cross 5+2+22 ticks (0.48 s); stack cap 1.3 x cross. My estimate of the head-front displacement at the cross peak is about 17 cm and at the cap about 22 cm, under the 0.25 m test ceiling.
+- Numbers shipped in `data/balance/hit-reaction.json` (after the boxing review): jab head 12 deg, cross 20 deg; yaw 4.5 / 8 deg; torso 4 / 8 deg; rock back 0.012 / 0.025 H; jab 4+1+16 ticks (0.35 s), cross 6+2+21 ticks (0.48 s, same total as before, slower attack); stack cap 1.3 x cross; `bodyHitHeadShare` 0.25. My estimate of the head-front displacement at the cross peak is about 17 cm and at the cap about 22 cm, under the 0.25 m test ceiling.
+
+## Decision: chest hit and head snap (escalated by boxing-consultant, decided by the designer)
+Question: should a torso hit keep the full head snap? The review finds no allowed source for the response to a body punch, and the head-snap-on-chest-hit is the weakest realism point of the draft.
+Options:
+1. Keep the full head snap on every hit. Simplest, but a punch to the chest that throws the head back like a face punch looks wrong to anyone who knows boxing.
+2. No head motion on a torso hit (share 0). Honest about what is unsourced, but the head would look frozen while the torso leans and rocks, a stiff look at the one case the shorter boxer (Anvil on Ghost) always produces.
+3. A smaller head motion on a torso hit (chosen). The head still rides a little with the upper body (a loose head on a leaning torso), the big snap is kept for a hit on the face.
+Decision: option 3. New key `reaction.bodyHitHeadShare` (shipped 0.25, valid 0 to 1, so option 2 is one number away). Head and Neck hits use 1; Torso uses the share; the torso lean and rock back are not scaled (a hit on the chest moves the upper body at least as much as one on the face, and we cannot source a different amount). The share is the same for jab and cross and for both stances. Reaction input gains the struck part (already known from the contact plan, AC3). Stacking uses the scaled head peak and the cap stays relative to the cross's full peak. Tests: AC1 (validation), AC8/AC10/AC14 (scaled), new AC17 (head share, share 0, part passed from the plan). Marker added to the spec: the lean and rock back are the same on head and chest hits and the head differs by a fixed share, with no allowed source for a body-punch response [S12][S13]. This keeps the game honest and costs about 20 lines. If the client wants the head frozen on body hits, set the key to 0; no code change.
+
+## Boxing review applied (work/21/boxing-review.md)
+- Numbers: cross.attackFrames 5 to 6 (6 shipped, returnFrames 21 so the total stays 29 ticks); jab.attackFrames stays 4 (range 3 to 5); jab yaw 3 to 4.5 and cross yaw 9 to 8 (ratio 1.8, in line with the other amounts); leanInMaxDeg stays 20 as the starting ceiling and the developer shrinks it toward 12 only as far as the AC4 sweep passes. My estimate in the earlier note was only about 5 cm of margin at 20 degrees for the worst pair, so I do not expect 12 to pass; the sweep decides.
+- Markers: added the missing ones (head/chest same reaction with head share, mirrored stances, stacking and cap, fixed punch height, guard ignored with [S15]) and reworded the reaction ([S12][S13]), lean and stretch ([S9][S1][S3][S10], stand-in for the step, limbs do not stretch) and squash ([S7][S14]) markers.
+- Boxing notes: added the S12 to S15 facts (about 58 g, about 6300 rad/s2, about 3 m/s, scoring zone, contact times).
+
+## Q1 (client): glove-in-glove, with the reviewer's view
+Reviewer: in real boxing a landed punch cannot go through a raised glove; it would be a block (no hit) or the guard is open or shifted [S15]. So opening the opponent's guard on a hit (extra X3) is the more faithful look; the current limitation is purely visual. It is a game-design and cost call, so it stays the client's. My view: X3 adds posing of the opponent's arms through the arm solve and starts before the contact tick, which is more code and more risk; it is not needed for the "glove stops on the body" request. Default: not built; the spec keeps the limitation written down and the question open. Q2 (X1 impact puff) default off, unchanged.
 
 ## Size and scope warning (for the Producer)
-Systems touched: (1) Core contact plan and reaction logic plus tuning, (2) `FighterAnimator` pose inputs, (3) `FightController` and `OpponentController` wiring. That is exactly three. Estimate: 250 to 350 production lines plus tests, so the total may pass 400. Cut lines are in the spec QUESTIONS (drop squash; split into reaction-first and glove-stop PRs).
+Systems touched: (1) Core contact plan and reaction logic plus tuning, (2) `FighterAnimator` pose inputs, (3) `FightController` and `OpponentController` wiring. That is exactly three. Estimate: about 270 to 370 production lines (about 20 more for the struck-part input and head share) plus about 300 lines of tests, so the whole diff will probably pass 400. The Producer decides whether to split (reaction first, then the glove stop) or re-ask G1. Cut lines are in the spec QUESTIONS (drop squash; split into reaction-first and glove-stop PRs).
 
 ## Claims to check (boxing-consultant)
 All unsourced so far, marked GAMEPLAY ABSTRACTION in the spec; please confirm, adjust or source:
