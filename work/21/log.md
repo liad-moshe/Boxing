@@ -1,0 +1,1 @@
+- 2026-12-02 intake: route table (mechanic visual feedback; designer, boxing, developer, qa, kb; no tech-artist in M1); G1 pending
