@@ -1,0 +1,45 @@
+{
+  "_comment": "Dynamic fight camera (issue #16, spec docs/specs/dynamic-fight-camera.md). PRESENTATION ONLY: no value here changes timing, reach, damage, walk speed, bounds or any fight rule. Distances are metres. 'Distance' is the camera's depth from the fight plane (world Z = 0, where both boxers stand); the camera sits on +Z looking straight along -Z (side-on, never yawed or rolled). 'Height' is the camera's world Y, 'lookHeight' is the world Y of the point it looks at. Times are real seconds (the camera runs on render time, not physics ticks). Camera FOV is vertical (Godot default, KeepHeight), so the visible width grows with the window aspect. All values are GAMEPLAY ABSTRACTION tuning values. The developer may tune about 20 percent so it reads well, but must keep the spec's acceptance criteria true and record final values here.",
+  "baseline": {
+    "_comment": "The fixed framing shipped today (Main.cs: Fov 50, position (0, 1.6, 7), looking at (0, 0.8, 0)). Read-only reference so a test can prove the intro ends CLOSER than today. Do not tune.",
+    "distanceM": 7.0,
+    "heightM": 1.6,
+    "lookHeightM": 0.8,
+    "fovDeg": 50
+  },
+  "ring": {
+    "_comment": "Half sizes of the floor (floor is 6 m x 6 m in Main.cs). Main.cs must build the floor from these two keys (size = 2 x half) so the camera tests and the scene cannot drift apart. Floor corners are (+-halfWidthM, 0, +-halfDepthM).",
+    "halfWidthM": 3.0,
+    "halfDepthM": 3.0
+  },
+  "intro": {
+    "_comment": "Match start. Phase IntroHold: the camera sits at the start pose for holdSeconds so the whole ring is seen. Phase IntroZoom: for zoomSeconds it moves to the end pose; progress u = elapsed / zoomSeconds in 0..1 is shaped by easing (allowed: easeOutCubic = 1-(1-u)^3, fast start and soft landing; smoothstep = 3u^2-2u^3; linear). Every start/end pair is interpolated with the same eased progress. Start pose must show all four floor corners (AC3); end pose must be closer than baseline.distanceM and must NOT show all four floor corners (AC4, AC5). Zoom is a camera move (dolly), so the FOV pair is equal by default; unequal values would add a lens zoom. zoomSeconds must stay <= 1.5 so it reads as quick. G3 playtest retune (2026-12-01, client: 'zoom in much closer'): endDistanceM 4.4 -> 3.1, endHeightM 1.55 -> 1.6, endLookHeightM 0.9 -> 1.0 (keeps heads, gloves and feet framed at the closer distance). endDistanceM 3.1 (not 3.0) is chosen together with follow.edgeMarginM 0.4 so both boxers still fit at 16:9 at the widest gap (see follow comment).",
+    "holdSeconds": 0.8,
+    "zoomSeconds": 0.9,
+    "easing": "easeOutCubic",
+    "startDistanceM": 9.5,
+    "endDistanceM": 3.1,
+    "startHeightM": 3.0,
+    "endHeightM": 1.6,
+    "startLookHeightM": 0.5,
+    "endLookHeightM": 1.0,
+    "startFovDeg": 50,
+    "endFovDeg": 50
+  },
+  "follow": {
+    "_comment": "Phase Follow (and the X part of the zoom). The camera follows the player but keeps the opponent in view: raw target X = playerShare x playerX + (1 - playerShare) x opponentX (0 < playerShare < 1; 1 would lock onto the player and push the opponent out of frame). smoothSeconds is the time constant of an exponential ease toward the target (after smoothSeconds the camera has covered about 63 percent of a jump), frame-rate independent. During IntroZoom the followed X is multiplied by the eased progress, so the camera slides from the ring centre into the follow. maxCameraOffsetM is the horizontal clamp: |camera X| never exceeds it (must be <= ring.halfWidthM, so the camera never leaves the ring area). edgeMarginM: both boxer roots stay at least this far (metres, includes the body half-width and a little glove room) inside the left and right frame edges whenever the frame is wide enough (gap + 2 x margin <= visible width at the fight plane). maxFrameDeltaSeconds caps one frame's dt so a hitch cannot skip the intro or snap the camera. Tuning constraint (G3 retune): at 16:9 the widest gap (player at movement.minX -2.8, opponent at 1.5 = 4.3 m) plus 2 x edgeMarginM must stay <= visible width at endDistanceM (2 x tan(25 deg) x 3.1 x 16/9 = 5.14 m; 4.3 + 0.8 = 5.1), otherwise the both-in-frame limit becomes infeasible and the camera snaps. edgeMarginM was 0.6 before the retune.",
+    "playerShare": 0.65,
+    "smoothSeconds": 0.3,
+    "maxCameraOffsetM": 1.5,
+    "edgeMarginM": 0.4,
+    "maxFrameDeltaSeconds": 0.1
+  },
+  "punchIn": {
+    "_comment": "Contact punch-in (accepted optional extra X2, G2 2026-12-01). When the player's jab or cross lands (the existing Contact result, same tick as the on-screen 'Contact:' text) the camera pushes IN along its view axis: effective distance = base distance - amount, nothing else about the pose changes (not a shake, no sideways or vertical motion). jabM / crossM are the peak push-in per contact (metres; the cross is a bit bigger like its heavier feel). The amount ramps linearly from its current value to the new peak over attackSeconds, then falls back to 0 as peak x (1 - u)^2 where u = (time since the ramp ended) / returnSeconds, 0..1. A new contact while a push-in is active sets the new peak = min(current amount + that contact's magnitude, maxM) and restarts the ramp from the current amount (so one-two stacks but never beyond maxM and never jumps). maxM must be >= jabM and crossM and <= 0.1 x intro.endDistanceM so the zoomed-in framing never gets close enough to break the both-in-frame guard or show the whole ring. Contacts before the intro finishes (IntroHold/IntroZoom) are ignored. Presentation only: no gameplay effect. Real seconds (render time).",
+    "jabM": 0.12,
+    "crossM": 0.2,
+    "maxM": 0.3,
+    "attackSeconds": 0.04,
+    "returnSeconds": 0.3
+  }
+}

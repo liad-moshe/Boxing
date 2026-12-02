@@ -47,6 +47,10 @@ public partial class Smoke
             // Issue #14: footwork on (the checks above ran with it off).
             await FootworkScript();
 
+            // Issue #16: the dynamic fight camera (AC15 to AC17 and AC24; AC14 runs when the ring first loads).
+            await CameraScript();
+            GameSession.Clear();
+
             Expect(_turnSize.ContainsKey(Stance.Orthodox) && _turnSize.ContainsKey(Stance.Southpaw), "cross torso turn was not measured for both stances");
             Expect(
                 Math.Abs(_turnSize[Stance.Orthodox] - _turnSize[Stance.Southpaw]) <= 0.05f * _turnSize[Stance.Orthodox],

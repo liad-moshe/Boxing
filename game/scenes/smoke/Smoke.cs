@@ -27,6 +27,8 @@ public partial class Smoke : Node
             // The pose checks of player-controls.md compare against the built stance, so they run with footwork off
             // (identical to before issue #14). FootworkScript switches it on for its own checks.
             FootworkSwitch.Enabled = false;
+            // A headless window is tiny and square (64 x 64); the camera checks need a real 16:9 frame (issue #16).
+            GetWindow().Size = new Vector2I(1280, 720);
             var scene = GD.Load<PackedScene>(MainScenePath);
             if (scene is null)
             {
@@ -70,6 +72,7 @@ public partial class Smoke : Node
 
             _main = scene.Instantiate();
             AddChild(_main);
+            CheckCameraFirstFrame(_main);
             GD.Print($"SMOKE: instantiated {MainScenePath}, running {FramesToRun} physics frames");
         }
         catch (Exception ex)
