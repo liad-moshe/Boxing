@@ -1,0 +1,1 @@
+- 2026-12-02 intake: route table (type:ui), designer(light)->developer->qa->kb(if needed); G1 pending
