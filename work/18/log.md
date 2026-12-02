@@ -2,3 +2,4 @@
 - 2026-12-02 game-designer: DONE — midpoint fallback chosen (X=clamp(S,min(lo,mid),max(hi,mid))), spec amended (AC11/12 reworded, AC25/26 new); G2 pending
 - 2026-12-02 G2: client approved spec (Spec OK, build)
 - 2026-12-02 developer: DONE — midpoint fallback in FightCameraRig.ApplyLimits, AC25/AC26 tests, D2 un-skipped; 463 pass/1 skip (D1); smoke first run flaky, QA to re-run
+- 2026-12-02 qa: PASS — 463 pass/1 skip (D1), smoke x4 PASS, golden trace verified against main rig; advisory: spec header still says DRAFT
