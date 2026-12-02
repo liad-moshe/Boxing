@@ -1,7 +1,7 @@
 # Spec: Dynamic fight camera
 
 Status: APPROVED (G2, client, 2026-12-01)   Issue: #16
-Amendment (issue #18, narrow-window fallback): DRAFT, awaiting G2. It changes Follow rule 4a, the 4:3 edge case, AC11, AC12 and playtest item 5, and adds AC25 and AC26. No new tunable.
+Amendment (issue #18, narrow-window fallback): APPROVED (G2, client, 2026-12-02). It changes Follow rule 4a, the 4:3 edge case, AC11, AC12 and playtest item 5, and adds AC25 and AC26. No new tunable.
 
 Amendment #18 (2026-12-02): playtest of the first release found that on narrow windows (about 4:3 and squarer) the "both boxers in frame" limit can be impossible at the closer zoom, and the old "skip it" rule made the camera jump sideways about 0.7 m in one tick. The new rule is continuous: when the limit is impossible the camera centres on the middle of the two boxers.
 
