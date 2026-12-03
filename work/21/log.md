@@ -6,3 +6,4 @@
 - 2026-12-03 developer: PARTIAL — hit 60-turn limit; Core logic + adapters in progress (plan.md steps unticked, not yet verified); continuing same agent
 - 2026-12-03 developer: DONE — all plan steps; build 0 warn, 581 tests pass, smoke PASS; leanInMaxDeg 20->18; note AC13 camera-pose comparison replaced by frame/root checks
 - 2026-12-03 qa: PASS — 589 tests pass, smoke PASS; 0 defects, 5 non-blocking notes; AC13 camera-pose compare skipped (accepted)
+- 2026-12-03 kb-keeper: DONE — feature-map (3 rows added, 4 changed), ui-map (1 changed)
