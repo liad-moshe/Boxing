@@ -12,15 +12,15 @@
     "squashReturnFrames": 4
   },
   "reaction": {
-    "_comment": "Struck-boxer side (the opponent). One entry per landed punch kind; the cross is harder than the jab in every amount. headPitchDeg = the head tips back (away from the attacker) about the base of the skull. headYawDeg = the face turns away from the striking glove's side (sign comes from the striking glove, mirrored for southpaw). torsoPitchDeg = the whole upper body leans back about the waist (arms and guard gloves ride with it). rockBackH = the upper body also slides back by this fraction of H (a visual offset only: the root, the legs and the fight positions do not move). The head amounts (headPitchDeg, headYawDeg) are multiplied by the head share of the struck part: 1 for a head or neck hit, bodyHitHeadShare for a torso hit; torsoPitchDeg and rockBackH are never scaled. The envelope of every amount is: rise to the peak over attackFrames, hold holdFrames, fall to exactly 0 over returnFrames; rise and fall are smoothstep (3u^2 - 2u^3) so there is no snap. A new landed punch while a reaction is running adds its peak (head amounts already scaled by its head share) to the amount the boxer has at that moment, capped at stackCapShare x the cross's full peak for that amount, and restarts the rise from the current amount (no jump). maxHeadDisplacementM = ceiling checked by a test: the furthest the head's front surface may be moved back from rest at the stack cap (keeps the opponent inside the camera's both-in-frame margin, camera.json follow.edgeMarginM). Tuning ranges from the boxing review (no source gives exact values): jab.attackFrames 3 to 5; cross.attackFrames 5 to 7 (not below 5, so the implied head speed stays near the measured about 3 m/s); jab.headYawDeg 4 to 5; cross.headYawDeg 7 to 9 (keeps the jab-to-cross ratio of yaw near the other amounts).",
+    "_comment": "Struck-boxer side (the opponent). One entry per landed punch kind; the cross is harder than the jab in every amount. headPitchDeg = the head tips back (away from the attacker) about the base of the skull. headYawDeg = the face turns away from the striking glove's side (sign comes from the striking glove, mirrored for southpaw). torsoPitchDeg = the whole upper body leans back about the waist (arms and guard gloves ride with it). rockBackH = the upper body also slides back by this fraction of H (a visual offset only: the root, the legs and the fight positions do not move). The head amounts (headPitchDeg, headYawDeg) are multiplied by the head share of the struck part: 1 for a head or neck hit, bodyHitHeadShare for a torso hit; torsoPitchDeg and rockBackH are never scaled. The envelope of every amount is: rise to the peak over attackFrames, hold holdFrames, fall to exactly 0 over returnFrames; rise and fall are smoothstep (3u^2 - 2u^3) so there is no snap. A new landed punch while a reaction is running adds its peak (head amounts already scaled by its head share) to the amount the boxer has at that moment, capped at stackCapShare x the cross's full peak for that amount, and restarts the rise from the current amount (no jump). maxHeadDisplacementM = ceiling checked by a test: the furthest the head's front surface may be moved back from rest at the stack cap (keeps the opponent inside the camera's both-in-frame margin, camera.json follow.edgeMarginM). Tuning ranges from the boxing review (no source gives exact values): jab.attackFrames 3 to 5; cross.attackFrames 5 to 7 (not below 5, so the implied head speed stays near the measured about 3 m/s); jab.headYawDeg 4 to 5; cross.headYawDeg 7 to 9 (keeps the jab-to-cross ratio of yaw near the other amounts). PLAYTEST FIX (PR #23): holdFrames and returnFrames were lengthened (jab 1+16 to 2+26, cross 2+21 to 6+44; attackFrames and every peak unchanged) so the NEXT punch of a combo lands while this reaction is still clearly visible. Why: the reaction must still be at least 20 percent of its peak when the next punch lands, for a one-two (jab then cross, 11 to 20 ticks between the two contacts) and for a cross then a jab (24 to 42 ticks between contacts) at normal key pace, see spec AC18. The shapes are slow smoothstep eases, so a lone hit settles calmly: jab 32 ticks = about 0.53 s, cross 56 ticks = about 0.93 s (was 0.35 s and 0.48 s); the last 20 percent of an ease is under 10 percent of the amount, so a lone hit is visibly back to guard a little sooner (jab about 0.45 s, cross about 0.79 s). No source gives recovery time: GAMEPLAY ABSTRACTION tuning. Do not shorten holdFrames or returnFrames without re-checking spec AC18; the stack cap and maxHeadDisplacementM are unchanged and still bound any number of stacked hits.",
     "jab": {
       "headPitchDeg": 12,
       "headYawDeg": 4.5,
       "torsoPitchDeg": 4,
       "rockBackH": 0.012,
       "attackFrames": 4,
-      "holdFrames": 1,
-      "returnFrames": 16
+      "holdFrames": 2,
+      "returnFrames": 26
     },
     "cross": {
       "headPitchDeg": 20,
@@ -28,8 +28,8 @@
       "torsoPitchDeg": 8,
       "rockBackH": 0.025,
       "attackFrames": 6,
-      "holdFrames": 2,
-      "returnFrames": 21
+      "holdFrames": 6,
+      "returnFrames": 44
     },
     "bodyHitHeadShare": 0.25,
     "stackCapShare": 1.3,

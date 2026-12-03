@@ -1,1 +1,2 @@
 - 2026-12-03 playtest-feedback: PR #23 items 1 (tweak, this branch) and 2 (new idea -> issue #24 head/body punches); follow-up #22 (X3, X1) unchanged
+- 2026-12-03 game-designer: DONE — hit-reaction.json retuned (jab hold 2/return 26, cross hold 6/return 44), spec AC18 + playtest items 1-3 reworded; lone settle jab 0.53 s, cross 0.93 s
