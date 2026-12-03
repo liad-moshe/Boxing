@@ -25,3 +25,7 @@ none
 - Today the opponent "does not react" to contact (docs/kb/feature-map.md, Contact feedback); this task adds a visual reaction only.
 - Likely files: src/Core (new pure hit-reaction/contact logic), game/scripts/FighterAnimator.cs, FightController.cs, OpponentController.cs, data/balance/, tests/Core.Tests, smoke.
 - Re-classify and re-ask G1 if the diff passes ~400 lines or more than 3 systems.
+
+## G2 decisions (2026-12-03)
+- Client approved the spec. Asked for X3 (opponent guard opens on a hit) and X1 (impact puff).
+- Producer recommendation, followed: ship X3 and X1 as a separate follow-up task (issue #22), because they add a 4th system (opponent arm posing, new effect mesh) and push the diff well past ~400 lines. This PR = spec sections A (glove stop, squash) and B (hit reaction).
