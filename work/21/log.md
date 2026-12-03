@@ -1,9 +1,0 @@
-- 2026-12-02 intake: route table (mechanic visual feedback; designer, boxing, developer, qa, kb; no tech-artist in M1); G1 pending
-- 2026-12-02 game-designer: DONE — docs/specs/punch-contact.md (DRAFT, 16 ACs), data/balance/hit-reaction.json, work/21/design-notes.md; escalate: diff may pass ~400 lines (3 systems), decide at G2
-- 2026-12-02 boxing-consultant: DONE — work/21/boxing-review.md, sources S12-S15; 2 SUPPORTED, 6 ABSTRACTION-OK; ESCALATE game-designer: chest-hit head snap, add missing GAMEPLAY ABSTRACTION markers, tune jab/cross yaw
-- 2026-12-02 game-designer (revision): DONE — spec updated per boxing review; bodyHitHeadShare 0.25; markers added; Q1 glove-in-glove, Q2 puff open; size ~270-370 prod lines + ~300 test lines (may pass 400, G2 decision)
-- 2026-12-03 G2: spec approved; client wants X3 + X1; Producer recommended a separate PR (issue #22 created); this task builds the spec core only
-- 2026-12-03 developer: PARTIAL — hit 60-turn limit; Core logic + adapters in progress (plan.md steps unticked, not yet verified); continuing same agent
-- 2026-12-03 developer: DONE — all plan steps; build 0 warn, 581 tests pass, smoke PASS; leanInMaxDeg 20->18; note AC13 camera-pose comparison replaced by frame/root checks
-- 2026-12-03 qa: PASS — 589 tests pass, smoke PASS; 0 defects, 5 non-blocking notes; AC13 camera-pose compare skipped (accepted)
-- 2026-12-03 kb-keeper: DONE — feature-map (3 rows added, 4 changed), ui-map (1 changed)
