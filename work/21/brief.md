@@ -25,3 +25,6 @@ none
 - Balance/tuning only where possible: data/balance/hit-reaction.json (holdFrames, returnFrames, maybe stack numbers). No change to player-moves.json timings, rules, reach, camera.
 - Keep the AC10 stack cap and the maxHeadDisplacementM ceiling test passing (Ghost 0.242 of 0.25 at cap, little room).
 - Under ~400 changed lines, 3 systems max; otherwise propose a new issue.
+
+## Playtest fix (PR #23 comment): kb-keeper skipped
+No src/, game/ or project.godot change in this fix (tuning JSON, spec, tests only).
