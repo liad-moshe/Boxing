@@ -229,6 +229,69 @@ public class HitReactionTests
         Assert.Equal(new ReactionPose(0, 0, 0, 0, 0), r.Step());
     }
 
+    private static double[] Channels(ReactionPose p) => new[] { p.HeadPitchDeg, Math.Abs(p.HeadYawDeg), p.TorsoPitchDeg, p.RockBackH };
+
+    private static double[] PeakChannels(PunchReaction p) => new[] { p.HeadPitchDeg, p.HeadYawDeg, p.TorsoPitchDeg, p.RockBackH };
+
+    /// <summary>AC18 (playtest fix, PR #23): at normal combo pace the next punch lands while the first reaction is still clearly visible.</summary>
+    [Theory]
+    [InlineData(ContactKind.Jab, BodySide.Left)]
+    [InlineData(ContactKind.Jab, BodySide.Right)]
+    [InlineData(ContactKind.Cross, BodySide.Left)]
+    [InlineData(ContactKind.Cross, BodySide.Right)]
+    public void The_first_reaction_is_still_at_least_20_percent_when_the_next_punch_of_a_combo_lands(ContactKind first, BodySide side)
+    {
+        var moves = TestData.Moves();
+        var jab = moves.Get(FighterState.Jab);
+        var cross = moves.Get(FighterState.Cross);
+        var gaps = new List<int>();
+        if (first == ContactKind.Jab)
+        {
+            for (var d = 0; d <= 9; d++)
+            {
+                gaps.Add(jab.ActiveFrames + cross.StartupFrames + d);
+            }
+        }
+        else
+        {
+            for (var d = 0; d <= 18; d++)
+            {
+                gaps.Add(cross.TotalFrames + jab.StartupFrames - cross.StartupFrames + d);
+            }
+        }
+
+        Assert.Equal(first == ContactKind.Jab ? (11, 20) : (24, 42), (gaps[0], gaps[^1]));
+        var peaks = PeakChannels(Peaks(first));
+        foreach (var g in gaps)
+        {
+            var r = new HitReaction(Tuning.Reaction);
+            r.Register(first, StruckPart.Head, side, 1);
+            ReactionPose before = default;
+            for (var t = 0; t < g; t++)
+            {
+                before = r.Step();
+            }
+
+            var now = Channels(before);
+            for (var i = 0; i < 4; i++)
+            {
+                Assert.True(now[i] >= 0.2 * peaks[i], $"{first} then a contact {g} ticks later: channel {i} is {now[i]} of peak {peaks[i]}");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(ContactKind.Jab, 36)]
+    [InlineData(ContactKind.Cross, 60)]
+    public void A_lone_hit_ends_within_the_settle_ceiling(ContactKind kind, int ceiling)
+    {
+        var r = new HitReaction(Tuning.Reaction);
+        r.Register(kind, StruckPart.Head, BodySide.Left, 1);
+        var poses = Run(r, ceiling);
+        Assert.Equal(new ReactionPose(0, 0, 0, 0, 1), poses[^1]);
+        Assert.False(r.IsActive);
+    }
+
     [Fact]
     public void Glove_squash_ramps_in_holds_and_returns_to_exactly_the_built_scale()
     {

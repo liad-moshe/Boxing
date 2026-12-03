@@ -20,8 +20,8 @@ public class HitReactionTuningTests
         Assert.Equal(1, t.Contact.SquashHoldFrames);
         Assert.Equal(4, t.Contact.SquashReturnFrames);
         Assert.InRange(t.Contact.LeanInMaxDeg, 12, 20);
-        Assert.Equal(new PunchReaction(12, 4.5, 4, 0.012, 4, 1, 16), t.Reaction.Jab);
-        Assert.Equal(new PunchReaction(20, 8, 8, 0.025, 6, 2, 21), t.Reaction.Cross);
+        Assert.Equal(new PunchReaction(12, 4.5, 4, 0.012, 4, 2, 26), t.Reaction.Jab);
+        Assert.Equal(new PunchReaction(20, 8, 8, 0.025, 6, 6, 44), t.Reaction.Cross);
         Assert.Equal(0.25, t.Reaction.BodyHitHeadShare);
         Assert.Equal(1.3, t.Reaction.StackCapShare);
         Assert.Equal(0.25, t.Reaction.MaxHeadDisplacementM);
