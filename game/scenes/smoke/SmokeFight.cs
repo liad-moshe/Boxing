@@ -51,6 +51,10 @@ public partial class Smoke
             await CameraScript();
             GameSession.Clear();
 
+            // Issue #21: landed punches look like real contact (AC11 to AC16).
+            await ContactScript();
+            GameSession.Clear();
+
             Expect(_turnSize.ContainsKey(Stance.Orthodox) && _turnSize.ContainsKey(Stance.Southpaw), "cross torso turn was not measured for both stances");
             Expect(
                 Math.Abs(_turnSize[Stance.Orthodox] - _turnSize[Stance.Southpaw]) <= 0.05f * _turnSize[Stance.Orthodox],
@@ -236,7 +240,8 @@ public partial class Smoke
 
         GD.Print($"SMOKE: opponent glove front {opponentRoot.Position.X - GloveMinX(opponentRoot, "GloveL"):0.000} m (L) / {opponentRoot.Position.X - GloveMinX(opponentRoot, "GloveR"):0.000} m (R) in front of its root");
 
-        // The idle opponent never reacts (AC21).
+        // The idle opponent's root never moves; its hit reaction (issue #21) has died away 60 ticks after the last landed punch (AC21, AC16).
+        await Frames(60);
         Expect(opponentRoot.Position.IsEqualApprox(opponentRootRest), "the opponent moved");
         var opponentNow = SnapshotParts(opponentRoot);
         foreach (var (name, transform) in opponentRest)
@@ -337,7 +342,8 @@ public partial class Smoke
 
         var rest = SnapshotParts(root);
         var restSpan = rest["EyeR"].Origin.X - rest["EyeL"].Origin.X;
-        var minExtend = 0.5f * (float)moves.Visual.PunchExtendH * height;
+        // A punch that lands travels only as far as the struck body needs (issue #21), so close up the glove moves less than the fixed miss extension.
+        var minExtend = fighter.OpponentX - fighter.X <= moves.Get(FighterState.Jab).ReachM ? 0.05f : 0.5f * (float)moves.Visual.PunchExtendH * height;
         float GloveMove(string glove) => (root.GetNode<Node3D>(glove).Position - rest[glove].Origin).X;
         float Turn() => (root.GetNode<Node3D>("EyeR").Position.X - root.GetNode<Node3D>("EyeL").Position.X) - restSpan; // the eyes ride rigidly with the upper body, so only the torso turn moves them in X
 

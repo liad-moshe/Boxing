@@ -34,7 +34,13 @@ public class PunchContactTests
         var elbow = shoulder + new Vec3(pose.Elbow.Fwd, pose.Elbow.Up, -zSign * shoulderHalf * 0.2);
         var wrist = new Vec3(shoulder.X + pose.Wrist.Fwd, shoulderY + pose.Wrist.Up, zSign * Math.Max(gloveR * 1.1, shoulderHalf * 0.2));
         var pivotY = shortsTop - (((b["waistbandHeightH"] * h) + 0.003) * 0.5);
-        return (new ArmRest(shoulder, elbow, wrist, upperLen, foreLen, gloveOffset, gloveR * b["gloveStretch"], gloveR), pivotY);
+
+        // As built: the limbs run shoulder to elbow to wrist (the elbow is tucked inward, so they are a little longer than the formula lengths),
+        // and the glove is the sphere scaled by gloveStretch along the world Y axis, so its length along the forearm is radius x |scaled Y axis|.
+        var dir = (wrist - elbow) * (1.0 / (wrist - elbow).Length);
+        var stretch = b["gloveStretch"];
+        var half = gloveR * Math.Sqrt((dir.X * dir.X) + (stretch * stretch * dir.Y * dir.Y) + (dir.Z * dir.Z));
+        return (new ArmRest(shoulder, elbow, wrist, (elbow - shoulder).Length, (wrist - elbow).Length, gloveOffset, half, gloveR), pivotY);
     }
 
     private static BodySurface Surface(FighterDef f) => BodySurface.Build(Roster.Body, f.Look, Roster.BaseHeight, Roster.BaseWidth);
@@ -183,13 +189,13 @@ public class PunchContactTests
         Sweep(Tuning.Contact, assertOthers: true);
     }
 
-    [Fact(Skip = "AC4 blocked (awaiting the designer): with lean 20 and stretch 0.15 Anvil's jab stops 4 to 9 cm short of the surface at the last gaps of its reach; no lean up to 35 closes it (work/21/plan.md)")]
+    [Fact]
     public void Every_pair_reaches_its_longest_gap_with_the_shipped_caps()
     {
         Assert.Equal(0, Sweep(Tuning.Contact, assertOthers: true));
     }
 
-    [Fact(Skip = "AC4 blocked, see Every_pair_reaches_its_longest_gap_with_the_shipped_caps")]
+    [Fact]
     public void The_shipped_lean_cap_is_the_smallest_whole_degree_in_its_range_for_which_the_sweep_passes()
     {
         var lean = Tuning.Contact.LeanInMaxDeg;

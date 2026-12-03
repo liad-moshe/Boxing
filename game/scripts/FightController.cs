@@ -42,6 +42,9 @@ public partial class FightController : Node
     /// </summary>
     public event Action<ContactImpact>? ImpactLanded;
 
+    /// <summary>The contact plan of the last physics tick, or null when the punch will not land or the look is off (smoke and tests).</summary>
+    public PunchPlan? LastPlan { get; private set; }
+
     /// <summary>The "Contact: ..." label, visible while the banner is.</summary>
     public Label ContactLabel => _contactLabel;
 
@@ -149,17 +152,20 @@ public partial class FightController : Node
     {
         if (!HitReactionSwitch.Enabled)
         {
+            LastPlan = null;
             _ticksSinceContact = -1;
             return (null, null);
         }
 
         LandingPunch? landing = null;
+        LastPlan = null;
         if (Fighter.PunchWillLand)
         {
             var side = StanceRules.PunchSide(Fighter.State, _stance);
             var yaw = Fighter.State == FighterState.Cross ? _moves.Visual.CrossTorsoTurnDeg * StanceRules.MirrorSign(_stance) : 0.0;
             var plan = _contact.Plan(_animator.RestArm(side), Fighter.OpponentX - Fighter.X, _opponent.Struck, new UpperState(yaw, new Vec3(offset.X, offset.Y, offset.Z)));
             landing = new LandingPunch(_contact, plan);
+            LastPlan = plan;
             if (Fighter.Contact != ContactKind.None)
             {
                 _ticksSinceContact = 0;

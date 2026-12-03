@@ -222,7 +222,7 @@ public sealed class FighterAnimator
     private static void Squash(Arm arm, float scale)
     {
         var t = arm.GloveNode.Transform;
-        t.Origin -= t.Basis.Y.Normalized() * (arm.GloveHalf * (1f - scale));
+        t.Origin += t.Basis.Y.Normalized() * (arm.GloveHalf * (1f - scale));
         t.Basis *= Basis.FromScale(new Vector3(1f, scale, 1f));
         arm.GloveNode.Transform = t;
     }

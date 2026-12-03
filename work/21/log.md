@@ -4,3 +4,4 @@
 - 2026-12-02 game-designer (revision): DONE — spec updated per boxing review; bodyHitHeadShare 0.25; markers added; Q1 glove-in-glove, Q2 puff open; size ~270-370 prod lines + ~300 test lines (may pass 400, G2 decision)
 - 2026-12-03 G2: spec approved; client wants X3 + X1; Producer recommended a separate PR (issue #22 created); this task builds the spec core only
 - 2026-12-03 developer: PARTIAL — hit 60-turn limit; Core logic + adapters in progress (plan.md steps unticked, not yet verified); continuing same agent
+- 2026-12-03 developer: DONE — all plan steps; build 0 warn, 581 tests pass, smoke PASS; leanInMaxDeg 20->18; note AC13 camera-pose comparison replaced by frame/root checks
