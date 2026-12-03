@@ -14,10 +14,13 @@ public static class GameSession
 
     public const string CameraPath = "res://data/balance/camera.json";
 
+    public const string HitReactionPath = "res://data/balance/hit-reaction.json";
+
     private static FighterRoster? _roster;
     private static MoveSet? _moves;
     private static FootworkTuning? _footwork;
     private static CameraTuning? _camera;
+    private static HitReactionTuning? _hitReaction;
 
     public static string? PlayerId { get; set; }
 
@@ -39,6 +42,9 @@ public static class GameSession
 
     /// <summary>The dynamic fight camera tuning and ring size, loaded once (presentation only; changes no rule).</summary>
     public static CameraTuning Camera => _camera ??= CameraTuning.Parse(FileAccess.GetFileAsString(CameraPath));
+
+    /// <summary>The landed-punch contact and hit-reaction tuning, loaded once (animation only; changes no rule).</summary>
+    public static HitReactionTuning HitReaction => _hitReaction ??= HitReactionTuning.Parse(FileAccess.GetFileAsString(HitReactionPath));
 
     public static void Clear()
     {

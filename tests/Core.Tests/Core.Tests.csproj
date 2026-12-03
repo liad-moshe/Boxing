@@ -21,6 +21,7 @@
     <None Include="../../data/balance/player-moves.json" Link="data/player-moves.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../data/balance/footwork.json" Link="data/footwork.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../data/balance/camera.json" Link="data/camera.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../data/balance/hit-reaction.json" Link="data/hit-reaction.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

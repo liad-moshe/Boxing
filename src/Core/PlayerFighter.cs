@@ -98,6 +98,12 @@ public sealed class PlayerFighter
     /// <summary>The punch contact reported by the latest tick (None on most ticks).</summary>
     public ContactKind Contact { get; private set; }
 
+    /// <summary>
+    /// True while the current punch (Jab or Cross, any phase) is within reach of the opponent: the same inequality as the Contact rule.
+    /// Read-only; it changes no rule. The player cannot walk during a punch, so it is fixed from startup tick 1 to the end of the move.
+    /// </summary>
+    public bool PunchWillLand => State is FighterState.Jab or FighterState.Cross && InReach(State);
+
     public void Tick(FighterInput input)
     {
         Contact = ContactKind.None;
@@ -153,12 +159,14 @@ public sealed class PlayerFighter
 
         // (5) Contact: first Active tick of a punch whose reach covers the gap.
         if (State is FighterState.Jab or FighterState.Cross && Phase == MovePhase.Active && !_contactReported
-            && OpponentX - X <= _moves.Get(State).ReachM + ReachEpsilon)
+            && InReach(State))
         {
             _contactReported = true;
             Contact = State == FighterState.Jab ? ContactKind.Jab : ContactKind.Cross;
         }
     }
+
+    private bool InReach(FighterState punch) => OpponentX - X <= _moves.Get(punch).ReachM + ReachEpsilon;
 
     private static bool IsSlip(FighterState state) => state is FighterState.SlipLeft or FighterState.SlipRight;
 

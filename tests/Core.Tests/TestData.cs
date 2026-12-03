@@ -36,6 +36,19 @@ internal static class TestData
         return root.ToJsonString();
     }
 
+    public static string HitReactionText() =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "hit-reaction.json"));
+
+    public static HitReactionTuning HitReaction() => HitReactionTuning.Parse(HitReactionText());
+
+    /// <summary>The shipped hit-reaction text with one edit applied to the parsed tree.</summary>
+    public static string HitReactionEdited(Action<JsonNode> edit)
+    {
+        var root = JsonNode.Parse(HitReactionText())!;
+        edit(root);
+        return root.ToJsonString();
+    }
+
     public static FighterRoster Roster() => FighterRosterTests.Shipped();
 
     public static MoveSet Moves()

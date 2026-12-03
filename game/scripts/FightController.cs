@@ -21,6 +21,11 @@ public partial class FightController : Node
     private double _lastX;
     private int _tick;
     private bool _footworkShown;
+    private PunchContact _contact = null!;
+    private HitReactionTuning _hit = null!;
+    private OpponentController _opponent = null!;
+    private int _ticksSinceContact = -1;
+    private BodySide _squashSide;
     private ContactBanner _banner = null!;
     private Label _contactLabel = null!;
     private Label _hintLabel = null!;
@@ -30,6 +35,12 @@ public partial class FightController : Node
 
     /// <summary>Raised in the physics tick where a player punch lands (the same tick the "Contact:" text appears). Presentation hooks only.</summary>
     public event Action<ContactKind>? ContactLanded;
+
+    /// <summary>
+    /// Raised in the physics tick where a player punch lands, after the contact plan has chosen the part struck (issue #21): the struck boxer's
+    /// hit reaction listens. Raised in the same tick as <see cref="ContactLanded"/>, only while <see cref="HitReactionSwitch"/> is on.
+    /// </summary>
+    public event Action<ContactImpact>? ImpactLanded;
 
     /// <summary>The "Contact: ..." label, visible while the banner is.</summary>
     public Label ContactLabel => _contactLabel;
@@ -41,7 +52,7 @@ public partial class FightController : Node
     public int LastFootworkTick { get; private set; }
 
     /// <summary>Call before adding the node to the tree.</summary>
-    public void Setup(Node3D playerRoot, FighterDef player, FighterRoster roster, MoveSet moves, Stance stance, FootworkTuning footwork)
+    public void Setup(Node3D playerRoot, FighterDef player, FighterRoster roster, MoveSet moves, Stance stance, FootworkTuning footwork, FighterDef opponent, HitReactionTuning hit, OpponentController opponentController)
     {
         _footwork = new FighterFootwork(playerRoot, player, roster, moves, footwork, stance, 1f);
         _moves = moves;
@@ -51,6 +62,9 @@ public partial class FightController : Node
         _lastX = Fighter.X;
         _banner = new ContactBanner(moves.ContactTextFrames);
         _animator = new FighterAnimator(playerRoot, player, roster, moves, 1f, stance);
+        _hit = hit;
+        _opponent = opponentController;
+        _contact = new PunchContact(hit.Contact, BodySurface.Build(roster.Body, opponent.Look, roster.BaseHeight, roster.BaseWidth), 1.0, _animator.PivotY);
     }
 
     public override void _Ready()
@@ -104,27 +118,66 @@ public partial class FightController : Node
         var walked = Fighter.X - _lastX;
         _lastX = Fighter.X;
         LastFootworkTick = _tick;
+        var offset = Vector3.Zero;
+        UpperBodyPose? lean = null;
         if (FootworkSwitch.Enabled)
         {
-            var offset = _footwork.Tick(walked, blend, _tick);
+            offset = _footwork.Tick(walked, blend, _tick);
+            lean = _footwork.Lean;
             _footworkShown = true;
-            _animator.Apply(blend, offset, _footwork.Lean);
         }
-        else
+        else if (_footworkShown)
         {
-            if (_footworkShown)
-            {
-                _footwork.Restore();
-                _footworkShown = false;
-            }
-
-            _animator.Apply(blend);
+            _footwork.Restore();
+            _footworkShown = false;
         }
+
+        var (landing, squash) = LandedPunchLook(offset);
+        _animator.Apply(blend, offset, lean, landing, null, squash);
 
         _tick++;
 
         _contactLabel.Text = _banner.Text;
         _contactLabel.Visible = _banner.IsVisible;
+    }
+
+    /// <summary>
+    /// The landed-punch look of this tick (issue #21): while the current punch will land, the plan that stops the glove on the struck boxer as it is
+    /// posed right now (its reaction included); from the contact tick, the glove squash. Nothing when the punch will not land or the look is off.
+    /// </summary>
+    private (LandingPunch? Landing, GloveSquashState? Squash) LandedPunchLook(Vector3 offset)
+    {
+        if (!HitReactionSwitch.Enabled)
+        {
+            _ticksSinceContact = -1;
+            return (null, null);
+        }
+
+        LandingPunch? landing = null;
+        if (Fighter.PunchWillLand)
+        {
+            var side = StanceRules.PunchSide(Fighter.State, _stance);
+            var yaw = Fighter.State == FighterState.Cross ? _moves.Visual.CrossTorsoTurnDeg * StanceRules.MirrorSign(_stance) : 0.0;
+            var plan = _contact.Plan(_animator.RestArm(side), Fighter.OpponentX - Fighter.X, _opponent.Struck, new UpperState(yaw, new Vec3(offset.X, offset.Y, offset.Z)));
+            landing = new LandingPunch(_contact, plan);
+            if (Fighter.Contact != ContactKind.None)
+            {
+                _ticksSinceContact = 0;
+                _squashSide = side;
+                ImpactLanded?.Invoke(new ContactImpact(Fighter.Contact, plan.Part, side, 1));
+            }
+        }
+
+        GloveSquashState? squash = null;
+        if (_ticksSinceContact >= 0)
+        {
+            var c = _hit.Contact;
+            var total = c.SquashAttackFrames + c.SquashHoldFrames + c.SquashReturnFrames;
+            squash = new GloveSquashState(_squashSide, GloveSquash.Scale(c, _ticksSinceContact));
+            _ticksSinceContact = _ticksSinceContact + 1 >= total ? -1 : _ticksSinceContact + 1;
+        }
+
+        return (landing, squash);
     }
 
     private static Label MakeLabel(string name, string text, int fontSize)
