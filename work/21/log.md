@@ -1,0 +1,1 @@
+- 2026-12-03 playtest-feedback: PR #23 items 1 (tweak, this branch) and 2 (new idea -> issue #24 head/body punches); follow-up #22 (X3, X1) unchanged
