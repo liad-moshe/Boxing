@@ -34,5 +34,14 @@
     "bodyHitHeadShare": 0.25,
     "stackCapShare": 1.3,
     "maxHeadDisplacementM": 0.25
+  },
+  "aim": {
+    "_comment": "Player-chosen punch target (issue #24, spec docs/specs/head-body-punches.md). ANIMATION ONLY: no value here changes timing, reach, the contact decision, damage, input or AI. The player picks Head (default) or Body for each jab or cross; the glove centre aims at a height on the STRUCK boxer's chosen part, measured on its current posed surface (bounce and running reaction included). headHeightShare = where on the head, as a share of the head's height span from the chin (0) to the top of the head (1); 0.45 is the face just below the eyes. bodyHeightShare = where on the torso, as a share of the torso's height span from its bottom (0, the top of the waistband) to its top (1, the shoulder line); 0.45 is the lower chest / upper belly. Tuning range for both shares: 0.3 to 0.6 (validation accepts anything strictly between 0 and 1). If the glove cannot touch at the preferred height (the plan would be capped), the aim slides toward the attacker's resting glove height but never leaves the chosen part's height span. heightToleranceM = test threshold: at full blend the glove centre is within this of the aim height actually used. minHeadBodyGapM = test threshold for readability: for the same attacker, struck boxer, punch and gap, the head-target glove centre ends at least this much higher than the body-target glove centre. maxShortfallM = test ceiling: where a shorter attacker cannot quite reach a taller boxer's head at the far end of its reach even at the lean and stretch caps, the glove may end short of the surface by at most this (never inside it); every other case must touch. missMaxOffsetH = a punch that will not land (out of range) still visibly goes high or low: its glove moves up or down toward the aim height, by at most this fraction of the ATTACKER's height H, on top of today's miss pose. All values are GAMEPLAY ABSTRACTION tuning values, not measured boxing data.",
+    "headHeightShare": 0.45,
+    "bodyHeightShare": 0.45,
+    "heightToleranceM": 0.02,
+    "minHeadBodyGapM": 0.15,
+    "maxShortfallM": 0.05,
+    "missMaxOffsetH": 0.12
   }
 }
