@@ -39,7 +39,8 @@ public static class TwoBoneArm
         var offset = hint - centre;
         var perp = offset - (u * offset.Dot(u));
         var perpLen = perp.Length;
-        var dir = perpLen < 1e-9 ? new Vec3(0, -1, 0) - (u * -u.Y) : perp * (1.0 / perpLen);
+        var down = new Vec3(0, -1, 0) - (u * -u.Y);
+        var dir = perpLen >= 1e-9 ? perp * (1.0 / perpLen) : down.Length > 1e-9 ? down * (1.0 / down.Length) : new Vec3(1, 0, 0);
         var elbow = centre + (dir * radius);
         return (elbow, shoulder + (u * clamped));
     }

@@ -56,10 +56,15 @@ public partial class Main : Node3D
         playerRoot.Position = new Vector3((float)roster.PlayerX, 0f, 0f);
         GetNode<Node3D>("OpponentFighter").Position = new Vector3((float)roster.OpponentX, 0f, 0f);
 
-        // The ring is the fight: the player's boxer is controllable from the first physics tick; the opponent stays idle.
-        var fight = new FightController { Name = "Fight" };
+        // The idle opponent only bounces in place (footwork animation) and shows the hit reaction of a landed punch (issue #21).
         var footwork = GameSession.Footwork;
-        fight.Setup(playerRoot, player, roster, moves, playerStance, footwork);
+        var hitReaction = GameSession.HitReaction;
+        var opponentController = new OpponentController { Name = "OpponentFootwork" };
+        opponentController.Setup(GetNode<Node3D>("OpponentFighter"), opponent, roster, moves, footwork, opponentStance, hitReaction);
+
+        // The ring is the fight: the player's boxer is controllable from the first physics tick.
+        var fight = new FightController { Name = "Fight" };
+        fight.Setup(playerRoot, player, roster, moves, playerStance, footwork, opponent, hitReaction, opponentController);
         AddChild(fight);
 
         // Side-on camera, like a classic fighting game (client decision, docs/vision.md): opens on the whole ring, dollies in, then follows the player.
@@ -67,9 +72,7 @@ public partial class Main : Node3D
         camera.Setup(cameraTuning, playerRoot, GetNode<Node3D>("OpponentFighter"), fight);
         AddChild(camera);
 
-        // The idle opponent only bounces in place (footwork animation); it has no other behaviour yet.
-        var opponentController = new OpponentController { Name = "OpponentFootwork" };
-        opponentController.Setup(GetNode<Node3D>("OpponentFighter"), opponent, roster, moves, footwork, opponentStance);
+        opponentController.Watch(fight);
         AddChild(opponentController);
     }
 
