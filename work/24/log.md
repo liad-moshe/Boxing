@@ -6,3 +6,4 @@
 - 2026-12-04 game-designer (amendments): DONE — punch-contact.md and player-controls.md amended, head-body-punches.md marked approved
 - 2026-12-04 developer: PARTIAL — hit 60-turn limit with core/adapters partly done, plan.md unticked; continuing same agent
 - 2026-12-04 developer: BLOCKED — AC7 fails inside spec ranges (head punches of shorter/equal attackers fall short at reach; body punches at close gaps penetrate the opponent); needs spec change, escalated to game-designer
+- 2026-12-04 game-designer (AC7 revision): NEEDS-CLIENT — spec revised (short-miss for unreachable head punch, surface clearance for body punches at close range); Q3 head-unreachable behaviour A/B/C; diff will exceed ~400 lines so G1 re-asked with G2
