@@ -25,7 +25,8 @@ public partial class Smoke
             {
                 foreach (var stance in new[] { Stance.Orthodox, Stance.Southpaw })
                 {
-                    await LandedPunches(playerId, opponentId, stance, tuning);
+                    await LandedPunches(playerId, opponentId, stance, tuning, body: false);
+                    await LandedPunches(playerId, opponentId, stance, tuning, body: true);
                 }
             }
         }
@@ -119,12 +120,12 @@ public partial class Smoke
     }
 
     /// <summary>AC3 / AC14 / AC15 / AC16 for one pairing and stance: a landed jab at the jab's reach, then a landed cross close in.</summary>
-    private async Task LandedPunches(string playerId, string opponentId, Stance stance, HitReactionTuning tuning)
+    private async Task LandedPunches(string playerId, string opponentId, Stance stance, HitReactionTuning tuning, bool body)
     {
         var (player, opponent, fight, controller) = await Fresh(playerId, opponentId, stance, look: true, footwork: false);
         var roster = GameSession.Roster;
         var moves = GameSession.Moves;
-        var who = $"{playerId} ({stance}) on {opponentId}";
+        var who = $"{playerId} ({stance}) on {opponentId} ({(body ? "body" : "head")})";
         var oppDef = roster.FindOrFirst(opponentId);
         var surface = BodySurface.Build(roster.Body, oppDef.Look, roster.BaseHeight, roster.BaseWidth);
         var height = (float)(roster.BaseHeight * oppDef.Look.HeightScale);
@@ -148,6 +149,11 @@ public partial class Smoke
             var glove = player.GetNode<MeshInstance3D>(side);
             var gloveRest = playerRest[side].Basis.Y.Length();
             var peak = kind == ContactKind.Jab ? tuning.Reaction.Jab : tuning.Reaction.Cross;
+            if (body)
+            {
+                Input.ActionPress(InputActions.FightBody);
+            }
+
             await Tap(action);
             var contactFrame = -1;
             var frame = 0;
@@ -170,21 +176,14 @@ public partial class Smoke
                     var plan = fight.LastPlan ?? throw new InvalidOperationException("no plan at the contact tick");
                     var half = ((SphereMesh)glove.Mesh).Radius * glove.Transform.Basis.Y.Length();
                     var frontX = glove.GlobalPosition.X + (glove.Transform.Basis.Y.Normalized().X * half);
-                    var depth = surface.Strike(glove.GlobalPosition.Y, ((SphereMesh)glove.Mesh).Radius, default).Depth;
+                    var targetPart = body ? StruckPart.Torso : StruckPart.Head;
+                    var depth = surface.Depth(targetPart, glove.GlobalPosition.Y, default);
+                    var (spanLow, spanHigh) = surface.Span(targetPart, default);
                     var error = frontX - (opponent.Position.X - (float)depth);
                     Expect(error <= tuning.Contact.PenetrationToleranceM + 0.01, $"{who} {kind}: the glove front is {error:0.000} m inside the surface");
                     Expect(plan.Capped || Math.Abs(error) <= tuning.Contact.TouchToleranceM + 0.01, $"{who} {kind}: the glove front is {error:0.000} m from the surface");
-                    var expectedPart = surface.Strike(glove.GlobalPosition.Y, ((SphereMesh)glove.Mesh).Radius, default).Part;
-                    Expect(impact.Value.Part == expectedPart && impact.Value.Kind == kind, $"{who} {kind}: the reaction got {impact.Value.Part}, expected {expectedPart}");
-                    if (playerId == "ghost" && opponentId == "anvil")
-                    {
-                        Expect(impact.Value.Part == StruckPart.Head, $"{who}: expected a head hit");
-                    }
-
-                    if (playerId == "anvil" && opponentId == "ghost")
-                    {
-                        Expect(impact.Value.Part == StruckPart.Torso, $"{who}: expected a body hit");
-                    }
+                    Expect(glove.GlobalPosition.Y >= spanLow - 0.01 && glove.GlobalPosition.Y <= spanHigh + 0.01, $"{who} {kind}: the glove centre is outside the {targetPart} height span");
+                    Expect(impact.Value.Part == targetPart && impact.Value.Kind == kind, $"{who} {kind}: the reaction got {impact.Value.Part}, expected {targetPart}");
                 }
 
                 if (contactFrame >= 0)
@@ -214,6 +213,7 @@ public partial class Smoke
             }
 
             Expect(contactFrame >= 0, $"{who} {kind}: no contact");
+            Input.ActionRelease(InputActions.FightBody);
             await Frames(peak.AttackFrames + peak.HoldFrames + peak.ReturnFrames + 8);
             var now = SnapshotParts(opponent);
             foreach (var (name, transform) in opponentRest)
@@ -245,44 +245,69 @@ public partial class Smoke
         Expect(Math.Abs(surface.WaistY - opponent.GetNode<Node3D>("Waistband").Position.Y) < 0.001, $"{who}: the waist pivot differs from the built waistband");
     }
 
-    /// <summary>AC15: a punch out of reach leaves every node of both boxers exactly as with the look switched off.</summary>
+    /// <summary>
+    /// AC15 (docs/specs/head-body-punches.md): a punch out of reach shows no contact text; with the look on the glove ends higher for the head target
+    /// than for the body target; with the look off every node equals the run with the body key never held.
+    /// </summary>
     private async Task MissedPunchUnchanged()
     {
-        var runs = new List<List<string>>();
+        var endHeight = new Dictionary<bool, float>();
+        var offTrace = new Dictionary<bool, List<string>>();
         foreach (var look in new[] { true, false })
         {
-            var (player, opponent, fight, _) = await Fresh("anvil", "ghost", Stance.Orthodox, look, footwork: false);
-            var trace = new List<string>();
-            foreach (var action in new[] { InputActions.FightJab, InputActions.FightCross })
+            foreach (var body in new[] { false, true })
             {
-                await Tap(action);
-                for (var i = 0; i < 40; i++)
+                var (player, opponent, fight, _) = await Fresh("anvil", "ghost", Stance.Orthodox, look, footwork: false);
+                var trace = new List<string>();
+                foreach (var action in new[] { InputActions.FightJab, InputActions.FightCross })
                 {
-                    await NextFrame();
-                    Expect(!fight.ContactLabel.Visible, "a Contact label showed for a missed punch");
-                    foreach (var root in new[] { player, opponent })
+                    if (body)
                     {
-                        foreach (var child in root.GetChildren())
+                        Input.ActionPress(InputActions.FightBody);
+                    }
+
+                    await Tap(action);
+                    var peak = 0f;
+                    for (var i = 0; i < 40; i++)
+                    {
+                        await NextFrame();
+                        Expect(!fight.ContactLabel.Visible, "a Contact label showed for a missed punch");
+                        peak = Math.Max(peak, player.GetNode<Node3D>(action == InputActions.FightJab ? "GloveL" : "GloveR").Position.Y);
+                        foreach (var root in new[] { player, opponent })
                         {
-                            if (child is Node3D node)
+                            foreach (var child in root.GetChildren())
                             {
-                                trace.Add($"{node.Name}|{node.Transform.Origin}|{node.Transform.Basis}");
+                                if (child is Node3D node)
+                                {
+                                    trace.Add($"{node.Name}|{node.Transform.Origin}|{node.Transform.Basis}");
+                                }
                             }
                         }
                     }
-                }
-            }
 
-            runs.Add(trace);
+                    Input.ActionRelease(InputActions.FightBody);
+                    if (action == InputActions.FightJab && look)
+                    {
+                        endHeight[body] = peak;
+                    }
+                }
+
+                if (!look)
+                {
+                    offTrace[body] = trace;
+                }
+
+                _contactChecks += trace.Count;
+            }
         }
 
-        Expect(runs[0].Count == runs[1].Count, "the missed-punch runs differ in length");
-        for (var i = 0; i < runs[0].Count; i++)
+        Expect(endHeight[false] > endHeight[true] + 0.02f, $"a missed head jab does not go higher ({endHeight[false]:0.000}) than a missed body jab ({endHeight[true]:0.000})");
+        Expect(offTrace[false].Count == offTrace[true].Count, "the missed-punch runs differ in length");
+        for (var i = 0; i < offTrace[false].Count; i++)
         {
-            Expect(runs[0][i] == runs[1][i], $"a missed punch changed a node with the look on: '{runs[0][i]}' vs '{runs[1][i]}'");
+            Expect(offTrace[false][i] == offTrace[true][i], $"with the look off the body key changed a node: '{offTrace[false][i]}' vs '{offTrace[true][i]}'");
         }
 
         HitReactionSwitch.Enabled = true;
-        _contactChecks += runs[0].Count;
     }
 }
