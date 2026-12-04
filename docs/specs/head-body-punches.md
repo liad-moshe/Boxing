@@ -1,6 +1,8 @@
 # Spec: Head and body punches, chosen by the player
 
-Status: Ready for client review (G2)   Issue: #24   Boxing review: work/24/boxing-review.md, docs/boxing/body-punches.md
+Status: APPROVED by the client at G2 (2026-12-04)   Issue: #24   Boxing review: work/24/boxing-review.md, docs/boxing/body-punches.md
+
+G2 decisions (client, 2026-12-04): (1) the body target is chosen by **holding L** while pressing J or K (not held = head); (2) extra E1 is **not built**, so the Contact text stays unchanged (`Contact: Jab` / `Contact: Cross`). E2, E3 and E4 stay unbuilt as listed below. The amendments to docs/specs/punch-contact.md and docs/specs/player-controls.md listed below have been applied.
 
 Builds on docs/specs/punch-contact.md (APPROVED, #21) and docs/specs/player-controls.md (#10/#12). Must land before follow-up #22 (X3 guard opening, X1 impact puff), which reads the struck part this spec exposes.
 
@@ -131,7 +133,7 @@ GAMEPLAY ABSTRACTION: the glove keeps its lateral lane (only height changes) and
 GAMEPLAY ABSTRACTION: a shorter boxer at the far end of its reach may stop a few centimetres short (at most `aim.maxShortfallM`) of a much taller boxer's head and the hit still counts instead of needing a clean punch with the knuckle part of the glove, with the boxer closing the distance by stepping in [S15][S9] — the reach rule is root-to-root and longer than the shorter fighter's built arm (see punch-contact.md), and the game has no punch step. Real tactics also attack the body of a taller opponent first and then the head [S2], so this weakest case is where a real boxer would change target.
 Removes from punch-contact.md: "the attacker's glove height is fixed per move, so the struck part is picked by geometry instead of the attacker choosing head or body".
 
-## Amendments needed in docs/specs/punch-contact.md (applied by the Producer after G2; not rewritten here)
+## Amendments to docs/specs/punch-contact.md (APPLIED after G2, 2026-12-04)
 1. Header: add "Amended by #24 (docs/specs/head-body-punches.md): the struck part is the player's chosen target, not the glove's height."
 2. Controls: "None added or changed" -> "None in #21; #24 adds fight_body (L, hold) for the target."
 3. Section A, "Struck surface": replace the geometric choice (greatest front depth at the glove's fixed height; the Ghost-hits-head / Anvil-hits-chest examples) with: the struck part is the target part (Head or Torso), the glove centre aims at the `aim` height on it, with the fallback of head-body-punches.md Design 3; the depth is the target part's.
@@ -145,7 +147,7 @@ Removes from punch-contact.md: "the attacker's glove height is fixed per move, s
 11. Out of scope: "input or key change" -> "input or key change (see #24 for the target key)".
 12. Playtest item 1: remove "the taller one gets hit on the face, the shorter one on the chest".
 
-## Amendments needed in docs/specs/player-controls.md
+## Amendments to docs/specs/player-controls.md (APPLIED after G2, 2026-12-04)
 1. Controls table and AC22: add `fight_body` (L, physical, held); the `[input]` section gains exactly that action; the smoke `Smoke.CheckInputMap` expected list gains it.
 2. Controls hint text: the new text in Controls above.
 3. Fight model: `FighterInput` gains optional `BodyHeld` (default false); `PlayerFighter` gains `Target`.
@@ -155,10 +157,10 @@ Removes from punch-contact.md: "the attacker's glove height is fixed per move, s
 None is built unless the client accepts it.
 | # | Idea | Cost / benefit | Decision |
 |---|---|---|---|
-| E1 | Contact text names the target: `Contact: Jab (Head)` / `Contact: Cross (Body)`. | Small: ContactBanner text and its tests change. Benefit: confirms what landed. Client question 2. | OPEN (default not built) |
+| E1 | Contact text names the target: `Contact: Jab (Head)` / `Contact: Cross (Body)`. | Small: ContactBanner text and its tests change. Benefit: confirms what landed. Client question 2. | DECLINED by the client at G2 (not built; the Contact text is unchanged) |
 | E2 | The attacker dips (knees bend, shoulders drop) for a body punch, arm kept square. | Touches footwork and posture (a fourth system). Benefit: **the realism upgrade**: it is the taught delivery, whereas this task's angled-down arm is the opposite [S1][S3]. | OPEN (default not built; recommended next task) |
 | E3 | A body-specific reaction (opponent reacts differently on a body hit than on a head hit). | New reaction channel and data; changes #21 tests. Benefit: head and body hits read very differently. No source for the real reaction yet, so it cannot be justified as realistic; needs a source search first. | OPEN (default not built; later task) |
-| E4 | Toggle instead of hold for L. | Trivial code; worse for mixing targets in combos (see Controls). | REJECTED by design unless the client prefers it (question 1) |
+| E4 | Toggle instead of hold for L. | Trivial code; worse for mixing targets in combos (see Controls). | REJECTED (the client chose hold L at G2) |
 
 ## Out of scope
 - Damage, health, stamina, scoring, accuracy, or any rule, timing, reach or Contact change; different reach or speed for body punches.
@@ -169,9 +171,9 @@ None is built unless the client accepts it.
 - Any external asset: no image, model, font or sound. Writing code or tests (this is a spec).
 
 ## QUESTIONS
-For the client (through the Producer):
-1. (Control) Body punches by **holding L** while pressing J or K (not held = head, J and K unchanged). Alternatives: L as a toggle that stays until pressed again, or two extra punch keys for the body. Recommended default: hold L.
-2. (E1) Should the Contact text also name the target ("Contact: Cross (Body)")? Recommended default: no (the reaction and the glove already show it; keeps the text and its tests unchanged).
+For the client (through the Producer): both ANSWERED at G2 (2026-12-04).
+1. (Control) Body punches by **holding L** while pressing J or K (not held = head, J and K unchanged). Alternatives: L as a toggle that stays until pressed again, or two extra punch keys for the body. ANSWER: hold L.
+2. (E1) Should the Contact text also name the target ("Contact: Cross (Body)")? ANSWER: no. E1 is not built; the Contact text and its tests stay unchanged.
 For boxing-consultant: done (work/24/boxing-review.md); both CHANGE items applied (body share range 0.4 to 0.6 plus legal-height checks in AC6 and AC7; playtest item 2 wording). Open source gaps, none blocking: visible body-hit reaction, head-versus-body timing, a real belt-line height as a share of body height.
 For tech-artist: none (M1).
 For the Producer (size): three systems (Core target and aim geometry with the `aim` parse; the player's animator miss offset; FightController input, HUD label and plan call) plus one project.godot action. `HitReaction`, `OpponentController`, camera and footwork are untouched. Estimate about 120 to 180 production lines and about 200 to 250 lines of tests, so the diff may approach the 400-line line; cut first E1 to E4 (already out), then the miss offset (Design 4, about 25 lines; misses would stay at chin height).

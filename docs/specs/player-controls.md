@@ -28,7 +28,7 @@ As a player, I want to pick whether each boxer fights orthodox or southpaw, and 
 - Escape (`ui_back`) behaves exactly as today: back to the menu, picks **and stances** cleared. It works in any move state. New Game again starts a fresh fight with the player at `ring.playerX` in Idle.
 - Direct launch of `Main.tscn` (smoke test): both fighters fall back to the first roster entry **and to `stance.default`**; the player is controllable.
 - The invisible round clock keeps running unchanged.
-- Controls hint at the bottom of the fight screen: unchanged from #10 (A / D move, J jab, K cross, S guard (hold), Q / E slip L / R, Esc menu). It names punches, not gloves, so it is the same in both stances.
+- Controls hint at the bottom of the fight screen (amended by #24, docs/specs/head-body-punches.md): `A / D  move    J  jab    K  cross    L  body (hold)    S  guard (hold)    Q / E  slip left / right    Esc  menu`. It names punches, not gloves, so it is the same in both stances.
 - Each fighter's floating `Tag` shows its stance: `YOU (Orthodox)` / `YOU (Southpaw)` and `CPU (Orthodox)` / `CPU (Southpaw)`.
 
 ## Controls
@@ -44,6 +44,7 @@ All bound by **physical keycode** in the `[input]` section of project.godot, one
 | fight_guard | S | **hold** | Guard up while held, down on release. |
 | fight_slip_left | Q | press | Slip to the **boxer's own** left, in either stance. Fresh press only. |
 | fight_slip_right | E | press | Slip to the **boxer's own** right, in either stance. Fresh press only. |
+| fight_body (added by #24) | L | held | Hold L while pressing J or K to aim that punch at the body; not held = head. L alone does nothing. See docs/specs/head-body-punches.md. |
 | ui_back | Escape | press | Existing, unchanged. |
 
 ### Character Select — stance (new behaviour on existing actions)
@@ -53,7 +54,7 @@ All bound by **physical keycode** in the `[input]` section of project.godot, one
 | menu_down | Down arrow (physical) | Existing action. Same as Up (two options, so either key flips orthodox <-> southpaw). Fresh press only. |
 | (mouse) | Left click on the stance line | Toggles the stance. Control mouse signal, no InputMap action. |
 
-**No clash with docs/kb/input-map.md.** No action is added, removed or re-bound; project.godot `[input]` is unchanged. `menu_up` / `menu_down` were listed as "do nothing on the Character Select screen"; they now toggle stance there (kb-keeper updates that note and the handler column: `CharacterSelect._UnhandledInput`). They still do the same as before on the main menu. In the fight, no action uses an arrow key, Enter, Escape or Space. W, L, U, I, O, Space stay free for later moves.
+**No clash with docs/kb/input-map.md.** In #12 no action was added, removed or re-bound; project.godot `[input]` was unchanged. (#24 later adds exactly one action, `fight_body` on L; see the Controls table.) `menu_up` / `menu_down` were listed as "do nothing on the Character Select screen"; they now toggle stance there (kb-keeper updates that note and the handler column: `CharacterSelect._UnhandledInput`). They still do the same as before on the main menu. In the fight, no action uses an arrow key, Enter, Escape or Space. W, L, U, I, O, Space stay free for later moves.
 
 ## Stance (what it means in this game)
 - Two values: **Orthodox** and **Southpaw**. A stance is fixed for the whole fight; it is set before the fight in Character Select.
@@ -76,7 +77,7 @@ Full rules here; docs/specs/character-select.md carries a short amendment pointi
 - **Hand-off:** `GameSession` gains `PlayerStance` and `OpponentStance` next to the ids; cleared with them; `Main._Ready` falls back to `stance.default` when unset.
 
 ## Fight model (pure logic, src/Core)
-All rules below live in `src/Core` with no Godot reference and are covered by xUnit tests. Types as on main: `MoveSet` (parsed from the JSON text, validated, now also exposing the default stance), `FighterInput` (one tick: `MoveAxis` -1/0/+1, `GuardHeld`, `JabPressed`, `CrossPressed`, `SlipLeftPressed`, `SlipRightPressed`; `Pressed` flags true only on the tick of a fresh press), and `PlayerFighter` with `Tick(FighterInput)` exposing `State`, `Phase`, `PhaseFrame`, `X`, `IsBlocking`, `IsEvading`, `EvadeSide` and a per-tick `Contact` (none, Jab or Cross).
+All rules below live in `src/Core` with no Godot reference and are covered by xUnit tests. Types as on main: `MoveSet` (parsed from the JSON text, validated, now also exposing the default stance), `FighterInput` (one tick: `MoveAxis` -1/0/+1, `GuardHeld`, `JabPressed`, `CrossPressed`, `SlipLeftPressed`, `SlipRightPressed`; `Pressed` flags true only on the tick of a fresh press; amended by #24: plus `BodyHeld`, an optional level parameter defaulting to false), and `PlayerFighter` with `Tick(FighterInput)` exposing `State`, `Phase`, `PhaseFrame`, `X`, `IsBlocking`, `IsEvading`, `EvadeSide` and a per-tick `Contact` (none, Jab or Cross); amended by #24: plus a read-only `Target` (`PunchTarget?`: Head or Body, latched when a punch starts, null outside Jab and Cross), which changes no rule here (docs/specs/head-body-punches.md).
 
 **`PlayerFighter` does not need the stance** (no rule in this section depends on it). Stance is used only to choose which glove a pose moves. New pure helper (name is the developer's call), e.g. `StanceRules`:
 - `LeadSide(stance)`: Left for Orthodox, Right for Southpaw; `RearSide(stance)` is the other.
@@ -187,7 +188,7 @@ AC1 to AC18 are xUnit tests in `tests/Core.Tests` (tick-exact, using the shipped
 - AC19. **Given** Character Select step 1, **when** it shows, **then** a stance line under the cards reads `Stance: Orthodox   (Up / Down to change)`; **when** Up is pressed, **then** it reads Southpaw; **when** Down is pressed, **then** Orthodox again; **when** Up is held about 2 seconds, **then** it changes exactly once; **when** the stance line is clicked, **then** it toggles and no card is confirmed; **and when** Left / Right move the highlight, **then** the stance does not change.
 - AC20. **Given** step 1 with Southpaw chosen, **when** Enter confirms Ghost, **then** step 2 shows `You: Mateo Rivera (Southpaw)` and its own stance line reads Orthodox; **when** Escape is pressed in step 2, **then** step 1 shows Ghost highlighted and the stance line reads Southpaw.
 - AC21. **Given** player Ghost Southpaw and opponent Anvil Orthodox are confirmed, **when** the ring loads, **then** the Tags read `YOU (Southpaw)` and `CPU (Orthodox)`; the player's `FootR` is further toward the opponent than its `FootL`; the opponent's `FootL` is further toward the player than its `FootR`; both still face each other with face cues toward each other, and all fighter-build checks of character-select.md (parts, colours, feet on the floor) still pass.
-- AC22. **Given** the project is built, **when** project.godot is inspected, **then** the `[input]` section is unchanged from main: `fight_forward` (D), `fight_back` (A), `fight_jab` (J), `fight_cross` (K), `fight_guard` (S), `fight_slip_left` (Q), `fight_slip_right` (E), with physical keycodes, one key each, none on Escape, Enter, keypad Enter, an arrow key or Space; no `fight_jab_left` / `fight_cross_right` or other #12-draft action exists; menu actions are unchanged.
+- AC22. (Amended by #24: `fight_body` (L, physical, held) is added; the `[input]` section gains exactly that action and the smoke's `Smoke.CheckInputMap` expected list gains it.) **Given** the project is built, **when** project.godot is inspected, **then** the `[input]` section is unchanged from main apart from that addition: `fight_forward` (D), `fight_back` (A), `fight_jab` (J), `fight_cross` (K), `fight_guard` (S), `fight_slip_left` (Q), `fight_slip_right` (E), `fight_body` (L), with physical keycodes, one key each, none on Escape, Enter, keypad Enter, an arrow key or Space; no `fight_jab_left` / `fight_cross_right` or other #12-draft action exists; menu actions are unchanged.
 - AC23. **Given** the fight in either stance, **when** J (or K, Q, E) is held 2 seconds, **then** exactly one move starts; **when** A and D are held together, **then** no movement; **when** an arrow key is pressed, **then** no movement and no stance change.
 - AC24. **Given** an orthodox player (smoke), **when** Jab reaches Active, **then** `GloveL` is further toward the opponent than in Idle by at least half of `visual.punchExtendH` x fighter height, `GloveR` has not moved forward and the torso is not turned; **when** Cross reaches Active, **then** `GloveR` has moved forward the same way, `GloveL` has not, and the torso is turned with the right shoulder forward.
 - AC25. **Given** a southpaw player (smoke), **when** Jab reaches Active, **then** `GloveR` moves forward as in AC24 and `GloveL` does not, with no torso turn; **when** Cross reaches Active, **then** `GloveL` moves forward and `GloveR` does not, and the torso turn has the same size as the orthodox cross's and the opposite direction (left shoulder forward).
@@ -277,11 +278,11 @@ Reviewed 2026-11-28 (work/12/boxing-review.md). Applied:
 - Rear-hand jab, lead-hand cross, mirrored one-two, separate left/right punch keys (the rejected 4-key design).
 - Stamina, health, damage, KO, knockdowns, round timer display or round end, scoring.
 - Opponent AI or any opponent movement, punches, blocking, slipping, reaction.
-- Hooks, uppercuts, body shots, feints, double jab or other same-hand repeats, clinches, lateral or depth root movement, pivots, footwork changes for southpaw beyond the mirrored stance.
+- Hooks, uppercuts, feints, double jab or other same-hand repeats, clinches, lateral or depth root movement, pivots, footwork changes for southpaw beyond the mirrored stance.
 - Deciding which slip side evades which punch.
 - Use of boxer stats or build in moves.
 - Hit-stop, camera shake, particles, sound, shaders, HUD beyond the contact text, controls hint, stance line and stance in the Tag.
-- Gamepad, mouse in the fight, rebinding, pause, settings, new InputMap actions.
+- Gamepad, mouse in the fight, rebinding, pause, settings. (Amended by #24: "body shots" and "new InputMap actions" are no longer out of scope: body jab and body cross only, via `fight_body`; hooks and uppercuts stay out.)
 - Input buffering; combos beyond the cancel rules above.
 - Any code or tests (this is a spec).
 
