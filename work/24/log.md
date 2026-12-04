@@ -1,2 +1,3 @@
 - 2026-12-04 intake: route table (full), type mechanic, issue #24 by liad-moshe, designer on opus (rule a)
 - 2026-12-04 game-designer: DONE — docs/specs/head-body-punches.md (hold L = body, default head), aim block in hit-reaction.json; escalates 6 NEEDS-BOXING items
+- 2026-12-04 boxing-consultant: DONE — work/24/boxing-review.md, docs/boxing/body-punches.md, S16; 2 CHANGE items (aim share range 0.4-0.6 + legal-height check AC6/AC7; playtest wording), escalates to designer
