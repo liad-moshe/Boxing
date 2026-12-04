@@ -20,6 +20,9 @@ public static class InputActions
     public static readonly StringName FightSlipLeft = "fight_slip_left";
     public static readonly StringName FightSlipRight = "fight_slip_right";
 
+    // Body key (issue #24): held while pressing jab or cross to aim that punch at the body. Physical L.
+    public static readonly StringName FightBody = "fight_body";
+
     public static void EnsureRegistered()
     {
         Ensure(Left, Key.Left);

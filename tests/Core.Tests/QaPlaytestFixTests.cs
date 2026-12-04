@@ -283,7 +283,7 @@ public class QaPlaytestFixTests
                 {
                     var side = StanceRules.PunchSide(second == ContactKind.Jab ? FighterState.Jab : FighterState.Cross, stance);
                     var (arm, pivot) = PunchContactTests.Rest(attacker, side);
-                    var contact = new PunchContact(Tuning.Contact, surface, 1, pivot);
+                    var contact = new PunchContact(Tuning.Contact, Tuning.Aim, surface, 1, pivot);
                     var upper = new UpperState(second == ContactKind.Cross ? Moves.Visual.CrossTorsoTurnDeg * StanceRules.MirrorSign(stance) : 0, default);
                     for (var d = 0; d <= maxDelay; d += 3)
                     {
@@ -316,12 +316,12 @@ public class QaPlaytestFixTests
                             for (var m = 1; m <= secondMove.TotalFrames; m++)
                             {
                                 var pose = poses[Math.Max(0, press2 + m - 1)];
-                                var plan = contact.Plan(arm, gap, pose, upper);
+                                var plan = contact.Plan(arm, gap, pose, upper, PunchTarget.Head);
                                 var amount = blends[m - 1].Amount;
-                                var local = contact.Pose(arm, plan.TravelM, plan.Stretch, amount, plan.LeanDeg, upper.YawDeg * (second == ContactKind.Cross ? amount : 0), default);
+                                var local = contact.Pose(arm, plan.TravelM, plan.Stretch, amount, plan.LeanDeg, upper.YawDeg * (second == ContactKind.Cross ? amount : 0), default, plan.AimDyM);
                                 var front = PunchContact.GloveFront(arm, local);
                                 var centre = PunchContact.GloveCentre(arm, local);
-                                var surfaceF = gap - surface.Strike(centre.Y, arm.GloveRadius, pose).Depth;
+                                var surfaceF = gap - HeadBodyPunchTests.Deepest(surface, centre.Y, pose);
                                 var inside = front.X - surfaceF;
                                 worstInside = Math.Max(worstInside, inside);
                                 checkedTicks++;

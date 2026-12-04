@@ -5,6 +5,7 @@ namespace Boxing.Core;
 /// <summary>
 /// One tick of player input. The four <c>Pressed</c> flags are true only on the tick of a fresh press
 /// (never on key repeat or while held). <c>MoveAxis</c> is -1 (back), 0 or +1 (forward).
+/// <c>BodyHeld</c> is the level of the body key (issue #24): read on the tick a punch starts, it aims that punch at the body; false means head.
 /// </summary>
 public readonly record struct FighterInput(
     int MoveAxis = 0,
@@ -12,7 +13,8 @@ public readonly record struct FighterInput(
     bool JabPressed = false,
     bool CrossPressed = false,
     bool SlipLeftPressed = false,
-    bool SlipRightPressed = false);
+    bool SlipRightPressed = false,
+    bool BodyHeld = false);
 
 /// <summary>
 /// The player's move state machine, advanced in whole ticks (60 per second from the data file).
@@ -29,6 +31,7 @@ public sealed class PlayerFighter
     private readonly double _maxX;
     private int _moveTick;
     private bool _contactReported;
+    private PunchTarget _target;
 
     public PlayerFighter(MoveSet moves, double startX, double opponentX)
     {
@@ -104,6 +107,12 @@ public sealed class PlayerFighter
     /// </summary>
     public bool PunchWillLand => State is FighterState.Jab or FighterState.Cross && InReach(State);
 
+    /// <summary>
+    /// The target of the current punch, latched from <c>BodyHeld</c> on the tick it started (also from a cancel) and kept for every tick of it;
+    /// null whenever the state is not Jab or Cross. It changes no rule.
+    /// </summary>
+    public PunchTarget? Target => State is FighterState.Jab or FighterState.Cross ? _target : null;
+
     public void Tick(FighterInput input)
     {
         Contact = ContactKind.None;
@@ -137,10 +146,12 @@ public sealed class PlayerFighter
         else if (input.JabPressed && CanStart(FighterState.Jab))
         {
             Start(FighterState.Jab);
+            _target = input.BodyHeld ? PunchTarget.Body : PunchTarget.Head;
         }
         else if (input.CrossPressed && CanStart(FighterState.Cross))
         {
             Start(FighterState.Cross);
+            _target = input.BodyHeld ? PunchTarget.Body : PunchTarget.Head;
         }
 
         // (4) Walking, then the bounds every tick.

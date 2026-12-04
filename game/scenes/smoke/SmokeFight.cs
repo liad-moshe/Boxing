@@ -434,7 +434,7 @@ public partial class Smoke
         {
             (InputActions.FightForward, Key.D), (InputActions.FightBack, Key.A), (InputActions.FightJab, Key.J),
             (InputActions.FightCross, Key.K), (InputActions.FightGuard, Key.S), (InputActions.FightSlipLeft, Key.Q),
-            (InputActions.FightSlipRight, Key.E),
+            (InputActions.FightSlipRight, Key.E), (InputActions.FightBody, Key.L),
         };
         var forbidden = new[] { Key.Escape, Key.Enter, Key.KpEnter, Key.Left, Key.Right, Key.Up, Key.Down, Key.Space };
         foreach (var (action, key) in expected)
@@ -445,6 +445,11 @@ public partial class Smoke
             var k = events[0] as InputEventKey ?? throw new InvalidOperationException($"{action} is not a key event");
             Expect(k.PhysicalKeycode == key && k.Keycode == Key.None, $"{action} is not bound by physical keycode {key}");
             Expect(Array.IndexOf(forbidden, k.PhysicalKeycode) < 0, $"{action} uses a reserved key");
+        }
+
+        foreach (var action in InputMap.GetActions())
+        {
+            Expect(action == InputActions.FightBody || !PhysicalKeys(action).Contains(Key.L), $"{action} also uses L");
         }
 
         Expect(PhysicalKeys("ui_back").SetEquals(new[] { Key.Escape }), "ui_back changed");

@@ -11,7 +11,14 @@ namespace Boxing.Game;
 /// </summary>
 public partial class FightController : Node
 {
-    public const string HintText = "A / D  move    J  jab    K  cross    S  guard (hold)    Q / E  slip left / right    Esc  menu";
+    public const string HintText = "A / D  move    J  jab    K  cross    L  body (hold)    S  guard (hold)    Q / E  slip left / right    Esc  menu";
+
+    /// <summary>The aim label texts (issue #24): what the next punch would aim at, from the live state of the body key.</summary>
+    public const string AimHeadText = "Target: HEAD";
+    public const string AimBodyText = "Target: BODY";
+
+    private static readonly Color AimHeadColor = new(1f, 1f, 1f);
+    private static readonly Color AimBodyColor = new(1f, 0.82f, 0.2f);
 
     private MoveSet _moves = null!;
     private Stance _stance;
@@ -29,6 +36,8 @@ public partial class FightController : Node
     private ContactBanner _banner = null!;
     private Label _contactLabel = null!;
     private Label _hintLabel = null!;
+    private Label _aimLabel = null!;
+    private double _attackerHeight;
 
     /// <summary>The player's move state machine from Boxing.Core.</summary>
     public PlayerFighter Fighter { get; private set; } = null!;
@@ -51,6 +60,9 @@ public partial class FightController : Node
     /// <summary>The controls hint label at the bottom of the screen.</summary>
     public Label HintLabel => _hintLabel;
 
+    /// <summary>The "Target: HEAD / BODY" label above the controls hint (issue #24).</summary>
+    public Label AimLabel => _aimLabel;
+
     /// <summary>The tick number the footwork bounce used on the last physics tick (smoke and tests).</summary>
     public int LastFootworkTick { get; private set; }
 
@@ -67,7 +79,8 @@ public partial class FightController : Node
         _animator = new FighterAnimator(playerRoot, player, roster, moves, 1f, stance);
         _hit = hit;
         _opponent = opponentController;
-        _contact = new PunchContact(hit.Contact, BodySurface.Build(roster.Body, opponent.Look, roster.BaseHeight, roster.BaseWidth), 1.0, _animator.PivotY);
+        _attackerHeight = roster.BaseHeight * player.Look.HeightScale;
+        _contact = new PunchContact(hit.Contact, hit.Aim, BodySurface.Build(roster.Body, opponent.Look, roster.BaseHeight, roster.BaseWidth), 1.0, _animator.PivotY);
     }
 
     public override void _Ready()
@@ -89,6 +102,12 @@ public partial class FightController : Node
         _hintLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide, Control.LayoutPresetMode.Minsize, 16);
         _hintLabel.GrowVertical = Control.GrowDirection.Begin;
         hud.AddChild(_hintLabel);
+
+        // Above the hint: what the next punch aims at. Smaller than the Contact text, same outlined white style.
+        _aimLabel = MakeLabel("AimLabel", AimHeadText, 28);
+        _aimLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide, Control.LayoutPresetMode.Minsize, 52);
+        _aimLabel.GrowVertical = Control.GrowDirection.Begin;
+        hud.AddChild(_aimLabel);
     }
 
     public override void _PhysicsProcess(double delta)
@@ -100,7 +119,12 @@ public partial class FightController : Node
             JabPressed: Input.IsActionJustPressed(InputActions.FightJab),
             CrossPressed: Input.IsActionJustPressed(InputActions.FightCross),
             SlipLeftPressed: Input.IsActionJustPressed(InputActions.FightSlipLeft),
-            SlipRightPressed: Input.IsActionJustPressed(InputActions.FightSlipRight));
+            SlipRightPressed: Input.IsActionJustPressed(InputActions.FightSlipRight),
+            BodyHeld: Input.IsActionPressed(InputActions.FightBody));
+
+        // The label shows the live state of the body key (what the next punch would aim at), on the tick it changes.
+        _aimLabel.Text = input.BodyHeld ? AimBodyText : AimHeadText;
+        _aimLabel.AddThemeColorOverride("font_color", input.BodyHeld ? AimBodyColor : AimHeadColor);
 
         _banner.Tick();
         Fighter.Tick(input);
@@ -135,8 +159,8 @@ public partial class FightController : Node
             _footworkShown = false;
         }
 
-        var (landing, squash) = LandedPunchLook(offset);
-        _animator.Apply(blend, offset, lean, landing, null, squash);
+        var (landing, squash, missLift) = LandedPunchLook(offset);
+        _animator.Apply(blend, offset, lean, landing, null, squash, missLift);
 
         _tick++;
 
@@ -146,24 +170,31 @@ public partial class FightController : Node
 
     /// <summary>
     /// The landed-punch look of this tick (issue #21): while the current punch will land, the plan that stops the glove on the struck boxer as it is
-    /// posed right now (its reaction included); from the contact tick, the glove squash. Nothing when the punch will not land or the look is off.
+    /// posed right now (its reaction included) at the player's chosen target (issue #24); from the contact tick, the glove squash. A punch that will
+    /// not land only gets the vertical glove move toward the height it would have aimed at. Nothing when the look is off.
     /// </summary>
-    private (LandingPunch? Landing, GloveSquashState? Squash) LandedPunchLook(Vector3 offset)
+    private (LandingPunch? Landing, GloveSquashState? Squash, double MissLift) LandedPunchLook(Vector3 offset)
     {
         if (!HitReactionSwitch.Enabled)
         {
             LastPlan = null;
             _ticksSinceContact = -1;
-            return (null, null);
+            return (null, null, 0.0);
         }
 
         LandingPunch? landing = null;
+        var missLift = 0.0;
         LastPlan = null;
+        if (Fighter.Target is { } target && !Fighter.PunchWillLand)
+        {
+            missLift = _contact.MissLiftM(_animator.RestArm(StanceRules.PunchSide(Fighter.State, _stance)), _opponent.Struck, target, _attackerHeight);
+        }
+
         if (Fighter.PunchWillLand)
         {
             var side = StanceRules.PunchSide(Fighter.State, _stance);
             var yaw = Fighter.State == FighterState.Cross ? _moves.Visual.CrossTorsoTurnDeg * StanceRules.MirrorSign(_stance) : 0.0;
-            var plan = _contact.Plan(_animator.RestArm(side), Fighter.OpponentX - Fighter.X, _opponent.Struck, new UpperState(yaw, new Vec3(offset.X, offset.Y, offset.Z)));
+            var plan = _contact.Plan(_animator.RestArm(side), Fighter.OpponentX - Fighter.X, _opponent.Struck, new UpperState(yaw, new Vec3(offset.X, offset.Y, offset.Z)), Fighter.Target ?? PunchTarget.Head);
             landing = new LandingPunch(_contact, plan);
             LastPlan = plan;
             if (Fighter.Contact != ContactKind.None)
@@ -183,7 +214,7 @@ public partial class FightController : Node
             _ticksSinceContact = _ticksSinceContact + 1 >= total ? -1 : _ticksSinceContact + 1;
         }
 
-        return (landing, squash);
+        return (landing, squash, missLift);
     }
 
     private static Label MakeLabel(string name, string text, int fontSize)

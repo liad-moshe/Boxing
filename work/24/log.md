@@ -4,3 +4,4 @@
 - 2026-12-04 game-designer (revision): DONE — spec updated per boxing review, status Ready for client review (G2); aim range 0.4-0.6, legal-height check in AC6/AC7
 - 2026-12-04 G2: client approved spec — hold L = body (default head), no E1 (Contact text unchanged)
 - 2026-12-04 game-designer (amendments): DONE — punch-contact.md and player-controls.md amended, head-body-punches.md marked approved
+- 2026-12-04 developer: PARTIAL — hit 60-turn limit with core/adapters partly done, plan.md unticked; continuing same agent
