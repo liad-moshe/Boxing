@@ -1,0 +1,1 @@
+- 2026-12-04 intake: route table (full), type mechanic, issue #24 by liad-moshe, designer on opus (rule a)
