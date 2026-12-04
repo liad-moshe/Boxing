@@ -2,3 +2,4 @@
 - 2026-12-04 game-designer: DONE — docs/specs/head-body-punches.md (hold L = body, default head), aim block in hit-reaction.json; escalates 6 NEEDS-BOXING items
 - 2026-12-04 boxing-consultant: DONE — work/24/boxing-review.md, docs/boxing/body-punches.md, S16; 2 CHANGE items (aim share range 0.4-0.6 + legal-height check AC6/AC7; playtest wording), escalates to designer
 - 2026-12-04 game-designer (revision): DONE — spec updated per boxing review, status Ready for client review (G2); aim range 0.4-0.6, legal-height check in AC6/AC7
+- 2026-12-04 G2: client approved spec — hold L = body (default head), no E1 (Contact text unchanged)
