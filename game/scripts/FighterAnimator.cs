@@ -16,8 +16,8 @@ public static class HitReactionSwitch
 /// <summary>The punching glove's squash for one tick: which glove, and its length along its axis as a share of the built length.</summary>
 public readonly record struct GloveSquashState(BodySide Side, double Scale);
 
-/// <summary>A landing punch for the animator (issue #21): the Core geometry and this tick's plan (full travel, lean and stretch; the animator scales them by the pose blend).</summary>
-public readonly record struct LandingPunch(PunchContact Contact, PunchPlan Plan);
+/// <summary>A landing punch or short head miss for the animator (issues #21, #24): the Core geometry, this tick's plan (full travel, lean, stretch and vertical aim; the animator scales them by the pose blend) and the surface clearance that keeps the glove out of the struck boxer.</summary>
+public readonly record struct LandingPunch(PunchContact Contact, PunchPlan Plan, Clearance? Clearance = null);
 
 /// <summary>
 /// Poses the existing primitive boxer parts from a <see cref="PoseBlend"/> (guard, jab, cross, slips).
@@ -203,7 +203,7 @@ public sealed class FighterAnimator
     private void PoseLanding(Arm arm, float extend, LandingPunch hit, Transform3D upper, Vector3 upperOffset)
     {
         var plan = hit.Plan;
-        var solved = hit.Contact.Pose(arm.ToRest(), plan.TravelM, plan.Stretch, extend, p => ToVec(upper * ToVector(p)), ToVec(upperOffset), plan.AimDyM);
+        var solved = hit.Contact.Pose(arm.ToRest(), plan.TravelM, plan.Stretch, extend, p => ToVec(upper * ToVector(p)), ToVec(upperOffset), plan.AimDyM, hit.Clearance);
         var shoulder = ToVector(solved.Shoulder);
         var elbow = ToVector(solved.Elbow);
         var wrist = ToVector(solved.Wrist);

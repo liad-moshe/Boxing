@@ -38,6 +38,7 @@ public partial class FightController : Node
     private Label _hintLabel = null!;
     private Label _aimLabel = null!;
     private double _attackerHeight;
+    private Vector3 _upperOffset;
 
     /// <summary>The player's move state machine from Boxing.Core.</summary>
     public PlayerFighter Fighter { get; private set; } = null!;
@@ -51,7 +52,7 @@ public partial class FightController : Node
     /// </summary>
     public event Action<ContactImpact>? ImpactLanded;
 
-    /// <summary>The contact plan of the last physics tick, or null when the punch will not land or the look is off (smoke and tests).</summary>
+    /// <summary>The contact plan of the last physics tick, or null when the punch is out of reach or the look is off; a short head miss has a (capped) plan too (smoke and tests).</summary>
     public PunchPlan? LastPlan { get; private set; }
 
     /// <summary>The "Contact: ..." label, visible while the banner is.</summary>
@@ -78,6 +79,7 @@ public partial class FightController : Node
         _banner = new ContactBanner(moves.ContactTextFrames);
         _animator = new FighterAnimator(playerRoot, player, roster, moves, 1f, stance);
         _hit = hit;
+        Fighter.HeadReach = CanReachHead;
         _opponent = opponentController;
         _attackerHeight = roster.BaseHeight * player.Look.HeightScale;
         _contact = new PunchContact(hit.Contact, hit.Aim, BodySurface.Build(roster.Body, opponent.Look, roster.BaseHeight, roster.BaseWidth), 1.0, _animator.PivotY);
@@ -159,6 +161,7 @@ public partial class FightController : Node
             _footworkShown = false;
         }
 
+        _upperOffset = offset;
         var (landing, squash, missLift) = LandedPunchLook(offset);
         _animator.Apply(blend, offset, lean, landing, null, squash, missLift);
 
@@ -185,19 +188,19 @@ public partial class FightController : Node
         LandingPunch? landing = null;
         var missLift = 0.0;
         LastPlan = null;
-        if (Fighter.Target is { } target && !Fighter.PunchWillLand)
+        if (Fighter.Target is { } target && !Fighter.PunchInReach)
         {
             missLift = _contact.MissLiftM(_animator.RestArm(StanceRules.PunchSide(Fighter.State, _stance)), _opponent.Struck, target, _attackerHeight);
         }
 
-        if (Fighter.PunchWillLand)
+        if (Fighter.PunchInReach)
         {
             var side = StanceRules.PunchSide(Fighter.State, _stance);
             var yaw = Fighter.State == FighterState.Cross ? _moves.Visual.CrossTorsoTurnDeg * StanceRules.MirrorSign(_stance) : 0.0;
             var plan = _contact.Plan(_animator.RestArm(side), Fighter.OpponentX - Fighter.X, _opponent.Struck, new UpperState(yaw, new Vec3(offset.X, offset.Y, offset.Z)), Fighter.Target ?? PunchTarget.Head);
-            landing = new LandingPunch(_contact, plan);
+            landing = new LandingPunch(_contact, plan, new Clearance(Fighter.OpponentX - Fighter.X, _opponent.Struck));
             LastPlan = plan;
-            if (Fighter.Contact != ContactKind.None)
+            if (Fighter.Contact != ContactKind.None && Fighter.PunchWillLand)
             {
                 _ticksSinceContact = 0;
                 _squashSide = side;
@@ -215,6 +218,25 @@ public partial class FightController : Node
         }
 
         return (landing, squash, missLift);
+    }
+
+    /// <summary>
+    /// The head-reach check of docs/specs/head-body-punches.md Design 3a, asked by <see cref="PlayerFighter"/> once on the tick a Head punch starts:
+    /// can the glove still touch the opponent's head at this root gap? Uses the struck boxer's pose of this tick (reaction and bounce included) and the
+    /// upper-body offset of the last tick. A rule, not a look: it is supplied whether or not <see cref="HitReactionSwitch"/> is on.
+    /// </summary>
+    private bool CanReachHead(FighterState move, double gap) => gap <= HeadReachLimit(move) + 1e-9;
+
+    /// <summary>The root gap up to which a Head punch of this kind can touch the opponent's head right now (head-body-punches.md Design 3a; smoke and tests).</summary>
+    public double HeadReachLimit(FighterState move)
+    {
+        var yaw = move == FighterState.Cross ? _moves.Visual.CrossTorsoTurnDeg * StanceRules.MirrorSign(_stance) : 0.0;
+        return _contact.HeadReachLimit(
+            _animator.RestArm(StanceRules.PunchSide(move, _stance)),
+            _opponent.Struck,
+            new UpperState(yaw, new Vec3(_upperOffset.X, _upperOffset.Y, _upperOffset.Z)),
+            _moves.MinSeparationM,
+            _moves.Get(move).ReachM);
     }
 
     private static Label MakeLabel(string name, string text, int fontSize)

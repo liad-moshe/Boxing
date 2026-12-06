@@ -16,7 +16,7 @@ public class HeadBodyTargetTests
     public void Shipped_file_yields_the_aim_keys_with_the_shipped_numbers_and_the_old_keys_unchanged()
     {
         var t = TestData.HitReaction();
-        Assert.Equal(new AimTuning(0.45, 0.45, 0.02, 0.15, 0.05, 0.12), t.Aim);
+        Assert.Equal(new AimTuning(0.45, 0.45, 0.02, 0.15, 0.05, 0.12, 0.15, 0.03, 0.08), t.Aim);
         Assert.Equal(0.01, t.Contact.TouchToleranceM);
         Assert.Equal(new PunchReaction(12, 4.5, 4, 0.012, 4, 2, 26), t.Reaction.Jab);
         Assert.Equal(new PunchReaction(20, 8, 8, 0.025, 6, 6, 44), t.Reaction.Cross);
@@ -26,7 +26,7 @@ public class HeadBodyTargetTests
     public static IEnumerable<object[]> BadAim()
     {
         static object[] Case(string key, Action<JsonNode> edit) => new object[] { key, edit };
-        foreach (var key in new[] { "headHeightShare", "bodyHeightShare", "heightToleranceM", "minHeadBodyGapM", "maxShortfallM", "missMaxOffsetH" })
+        foreach (var key in new[] { "headHeightShare", "bodyHeightShare", "heightToleranceM", "minHeadBodyGapM", "maxShortfallM", "missMaxOffsetH", "maxDrawBackM", "minHeadWindowM", "maxClampStepM" })
         {
             yield return Case("aim." + key, n => n["aim"]!.AsObject().Remove(key));
             yield return Case("aim." + key, n => n["aim"]![key] = "x");
@@ -188,6 +188,68 @@ public class HeadBodyTargetTests
                 Assert.Equal(without.IsEvading, withBody.IsEvading);
             }
         }
+    }
+
+    // AC17 (b): the head-reach check decides whether a Head punch in reach lands; nothing else about the fighter changes.
+    private static List<(FighterState State, MovePhase Phase, int PhaseFrame, double X, ContactKind Contact, bool InReach, bool WillLand)> Run(FighterState move, double gap, bool body, Func<FighterState, double, bool>? check, Action<int>? each = null)
+    {
+        var f = new PlayerFighter(Moves, Roster.OpponentX - gap, Roster.OpponentX) { HeadReach = check };
+        var list = new List<(FighterState, MovePhase, int, double, ContactKind, bool, bool)>();
+        for (var i = 0; i < Moves.Get(move).TotalFrames + 2; i++)
+        {
+            each?.Invoke(i);
+            f.Tick(i == 0 ? Press(move, body) : new FighterInput(BodyHeld: !body));
+            list.Add((f.State, f.Phase, f.PhaseFrame, f.X, f.Contact, f.PunchInReach, f.PunchWillLand));
+        }
+
+        return list;
+    }
+
+    [Theory]
+    [InlineData(FighterState.Jab)]
+    [InlineData(FighterState.Cross)]
+    public void A_head_punch_beyond_the_head_reach_is_a_short_miss_and_the_body_punch_at_that_gap_lands(FighterState move)
+    {
+        var gap = Moves.MinSeparationM + 0.2;
+        var calls = 0;
+        var no = Run(move, gap, body: false, (_, _) => { calls++; return false; });
+        var body = Run(move, gap, body: true, (_, _) => throw new InvalidOperationException("the check is for Head punches only"));
+        Assert.Equal(1, calls);
+        var yes = Run(move, gap, body: false, (_, _) => true);
+        var none = Run(move, gap, body: false, null);
+
+        for (var i = 0; i < no.Count; i++)
+        {
+            // The same X, state, phase and phase frame as the body run on every tick.
+            Assert.Equal((body[i].State, body[i].Phase, body[i].PhaseFrame, body[i].X), (no[i].State, no[i].Phase, no[i].PhaseFrame, no[i].X));
+            Assert.Equal(ContactKind.None, no[i].Contact);
+            Assert.Equal(no[i].State == move, no[i].InReach);
+            Assert.False(no[i].WillLand);
+            Assert.Equal(body[i].WillLand, body[i].State == move);
+            Assert.Equal(body[i], yes[i]);
+            Assert.Equal(body[i], none[i]);
+        }
+
+        Assert.Contains(body, t => t.Contact != ContactKind.None);
+    }
+
+    [Fact]
+    public void The_head_reach_check_is_asked_once_on_the_start_tick_and_never_again_in_that_punch()
+    {
+        var calls = 0;
+        var answer = true;
+        var run = Run(FighterState.Jab, Moves.MinSeparationM + 0.1, body: false, (_, _) => { calls++; return answer; }, each: i => answer = i == 0);
+        Assert.Equal(1, calls);
+        Assert.Contains(run, t => t.Contact == ContactKind.Jab);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_gap_above_the_reach_is_out_of_reach_for_both_targets(bool body)
+    {
+        var run = Run(FighterState.Jab, Moves.Get(FighterState.Jab).ReachM + 0.1, body, (_, _) => true);
+        Assert.All(run, t => Assert.False(t.InReach || t.WillLand || t.Contact != ContactKind.None));
     }
 
     [Fact]

@@ -6,13 +6,14 @@ using Xunit.Abstractions;
 
 namespace Boxing.Core.Tests;
 
-/// <summary>AC5 to AC9 of docs/specs/head-body-punches.md: the glove goes to the player's chosen target (shipped data, every pair, both stances, every gap).</summary>
+/// <summary>AC5 to AC9, AC17 and AC18 of docs/specs/head-body-punches.md: the glove goes to the player's chosen target (shipped data, every pair, both stances, every landing gap).</summary>
 public class HeadBodyPunchTests
 {
     private static readonly FighterRoster Roster = TestData.Roster();
     private static readonly MoveSet Moves = TestData.Moves();
     private static readonly HitReactionTuning Tuning = TestData.HitReaction();
     private static readonly PunchTarget[] Targets = { PunchTarget.Head, PunchTarget.Body };
+    private static readonly Lazy<Dictionary<string, double>> Limits = new(ComputeLimits);
 
     private readonly ITestOutputHelper _output;
 
@@ -24,20 +25,7 @@ public class HeadBodyPunchTests
     private static BodySurface Surface(FighterDef f) => BodySurface.Build(Roster.Body, f.Look, Roster.BaseHeight, Roster.BaseWidth);
 
     /// <summary>The front depth of the deepest part of the boxer at height <paramref name="y"/> (the glove must stay out of every part).</summary>
-    internal static double Deepest(BodySurface surface, double y, StruckPose pose)
-    {
-        var best = double.NegativeInfinity;
-        foreach (var part in new[] { StruckPart.Head, StruckPart.Neck, StruckPart.Torso })
-        {
-            var d = surface.Depth(part, y, pose);
-            if (!double.IsNaN(d))
-            {
-                best = Math.Max(best, d);
-            }
-        }
-
-        return best;
-    }
+    internal static double Deepest(BodySurface surface, double y, StruckPose pose) => surface.DeepestDepth(y, pose);
 
     private static FighterState State(ContactKind kind) => kind == ContactKind.Jab ? FighterState.Jab : FighterState.Cross;
 
@@ -58,7 +46,12 @@ public class HeadBodyPunchTests
 
         public string Pair => $"{Attacker.Id}->{Struck.Id}";
 
-        public bool CapAllowed(PunchTarget target) => target == PunchTarget.Head && Attacker.Look.HeightScale < Struck.Look.HeightScale;
+        public string Key => $"{Attacker.Id}|{Struck.Id}|{Kind}|{Stance}";
+
+        public double ReachM => Moves.Get(State(Kind)).ReachM;
+
+        /// <summary>The Head reach limit of Design 3a for a static struck boxer (cached).</summary>
+        public double HeadLimit => Limits.Value[Key];
     }
 
     private static IEnumerable<Case> Cases()
@@ -77,6 +70,22 @@ public class HeadBodyPunchTests
             }
         }
     }
+
+    private static Dictionary<string, double> ComputeLimits()
+    {
+        var result = new Dictionary<string, double>();
+        foreach (var c in Cases())
+        {
+            var (contact, arm) = Build(c);
+            result[c.Key] = contact.HeadReachLimit(arm, default, FullUpper(c.Kind, c.Stance), Moves.MinSeparationM, c.ReachM);
+        }
+
+        return result;
+    }
+
+    /// <summary>The landing gaps of a case and target (Body: every gap; Head: up to the head reach limit).</summary>
+    private static IEnumerable<double> LandingGaps(Case c, PunchTarget target) =>
+        Gaps(c.Kind).Where(g => target == PunchTarget.Body || g <= c.HeadLimit + 1e-9);
 
     private static (PunchContact Contact, ArmRest Arm) Build(Case c)
     {
@@ -101,10 +110,46 @@ public class HeadBodyPunchTests
         return list;
     }
 
-    private static Vec3 Centre(PunchContact contact, ArmRest arm, PunchPlan plan, UpperState upper, ContactKind kind, double amount)
+    /// <summary>The pose of one tick: the plan at a blend, with the surface clearance (or without, for the unclamped path).</summary>
+    private static PunchPose PoseOf(PunchContact contact, ArmRest arm, PunchPlan plan, UpperState upper, ContactKind kind, double amount, double gap, StruckPose struck, bool clear = true) =>
+        contact.Pose(arm, plan.TravelM, plan.Stretch, amount, plan.LeanDeg, upper.YawDeg * (kind == ContactKind.Cross ? amount : 0), default, plan.AimDyM, clear ? new Clearance(gap, struck) : null);
+
+    private static Vec3 Centre(PunchContact contact, ArmRest arm, PunchPlan plan, UpperState upper, ContactKind kind, double amount) =>
+        PunchContact.GloveCentre(arm, PoseOf(contact, arm, plan, upper, kind, amount, 0, default, clear: false));
+
+    // AC17 (a)
+    [Fact]
+    public void The_head_reach_limit_is_the_last_gap_before_the_first_capped_head_plan_and_leaves_a_window()
     {
-        var yaw = upper.YawDeg * (kind == ContactKind.Cross ? amount : 0);
-        return PunchContact.GloveCentre(arm, contact.Pose(arm, plan.TravelM, plan.Stretch, amount, plan.LeanDeg, yaw, default, plan.AimDyM));
+        var rows = new List<string>();
+        foreach (var c in Cases())
+        {
+            var (contact, arm) = Build(c);
+            var upper = FullUpper(c.Kind, c.Stance);
+            var limit = c.HeadLimit;
+            Assert.True(limit <= c.ReachM + 1e-12, $"{c.Who}: limit {limit:0.00} above the reach");
+            Assert.True(limit >= Moves.MinSeparationM + Tuning.Aim.MinHeadWindowM - 1e-9, $"{c.Who}: limit {limit:0.00} leaves no head window above {Moves.MinSeparationM}");
+            foreach (var gap in Gaps(c.Kind))
+            {
+                var capped = contact.Plan(arm, gap, default, upper, PunchTarget.Head).Capped;
+                Assert.Equal(gap > limit + 1e-9, capped);
+            }
+
+            if (limit >= c.ReachM - 1e-12)
+            {
+                Assert.Equal(c.ReachM, limit);
+            }
+
+            if (c.Stance == Stance.Orthodox)
+            {
+                rows.Add($"head reach {c.Pair} {c.Kind}: limit {limit:0.00} m (reach {c.ReachM:0.00} m, closest {Moves.MinSeparationM:0.00} m)");
+            }
+        }
+
+        foreach (var row in rows)
+        {
+            _output.WriteLine(row);
+        }
     }
 
     // AC5
@@ -142,9 +187,10 @@ public class HeadBodyPunchTests
             foreach (var gap in Gaps(c.Kind))
             {
                 var heights = new Dictionary<PunchTarget, double>();
-                foreach (var target in Targets)
+                foreach (var target in Targets.Where(t => t == PunchTarget.Body || gap <= c.HeadLimit + 1e-9))
                 {
                     var plan = contact.Plan(arm, gap, default, upper, target);
+                    Assert.False(plan.Capped, $"{c.Who} {target} gap {gap:0.00}: a landing plan is capped");
                     var (low, high) = surface.Span(target.Part(), default);
                     var height = Centre(contact, arm, plan, upper, c.Kind, 1).Y;
                     var preferred = contact.AimHeight(target, default);
@@ -160,7 +206,10 @@ public class HeadBodyPunchTests
                     heights[target] = height;
                 }
 
-                Assert.True(heights[PunchTarget.Head] - heights[PunchTarget.Body] >= Tuning.Aim.MinHeadBodyGapM, $"{c.Who} gap {gap:0.00}: head {heights[PunchTarget.Head]:0.000} vs body {heights[PunchTarget.Body]:0.000}");
+                if (heights.Count == 2)
+                {
+                    Assert.True(heights[PunchTarget.Head] - heights[PunchTarget.Body] >= Tuning.Aim.MinHeadBodyGapM, $"{c.Who} gap {gap:0.00}: head {heights[PunchTarget.Head]:0.000} vs body {heights[PunchTarget.Body]:0.000}");
+                }
             }
         }
     }
@@ -170,6 +219,9 @@ public class HeadBodyPunchTests
     {
         Assert.InRange(Tuning.Aim.BodyHeightShare, 0.4, 0.6);
         Assert.InRange(Tuning.Aim.HeadHeightShare, 0.3, 0.6);
+        Assert.InRange(Tuning.Aim.MaxDrawBackM, 0.10, 0.20);
+        Assert.InRange(Tuning.Aim.MinHeadWindowM, 0.02, 0.05);
+        Assert.InRange(Tuning.Aim.MaxClampStepM, 0.04, 0.10);
         Assert.Equal(StruckPart.Torso, PunchTarget.Body.Part());
         Assert.Equal(StruckPart.Head, PunchTarget.Head.Part());
     }
@@ -196,9 +248,8 @@ public class HeadBodyPunchTests
         return poses;
     }
 
-    internal const string Blocked = "BLOCKED (task 24): with the spec as approved the sweep fails, see work/24/dev-report.md: a short attacker's head punch stops 7 cm (anvil on anvil jab) to 27 cm (anvil on ghost jab) short at the far end of its reach (ceiling 5 cm), and body punches at gaps below about 0.9 m pass 2 to 9 cm through the opponent at part blend or at the contact tick. Re-enable after the designer changes the spec.";
-
-    // AC6 legal height (gaps every 2 cm and every 4th displaced pose so the test runs in seconds): at every tick of every body punch the glove's lowest point stays at or above the torso bottom, resting and displaced surface.
+    // AC6 legal height (gaps every 2 cm and every 4th displaced pose so the test runs in seconds): at every tick of every body punch, with the surface
+    // clearance and a displaced surface, the glove's lowest point stays at or above the torso bottom.
     [Fact]
     public void Every_tick_of_every_body_punch_keeps_the_glove_above_the_torso_bottom()
     {
@@ -215,7 +266,7 @@ public class HeadBodyPunchTests
                     var plan = contact.Plan(arm, gap, pose, upper, PunchTarget.Body);
                     foreach (var (amount, _) in Blends(c.Kind, c.Stance, gap))
                     {
-                        var centre = Centre(contact, arm, plan, upper, c.Kind, amount);
+                        var centre = PunchContact.GloveCentre(arm, PoseOf(contact, arm, plan, upper, c.Kind, amount, gap, pose));
                         var margin = centre.Y - arm.GloveRadius - surface.Span(StruckPart.Torso, pose).Low;
                         Assert.True(margin >= 0, $"{c.Who} gap {gap:0.00}: the glove's lowest point is {-margin:0.0000} m below the torso bottom at blend {amount:0.00}");
                         margins[c.Pair] = Math.Min(margins.GetValueOrDefault(c.Pair, double.MaxValue), margin);
@@ -230,61 +281,141 @@ public class HeadBodyPunchTests
         }
     }
 
-    // AC7 contract at every tick, resting and displaced surface (capped allowed only for a shorter attacker's head punch, at most maxShortfallM).
-    [Fact(Skip = Blocked)]
-    public void Every_tick_of_every_punch_stops_on_the_target_surface_or_short_of_it_and_never_inside_any_part()
+    /// <summary>The landing sweep: every case, target and landing gap with a static struck boxer, with the plan and every tick's pose (clamped and unclamped).</summary>
+    private static IEnumerable<(Case C, PunchTarget Target, double Gap, PunchContact Contact, ArmRest Arm, PunchPlan Plan, UpperState Upper, List<(double Amount, bool Contact)> Ticks)> LandingSweep()
     {
-        var shortfalls = new Dictionary<string, double>();
         foreach (var c in Cases())
+        {
+            var (contact, arm) = Build(c);
+            var upper = FullUpper(c.Kind, c.Stance);
+            foreach (var target in Targets)
+            {
+                foreach (var gap in LandingGaps(c, target))
+                {
+                    yield return (c, target, gap, contact, arm, contact.Plan(arm, gap, default, upper, target), upper, Blends(c.Kind, c.Stance, gap));
+                }
+            }
+        }
+    }
+
+    // AC7 (landing sweep, plan plus surface clearance, every tick) and the AC18 clearance rules on the same sweep.
+    [Fact]
+    public void Every_tick_of_every_landing_punch_stops_on_the_target_surface_and_never_inside_any_part_and_the_clearance_obeys_its_rules()
+    {
+        var worstInside = new Dictionary<string, double>();
+        var worstBack = new Dictionary<string, double>();
+        var cases = 0;
+        foreach (var (c, target, gap, contact, arm, plan, upper, ticks) in LandingSweep())
+        {
+            var who = $"{c.Who} {target} gap {gap:0.00}";
+            var surface = Surface(c.Struck);
+            Assert.False(plan.Capped, $"{who}: a landing plan is capped");
+            Assert.Equal(target.Part(), plan.Part);
+            Assert.InRange(plan.LeanDeg, 0, Tuning.Contact.LeanInMaxDeg + 1e-9);
+            Assert.InRange(plan.Stretch, 0, Tuning.Contact.MaxArmStretch + 1e-9);
+            Assert.True(plan.Stretch == 0 || Math.Abs(plan.LeanDeg - Tuning.Contact.LeanInMaxDeg) < 1e-9, $"{who}: stretch before the lean is used up");
+            var previous = default(Vec3);
+            var previousFree = default(Vec3);
+            var first = true;
+            foreach (var (amount, isContact) in ticks)
+            {
+                var free = PoseOf(contact, arm, plan, upper, c.Kind, amount, gap, default, clear: false);
+                var pose = PoseOf(contact, arm, plan, upper, c.Kind, amount, gap, default);
+                var centre = PunchContact.GloveCentre(arm, pose);
+                var front = PunchContact.GloveFront(arm, pose);
+
+                // AC18 (4) and AC7: never inside any part by more than the penetration tolerance, on every tick.
+                var depth = Deepest(surface, centre.Y, default);
+                var inside = double.IsNaN(depth) ? double.NegativeInfinity : front.X - (gap - depth);
+                Assert.True(inside <= Tuning.Contact.PenetrationToleranceM, $"{who}: glove {inside:0.0000} m inside at blend {amount:0.00}");
+                worstInside[c.Pair] = Math.Max(worstInside.GetValueOrDefault(c.Pair, double.NegativeInfinity), inside);
+
+                // AC18 (1), (2): draw-back is 0 where the pose is not clamped and at blend 0, and bounded.
+                Assert.InRange(pose.DrawBackM, 0, Tuning.Aim.MaxDrawBackM + 1e-12);
+                if (pose.DrawBackM == 0)
+                {
+                    Assert.True((pose.Wrist - free.Wrist).Length < 1e-9, $"{who}: pose differs from the plan's without a draw-back");
+                }
+
+                if (amount == 0)
+                {
+                    Assert.Equal(0.0, pose.DrawBackM);
+                }
+
+                worstBack[c.Pair] = Math.Max(worstBack.GetValueOrDefault(c.Pair), pose.DrawBackM);
+
+                // AC18 (3): no pop.
+                if (!first)
+                {
+                    Assert.True((centre - previous).Length <= (PunchContact.GloveCentre(arm, free) - previousFree).Length + Tuning.Aim.MaxClampStepM + 1e-9, $"{who}: the glove pops at blend {amount:0.00}");
+                }
+
+                (previous, previousFree, first) = (centre, PunchContact.GloveCentre(arm, free), false);
+
+                if (isContact)
+                {
+                    Assert.Equal(1.0, amount);
+                    var onTarget = gap - surface.Depth(target.Part(), centre.Y, default);
+                    Assert.True(Math.Abs(front.X - onTarget) <= Tuning.Contact.TouchToleranceM, $"{who}: glove front {front.X - onTarget:0.0000} m from the surface at the contact tick");
+                }
+
+                // Limbs at their built lengths x (1 + stretch) after the draw-back too (AC8).
+                var grow = 1 + (plan.Stretch * amount);
+                Assert.Equal(arm.UpperLength * grow, (pose.Elbow - pose.Shoulder).Length, 1e-6);
+                Assert.Equal(arm.ForeLength * grow, (pose.Wrist - pose.Elbow).Length, 1e-6);
+            }
+
+            cases++;
+        }
+
+        Assert.True(cases > 400);
+        foreach (var (pair, v) in worstInside.OrderBy(m => m.Key))
+        {
+            _output.WriteLine($"clearance {pair}: worst glove front inside any part {v * 100:0.00} cm (negative = outside), largest draw-back {worstBack[pair] * 100:0.00} cm (limit {Tuning.Aim.MaxDrawBackM * 100:0.0} cm)");
+        }
+    }
+
+    // AC9 (b): a Head punch in reach beyond the head reach is a short miss posed with the capped plan and the clearance.
+    [Fact]
+    public void A_short_head_miss_reaches_up_at_the_caps_stops_short_of_the_face_and_never_enters_any_part()
+    {
+        var found = 0;
+        foreach (var c in Cases().Where(c => c.HeadLimit < c.ReachM - 1e-9))
         {
             var (contact, arm) = Build(c);
             var surface = Surface(c.Struck);
             var upper = FullUpper(c.Kind, c.Stance);
-            var poses = DisplacedPoses(c.Struck);
-            foreach (var target in Targets)
+            foreach (var gap in Gaps(c.Kind).Where(g => g > c.HeadLimit + 1e-9))
             {
-                foreach (var gap in Gaps(c.Kind))
+                var who = $"{c.Who} gap {gap:0.00}";
+                var plan = contact.Plan(arm, gap, default, upper, PunchTarget.Head);
+                var body = contact.Plan(arm, gap, default, upper, PunchTarget.Body);
+                Assert.True(plan.Capped, $"{who}: the head plan is not capped beyond the limit");
+                Assert.Equal(StruckPart.Head, plan.Part);
+                Assert.Equal(Tuning.Contact.LeanInMaxDeg, plan.LeanDeg, 1e-9);
+                Assert.Equal(Tuning.Contact.MaxArmStretch, plan.Stretch, 1e-9);
+                var endCentre = Centre(contact, arm, plan, upper, c.Kind, 1);
+                Assert.True(endCentre.Y - Centre(contact, arm, body, upper, c.Kind, 1).Y >= Tuning.Aim.MinHeadBodyGapM, $"{who}: the short miss does not end above the body punch");
+                foreach (var (amount, _) in Blends(c.Kind, c.Stance, gap))
                 {
-                    var blends = Blends(c.Kind, c.Stance, gap);
-                    for (var p = 0; p < poses.Count; p++)
+                    var pose = PoseOf(contact, arm, plan, upper, c.Kind, amount, gap, default);
+                    var centre = PunchContact.GloveCentre(arm, pose);
+                    var front = PunchContact.GloveFront(arm, pose);
+                    var depth = Deepest(surface, centre.Y, default);
+                    Assert.True(double.IsNaN(depth) || front.X - (gap - depth) <= Tuning.Contact.PenetrationToleranceM, $"{who}: glove inside at blend {amount:0.00}");
+                    if (amount == 1.0)
                     {
-                        var pose = poses[p];
-                        var plan = contact.Plan(arm, gap, pose, upper, target);
-                        var who = $"{c.Who} {target} gap {gap:0.00} pose {p}";
-                        foreach (var (amount, isContact) in blends)
-                        {
-                            var local = contact.Pose(arm, plan.TravelM, plan.Stretch, amount, plan.LeanDeg, upper.YawDeg * (c.Kind == ContactKind.Cross ? amount : 0), default, plan.AimDyM);
-                            var centre = PunchContact.GloveCentre(arm, local);
-                            var front = PunchContact.GloveFront(arm, local);
-                            var inside = front.X - (gap - Deepest(surface, centre.Y, pose));
-                            Assert.True(inside <= Tuning.Contact.PenetrationToleranceM, $"{who}: glove {inside:0.0000} m inside at blend {amount:0.00}");
-                            if (isContact)
-                            {
-                                var short1 = (gap - surface.Depth(target.Part(), centre.Y, pose)) - front.X;
-                                if (plan.Capped)
-                                {
-                                    Assert.True(p > 0 || c.CapAllowed(target), $"{who}: capped although a {c.Attacker.Id} should reach a {c.Struck.Id} {target}");
-                                    if (p == 0)
-                                    {
-                                        Assert.InRange(short1, -Tuning.Contact.PenetrationToleranceM, Tuning.Aim.MaxShortfallM);
-                                        shortfalls[c.Pair + " " + target] = Math.Max(shortfalls.GetValueOrDefault(c.Pair + " " + target), short1);
-                                    }
-                                }
-                                else
-                                {
-                                    Assert.True(Math.Abs(short1) <= Tuning.Contact.TouchToleranceM, $"{who}: the glove front is {short1:0.0000} m from the surface at the contact tick");
-                                }
-                            }
-                        }
+                        var headDepth = surface.Depth(StruckPart.Head, centre.Y, default);
+                        headDepth = double.IsNaN(headDepth) ? Deepest(surface, centre.Y, default) : headDepth;
+                        Assert.True((gap - headDepth) - front.X >= Tuning.Contact.TouchToleranceM, $"{who}: the short miss reads as touching");
                     }
                 }
+
+                found++;
             }
         }
 
-        foreach (var (key, value) in shortfalls.OrderBy(m => m.Key))
-        {
-            _output.WriteLine($"worst shortfall {key}: {value * 100:0.00} cm (ceiling {Tuning.Aim.MaxShortfallM * 100:0.0} cm)");
-        }
+        Assert.True(found > 0, "the shipped roster has no short head miss");
     }
 
     // AC8: the vertical glove move follows the pose blend like travel, lean and stretch.

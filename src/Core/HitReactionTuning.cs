@@ -30,7 +30,10 @@ public sealed record AimTuning(
     double HeightToleranceM,
     double MinHeadBodyGapM,
     double MaxShortfallM,
-    double MissMaxOffsetH)
+    double MissMaxOffsetH,
+    double MaxDrawBackM,
+    double MinHeadWindowM,
+    double MaxClampStepM)
 {
     public double Share(PunchTarget target) => target == PunchTarget.Head ? HeadHeightShare : BodyHeightShare;
 }
@@ -116,7 +119,10 @@ public sealed record HitReactionTuning(ContactTuning Contact, ReactionTuning Rea
         Positive(aim, "heightToleranceM", "aim"),
         Positive(aim, "minHeadBodyGapM", "aim"),
         Positive(aim, "maxShortfallM", "aim"),
-        Positive(aim, "missMaxOffsetH", "aim"));
+        Positive(aim, "missMaxOffsetH", "aim"),
+        Positive(aim, "maxDrawBackM", "aim"),
+        Positive(aim, "minHeadWindowM", "aim"),
+        Positive(aim, "maxClampStepM", "aim"));
 
     private static double Share(JsonElement parent, string name)
     {

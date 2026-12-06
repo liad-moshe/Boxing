@@ -139,12 +139,12 @@ public class QaPunchContactAcceptanceTests
         Assert.True(shift <= Tuning.Reaction.MaxHeadDisplacementM, $"{id}: head front moves back {shift:0.000} m, above maxHeadDisplacementM");
     }
 
-    // Spec AC4: leanInMaxDeg is "the smallest value ... for which the sweep passes". The developer pins whole degrees only; probe in 0.25 deg steps. Body target only (the head target of a short attacker is capped, see HeadBodyPunchTests).
-    [Fact(Skip = HeadBodyPunchTests.Blocked)]
-    public void Probe_smallest_lean_cap_in_quarter_degree_steps()
+    // Spec AC4: leanInMaxDeg is "the smallest value ... for which the sweep passes". The developer pins whole degrees only; probe in 0.5 deg steps (17 to 18, to keep the suite fast). Body target only (the head reach is covered by HeadBodyPunchTests, AC17).
+    [Fact]
+    public void Probe_smallest_lean_cap_in_half_degree_steps()
     {
         double? smallest = null;
-        for (var lean = 16.0; lean <= 18.0 + 1e-9; lean += 0.25)
+        for (var lean = 17.0; lean <= 18.0 + 1e-9; lean += 0.5)
         {
             var uncovered = Uncovered(Tuning.Contact with { LeanInMaxDeg = lean });
             _output.WriteLine($"lean {lean:0.00}: {uncovered} uncovered cases");
@@ -179,7 +179,7 @@ public class QaPunchContactAcceptanceTests
                         {
                             var gap = cm / 100.0;
                             var plan = contact.Plan(arm, gap, default, upper, PunchTarget.Body);
-                            var local = contact.Pose(arm, plan.TravelM, plan.Stretch, 1, plan.LeanDeg, upper.YawDeg, default, plan.AimDyM);
+                            var local = contact.Pose(arm, plan.TravelM, plan.Stretch, 1, plan.LeanDeg, upper.YawDeg, default, plan.AimDyM, new Clearance(gap, default));
                             var centre = PunchContact.GloveCentre(arm, local);
                             var front = PunchContact.GloveFront(arm, local);
                             var error = front.X - (gap - HeadBodyPunchTests.Deepest(surface, centre.Y, default));

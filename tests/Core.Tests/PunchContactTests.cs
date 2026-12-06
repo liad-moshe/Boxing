@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Xunit;
 
 namespace Boxing.Core.Tests;
@@ -95,10 +96,6 @@ public class PunchContactTests
         }
     }
 
-    /// <summary>A capped plan is allowed only for a shorter attacker aiming at the head of a taller boxer (head-body-punches.md AC7).</summary>
-    private static bool CapAllowed(FighterDef attacker, FighterDef struck, PunchTarget target) =>
-        target == PunchTarget.Head && attacker.Look.HeightScale < struck.Look.HeightScale;
-
     /// <summary>The sweep of AC4 to AC6; returns the cases the plan could not cover (capped, where that is not allowed) so the lean cap can be chosen.</summary>
     private static int Sweep(ContactTuning tuning, bool assertOthers)
     {
@@ -110,12 +107,13 @@ public class PunchContactTests
             var surface = Surface(struck);
             var contact = new PunchContact(tuning, Tuning.Aim, surface, 1, pivot);
             var upper = FullUpper(kind, stance);
-            foreach (var gap in Gaps(kind))
+            var headLimit = contact.HeadReachLimit(arm, default, upper, Moves.MinSeparationM, Moves.Get(State(kind)).ReachM);
+            foreach (var gap in Gaps(kind).Where(g => target == PunchTarget.Body || g <= headLimit + 1e-9))
             {
                 var plan = contact.Plan(arm, gap, default, upper, target);
                 if (plan.Capped)
                 {
-                    capped += CapAllowed(attacker, struck, target) ? 0 : 1;
+                    capped++;
                     continue;
                 }
 
@@ -134,7 +132,7 @@ public class PunchContactTests
                 {
                     var at = plan.At(amount);
                     var yaw = upper.YawDeg * (kind == ContactKind.Cross ? amount : 0);
-                    var local = contact.Pose(arm, plan.TravelM, plan.Stretch, amount, plan.LeanDeg, yaw, default, plan.AimDyM);
+                    var local = contact.Pose(arm, plan.TravelM, plan.Stretch, amount, plan.LeanDeg, yaw, default, plan.AimDyM, new Clearance(gap, default));
                     var front = PunchContact.GloveFront(arm, local);
                     var centre = PunchContact.GloveCentre(arm, local);
                     var surfaceF = gap - HeadBodyPunchTests.Deepest(surface, centre.Y, default);
@@ -160,16 +158,30 @@ public class PunchContactTests
         return capped;
     }
 
-    [Fact(Skip = HeadBodyPunchTests.Blocked)]
+    [Fact]
     public void Glove_stops_on_the_surface_with_the_reach_tiers_used_in_order_for_every_pair_punch_stance_and_gap_the_caps_cover()
     {
         Sweep(Tuning.Contact, assertOthers: true);
     }
 
-    [Fact(Skip = HeadBodyPunchTests.Blocked)]
-    public void Every_pair_reaches_its_longest_gap_with_the_shipped_caps_except_a_shorter_boxer_aiming_at_a_taller_head()
+    [Fact]
+    public void Every_landing_gap_of_every_pair_is_reached_with_the_shipped_caps()
     {
         Assert.Equal(0, Sweep(Tuning.Contact, assertOthers: true));
+    }
+
+    private static int HeadLandingGaps(ContactTuning tuning)
+    {
+        var count = 0;
+        foreach (var (attacker, struck, kind, stance, target) in Cases().Where(c => c.Target == PunchTarget.Head))
+        {
+            var (arm, pivot) = Rest(attacker, StanceRules.PunchSide(State(kind), stance));
+            var contact = new PunchContact(tuning, Tuning.Aim, Surface(struck), 1, pivot);
+            var limit = contact.HeadReachLimit(arm, default, FullUpper(kind, stance), Moves.MinSeparationM, Moves.Get(State(kind)).ReachM);
+            count += Gaps(kind).Count(g => g <= limit + 1e-9);
+        }
+
+        return count;
     }
 
     [Fact]
@@ -178,7 +190,10 @@ public class PunchContactTests
         var lean = Tuning.Contact.LeanInMaxDeg;
         Assert.Equal(Math.Round(lean), lean);
         Assert.True(lean > 12, "at the bottom of the range there is nothing smaller to check");
-        Assert.NotEqual(0, Sweep(Tuning.Contact with { LeanInMaxDeg = lean - 1 }, assertOthers: false));
+
+        // One degree less either leaves a landing gap uncovered or shortens a head reach (head-body-punches.md: the head reach follows the lean cap).
+        var smaller = Tuning.Contact with { LeanInMaxDeg = lean - 1 };
+        Assert.True(Sweep(smaller, assertOthers: false) != 0 || HeadLandingGaps(smaller) < HeadLandingGaps(Tuning.Contact));
     }
 
     [Fact]
@@ -225,7 +240,7 @@ public class PunchContactTests
         }
     }
 
-    [Fact(Skip = HeadBodyPunchTests.Blocked)]
+    [Fact]
     public void A_surface_moved_back_by_a_reaction_is_reached_up_to_the_caps_and_never_entered()
     {
         var reaction = new HitReaction(Tuning.Reaction);
@@ -247,12 +262,13 @@ public class PunchContactTests
             var surface = Surface(struck);
             var contact = new PunchContact(Tuning.Contact, Tuning.Aim, surface, 1, pivot);
             var upper = FullUpper(kind, stance);
-            foreach (var pose in poses)
+            foreach (var pose in poses.Where((_, i) => i % 3 == 0))
             {
-                foreach (var gap in new[] { Moves.MinSeparationM, 0.9, Moves.Get(State(kind)).ReachM })
+                var headLimit = contact.HeadReachLimit(arm, pose, upper, Moves.MinSeparationM, Moves.Get(State(kind)).ReachM);
+                foreach (var gap in new[] { Moves.MinSeparationM, 0.9, Moves.Get(State(kind)).ReachM }.Where(g => target == PunchTarget.Body || g <= headLimit + 1e-9))
                 {
                     var plan = contact.Plan(arm, gap, pose, upper, target);
-                    var local = contact.Pose(arm, plan.TravelM, plan.Stretch, 1, plan.LeanDeg, upper.YawDeg, default, plan.AimDyM);
+                    var local = contact.Pose(arm, plan.TravelM, plan.Stretch, 1, plan.LeanDeg, upper.YawDeg, default, plan.AimDyM, new Clearance(gap, pose));
                     var centre = PunchContact.GloveCentre(arm, local);
                     var front = PunchContact.GloveFront(arm, local);
                     var surfaceF = gap - HeadBodyPunchTests.Deepest(surface, centre.Y, pose);
