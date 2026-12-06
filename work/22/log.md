@@ -7,3 +7,4 @@
 - 2026-12-07 game-designer (opus): NEEDS-CLIENT — spec revised (no order lag, ease-out rise, overlap measured above resting overlap R(gap)+10mm, tick1 ceiling 60mm, even rayCount); X3 promise narrowed; G2 re-ask required; fallback: ship X1 alone. Est ~360-380 prod lines + ~540 core tests.
 - 2026-12-07 G2 re-ask: client approved narrowed X3, build both (fallback X1 alone if AC6 still fails)
 - 2026-12-07 developer: stopped at 60-turn limit with no report (partial: Core revision + game adapters + SmokeGuard written, plan.md items not yet ticked); resuming same agent
+- 2026-12-07 developer: BLOCKED — AC6 fails by 1.5 mm inside ranges (body cross gap 0.75: +11.5mm vs 10mm limit); attackFrames 1 (one-frame snap); outwardW 0.46 -> 7.0mm, 0.48 -> 0mm (parser allows 0.5). Everything else green: build ok, 817 tests pass, smoke PASS (~308s vs CI 300s step timeout). Production ~467 lines (over 400), smoke 374, tests 807.

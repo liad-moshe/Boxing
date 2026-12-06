@@ -24,7 +24,6 @@ public partial class Smoke
     {
         try
         {
-            if (OS.GetEnvironment("TMP_ONLY_GUARD") == "1") { await GuardScript(GameSession.HitReaction); Console.WriteLine("SMOKE: PASS only guard"); GetTree().Quit(0); return; }
             // AC19 / AC20: the Character Select stance line (before the ring runs, so keys cannot disturb the fight).
             await SelectScript();
 
