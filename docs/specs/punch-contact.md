@@ -8,7 +8,7 @@ Playtest fix (PR #23): reaction lengthened so combos stack
 
 G2 decisions (client): spec approved for this PR (glove stop on the body, glove squash, opponent hit reaction). Q1: build X3 (the opponent's guard opens on a hit). Q2: build X1 (small impact puff). X3 and X1 are NOT part of this PR: they go to follow-up issue #22 (own spec addendum, gates and PR, built on top of this one), because adding them would pass the size limit (about 400 lines) and add a fourth system (opponent arm posing, a new effect mesh). Wherever this spec says X1 or X3 "is not built", it means "not built in this PR".
 
-X1 and X3: specified in docs/specs/guard-open-impact-puff.md (issue #22, DRAFT).
+X1 and X3: specified in docs/specs/guard-open-impact-puff.md (issue #22, APPROVED at G2, 2026-12-06, re-approved 2026-12-07).
 
 ## Goal
 When the player's jab or cross lands (the existing Contact), the glove stops on the opponent's body instead of sliding through it, the arm keeps its built shape, and the opponent visibly takes the hit (a hit on the face snaps the head back; a hit on the chest mostly leans and rocks the upper body; then it eases back to guard). The fight itself is untouched: this is animation only, so the reason for each outcome is easier to see (vision pillar 1) with no external asset (pillar 2).
