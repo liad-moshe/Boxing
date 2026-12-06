@@ -2,3 +2,4 @@
 - 2026-12-06 game-designer (opus): DONE — spec docs/specs/guard-open-impact-puff.md, guardOpen+puff blocks in hit-reaction.json; size est ~330-380 prod + ~250-300 test lines, 3 systems; cut order: puff rays, then split X1
 - 2026-12-06 boxing-consultant: DONE — 3 OK, 4 ABSTRACTION, 4 CHANGE (wording only); S17 added; see work/22/boxing-review.md
 - 2026-12-06 producer: applied boxing-consultant wording replacements to docs/specs/guard-open-impact-puff.md (spec draft, allowed path); G2 pending
+- 2026-12-06 G2: client approved spec, build both X3 and X1 (spec status set to APPROVED)
