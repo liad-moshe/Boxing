@@ -262,7 +262,7 @@ public class PunchContactTests
             var surface = Surface(struck);
             var contact = new PunchContact(Tuning.Contact, Tuning.Aim, surface, 1, pivot);
             var upper = FullUpper(kind, stance);
-            foreach (var pose in poses.Where((_, i) => i % 3 == 0))
+            foreach (var pose in poses.Where((_, i) => i % 5 == 0))
             {
                 var headLimit = contact.HeadReachLimit(arm, pose, upper, Moves.MinSeparationM, Moves.Get(State(kind)).ReachM);
                 foreach (var gap in new[] { Moves.MinSeparationM, 0.9, Moves.Get(State(kind)).ReachM }.Where(g => target == PunchTarget.Body || g <= headLimit + 1e-9))

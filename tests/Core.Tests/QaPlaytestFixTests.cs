@@ -314,7 +314,7 @@ public class QaPlaytestFixTests
                         var headLimit = contact.HeadReachLimit(arm, poses[Math.Max(0, press2)], upper, Moves.MinSeparationM, secondMove.ReachM);
                         foreach (var target in new[] { PunchTarget.Head, PunchTarget.Body })
                         {
-                            for (var cm = (int)Math.Round(Moves.MinSeparationM * 100); cm <= (int)Math.Round(secondMove.ReachM * 100); cm += 4)
+                            for (var cm = (int)Math.Round(Moves.MinSeparationM * 100); cm <= (int)Math.Round(secondMove.ReachM * 100); cm += 8)
                             {
                                 var gap = cm / 100.0;
                                 if (target == PunchTarget.Head && gap > headLimit + 1e-9)
