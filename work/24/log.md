@@ -13,3 +13,4 @@
 - 2026-12-06 game-designer: DONE — AC8 reworded (only Head held to maxShortfallM; Body on rocked-back surface bounded by torso displacement + touchToleranceM); developer to update AC8 Body test
 - 2026-12-06 developer: DONE — AC8 Body bound asserted (worst 6.32 cm short, within bound); 682 tests pass, smoke PASS
 - 2026-12-06 qa: PASS — 685 tests pass (3 QA tests added), smoke PASS, 0 defects; kb pending
+- 2026-12-06 kb-keeper: DONE — feature-map, input-map, ui-map updated
