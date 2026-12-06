@@ -1,0 +1,1 @@
+- 2026-12-06 intake: route full (type:mechanic; designer opus, boxing, developer, qa, kb-keeper; tech-artist skipped, M1)
