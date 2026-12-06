@@ -1,6 +1,6 @@
 # Spec: Landed punches part the guard (X3) and flash on impact (X1)
 
-Status: APPROVED (G2, client, 2026-12-06; build both X3 and X1); revised 2026-12-07 after developer BLOCKED, pending client re-approval if ESCALATE says so   Issue: #22   Builds on: docs/specs/punch-contact.md (#21, extras X1 and X3) and docs/specs/head-body-punches.md (#24)
+Status: APPROVED (G2, client, 2026-12-06; build both X3 and X1); revised 2026-12-07 after developer BLOCKED; narrowed X3 re-approved by the client at G2, 2026-12-07 (build both; fallback: X1 alone if the AC6 sweep still fails)   Issue: #22   Builds on: docs/specs/punch-contact.md (#21, extras X1 and X3) and docs/specs/head-body-punches.md (#24)
 
 G2 of #21 (client): build X3 (the struck boxer's guard opens on a hit) and X1 (a small impact puff), in this follow-up with its own spec and gates.
 
