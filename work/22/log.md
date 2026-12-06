@@ -1,2 +1,3 @@
 - 2026-12-06 intake: route full (type:mechanic; designer opus, boxing, developer, qa, kb-keeper; tech-artist skipped, M1)
 - 2026-12-06 game-designer (opus): DONE — spec docs/specs/guard-open-impact-puff.md, guardOpen+puff blocks in hit-reaction.json; size est ~330-380 prod + ~250-300 test lines, 3 systems; cut order: puff rays, then split X1
+- 2026-12-06 boxing-consultant: DONE — 3 OK, 4 ABSTRACTION, 4 CHANGE (wording only); S17 added; see work/22/boxing-review.md
