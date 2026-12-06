@@ -20,6 +20,24 @@ public sealed record PunchReaction(double HeadPitchDeg, double HeadYawDeg, doubl
 /// <summary>Struck boxer side: jab and cross peaks, the head share of a torso hit, the stack cap (share of the cross peak) and a test ceiling.</summary>
 public sealed record ReactionTuning(PunchReaction Jab, PunchReaction Cross, double BodyHitHeadShare, double StackCapShare, double MaxHeadDisplacementM);
 
+/// <summary>
+/// Player-chosen target aim (issue #24): where on the head and on the torso the glove centre aims (shares of the part's height span), the test
+/// thresholds, and the cap of a missed punch's vertical glove move (fraction of the attacker's height).
+/// </summary>
+public sealed record AimTuning(
+    double HeadHeightShare,
+    double BodyHeightShare,
+    double HeightToleranceM,
+    double MinHeadBodyGapM,
+    double MaxShortfallM,
+    double MissMaxOffsetH,
+    double MaxDrawBackM,
+    double MinHeadWindowM,
+    double MaxClampStepM)
+{
+    public double Share(PunchTarget target) => target == PunchTarget.Head ? HeadHeightShare : BodyHeightShare;
+}
+
 /// <summary>Thrown when hit-reaction data is invalid; the message names the bad key.</summary>
 public sealed class HitReactionDataException : Exception
 {
@@ -30,7 +48,7 @@ public sealed class HitReactionDataException : Exception
 }
 
 /// <summary>Landed-punch contact and hit-reaction tuning, parsed and validated from data/balance/hit-reaction.json text (issue #21). Animation only.</summary>
-public sealed record HitReactionTuning(ContactTuning Contact, ReactionTuning Reaction)
+public sealed record HitReactionTuning(ContactTuning Contact, ReactionTuning Reaction, AimTuning Aim)
 {
     public static HitReactionTuning Parse(string json)
     {
@@ -76,7 +94,8 @@ public sealed record HitReactionTuning(ContactTuning Contact, ReactionTuning Rea
                     cross,
                     Range(r, "bodyHitHeadShare", "reaction", 0, 1),
                     AtLeast(r, "stackCapShare", "reaction", 1),
-                    Positive(r, "maxHeadDisplacementM", "reaction")));
+                    Positive(r, "maxHeadDisplacementM", "reaction")),
+                ParseAim(Require(root, "aim", "root")));
         }
     }
 
@@ -92,6 +111,23 @@ public sealed record HitReactionTuning(ContactTuning Contact, ReactionTuning Rea
             Whole(el, "attackFrames", where, 1),
             Whole(el, "holdFrames", where, 0),
             Whole(el, "returnFrames", where, 1));
+    }
+
+    private static AimTuning ParseAim(JsonElement aim) => new(
+        Share(aim, "headHeightShare"),
+        Share(aim, "bodyHeightShare"),
+        Positive(aim, "heightToleranceM", "aim"),
+        Positive(aim, "minHeadBodyGapM", "aim"),
+        Positive(aim, "maxShortfallM", "aim"),
+        Positive(aim, "missMaxOffsetH", "aim"),
+        Positive(aim, "maxDrawBackM", "aim"),
+        Positive(aim, "minHeadWindowM", "aim"),
+        Positive(aim, "maxClampStepM", "aim"));
+
+    private static double Share(JsonElement parent, string name)
+    {
+        var value = Number(parent, name, "aim");
+        return value > 0 && value < 1 ? value : throw new HitReactionDataException($"aim.{name} must be strictly between 0 and 1, got {value}");
     }
 
     private static void AtLeastJab(string key, double cross, double jab)

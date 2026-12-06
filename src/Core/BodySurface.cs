@@ -96,6 +96,36 @@ public sealed class BodySurface
         return double.IsNegativeInfinity(best.Depth) ? (nearest.Part, nearest.Depth) : best;
     }
 
+    /// <summary>The front depth of the deepest of the head, neck and torso at height <paramref name="y"/> (NaN when no part is at that height).</summary>
+    public double DeepestDepth(double y, StruckPose pose)
+    {
+        var best = double.NaN;
+        foreach (var (part, line) in _parts)
+        {
+            var d = DepthAt(Posed(part, line, pose), y);
+            if (!double.IsNaN(d))
+            {
+                best = double.IsNaN(best) ? d : Math.Max(best, d);
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>The height span (bottom, top) of <paramref name="part"/> as posed now: the chin and the top of the head, the torso's bottom and its shoulder line.</summary>
+    public (double Low, double High) Span(StruckPart part, StruckPose pose)
+    {
+        foreach (var (p, line) in _parts)
+        {
+            if (p == part)
+            {
+                return Range(p, line, pose);
+            }
+        }
+
+        throw new ArgumentException($"unknown part {part}", nameof(part));
+    }
+
     /// <summary>Front depth of <paramref name="part"/> at height <paramref name="y"/> (NaN when the part is not at that height).</summary>
     public double Depth(StruckPart part, double y, StruckPose pose)
     {

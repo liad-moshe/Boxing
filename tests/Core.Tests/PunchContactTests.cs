@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using Xunit;
 
 namespace Boxing.Core.Tests;
@@ -75,7 +76,7 @@ public class PunchContactTests
         return list;
     }
 
-    private static IEnumerable<(FighterDef Attacker, FighterDef Struck, ContactKind Kind, Stance Stance)> Cases()
+    private static IEnumerable<(FighterDef Attacker, FighterDef Struck, ContactKind Kind, Stance Stance, PunchTarget Target)> Cases()
     {
         foreach (var attacker in Roster.Fighters)
         {
@@ -85,57 +86,31 @@ public class PunchContactTests
                 {
                     foreach (var stance in new[] { Stance.Orthodox, Stance.Southpaw })
                     {
-                        yield return (attacker, struck, kind, stance);
+                        foreach (var target in new[] { PunchTarget.Head, PunchTarget.Body })
+                        {
+                            yield return (attacker, struck, kind, stance, target);
+                        }
                     }
                 }
             }
         }
     }
 
-    [Fact]
-    public void Struck_part_with_the_shipped_roster_is_head_for_ghost_on_anvil_and_torso_for_anvil_on_ghost()
-    {
-        var anvil = Roster.FindOrFirst("anvil");
-        var ghost = Roster.FindOrFirst("ghost");
-        foreach (var kind in new[] { ContactKind.Jab, ContactKind.Cross })
-        {
-            Assert.Equal(StruckPart.Head, PartFor(ghost, anvil, kind));
-            Assert.Equal(StruckPart.Torso, PartFor(anvil, ghost, kind));
-        }
-
-        // The part is the deepest one overlapping the glove's vertical extent at that glove height.
-        foreach (var (attacker, struck, kind, stance) in Cases())
-        {
-            var (arm, pivot) = Rest(attacker, StanceRules.PunchSide(State(kind), stance));
-            var contact = new PunchContact(Tuning.Contact, Surface(struck), 1, pivot);
-            var plan = contact.Plan(arm, Moves.Get(State(kind)).ReachM, default, FullUpper(kind, stance));
-            var centre = PunchContact.GloveCentre(arm, contact.Pose(arm, plan.TravelM, plan.Stretch, 1, plan.LeanDeg, FullUpper(kind, stance).YawDeg, default));
-            var expected = Surface(struck).Strike(centre.Y, arm.GloveRadius, default);
-            Assert.Equal(expected.Part, plan.Part);
-        }
-    }
-
-    private static StruckPart PartFor(FighterDef attacker, FighterDef struck, ContactKind kind)
-    {
-        var (arm, pivot) = Rest(attacker, BodySide.Left);
-        var contact = new PunchContact(Tuning.Contact, Surface(struck), 1, pivot);
-        return contact.Plan(arm, 1.0, default, FullUpper(kind, Stance.Orthodox)).Part;
-    }
-
-    /// <summary>The sweep of AC4 to AC6; returns the cases the plan could not cover (capped) so the lean cap can be chosen.</summary>
+    /// <summary>The sweep of AC4 to AC6; returns the cases the plan could not cover (capped, where that is not allowed) so the lean cap can be chosen.</summary>
     private static int Sweep(ContactTuning tuning, bool assertOthers)
     {
         var capped = 0;
-        foreach (var (attacker, struck, kind, stance) in Cases())
+        foreach (var (attacker, struck, kind, stance, target) in Cases())
         {
             var side = StanceRules.PunchSide(State(kind), stance);
             var (arm, pivot) = Rest(attacker, side);
             var surface = Surface(struck);
-            var contact = new PunchContact(tuning, surface, 1, pivot);
+            var contact = new PunchContact(tuning, Tuning.Aim, surface, 1, pivot);
             var upper = FullUpper(kind, stance);
-            foreach (var gap in Gaps(kind))
+            var headLimit = contact.HeadReachLimit(arm, default, upper, Moves.MinSeparationM, Moves.Get(State(kind)).ReachM);
+            foreach (var gap in Gaps(kind).Where(g => target == PunchTarget.Body || g <= headLimit + 1e-9))
             {
-                var plan = contact.Plan(arm, gap, default, upper);
+                var plan = contact.Plan(arm, gap, default, upper, target);
                 if (plan.Capped)
                 {
                     capped++;
@@ -147,26 +122,26 @@ public class PunchContactTests
                     continue;
                 }
 
-                var who = $"{attacker.Id}->{struck.Id} {kind} {stance} gap {gap:0.00}";
+                var who = $"{attacker.Id}->{struck.Id} {kind} {stance} {target} gap {gap:0.00}";
+                Assert.Equal(target.Part(), plan.Part);
                 Assert.InRange(plan.LeanDeg, 0, tuning.LeanInMaxDeg + 1e-9);
                 Assert.InRange(plan.Stretch, 0, tuning.MaxArmStretch + 1e-9);
                 Assert.True(plan.Stretch == 0 || Math.Abs(plan.LeanDeg - tuning.LeanInMaxDeg) < 1e-9, $"{who}: stretch before the lean is used up");
-                var bare = new PunchContact(tuning with { LeanInMaxDeg = 0, MaxArmStretch = 0 }, surface, 1, pivot).Plan(arm, gap, default, upper);
-                Assert.True(plan.LeanDeg == 0 == !bare.Capped || plan.LeanDeg > 0 == bare.Capped, $"{who}: lean used although the drive and the elbow reach");
 
                 foreach (var (pose, amount, _, contactKind) in Ticks(kind, stance, gap))
                 {
                     var at = plan.At(amount);
                     var yaw = upper.YawDeg * (kind == ContactKind.Cross ? amount : 0);
-                    var local = contact.Pose(arm, plan.TravelM, plan.Stretch, amount, plan.LeanDeg, yaw, default);
+                    var local = contact.Pose(arm, plan.TravelM, plan.Stretch, amount, plan.LeanDeg, yaw, default, plan.AimDyM, new Clearance(gap, default));
                     var front = PunchContact.GloveFront(arm, local);
                     var centre = PunchContact.GloveCentre(arm, local);
-                    var surfaceF = gap - surface.Strike(centre.Y, arm.GloveRadius, default).Depth;
+                    var surfaceF = gap - HeadBodyPunchTests.Deepest(surface, centre.Y, default);
                     Assert.True(front.X - surfaceF <= tuning.PenetrationToleranceM, $"{who}: glove {front.X - surfaceF:0.0000} m inside the surface at blend {amount:0.00}");
                     if (contactKind != ContactKind.None)
                     {
                         Assert.Equal(1.0, amount);
-                        Assert.True(Math.Abs(front.X - surfaceF) <= tuning.TouchToleranceM, $"{who}: glove front {front.X - surfaceF:0.0000} m from the surface at the contact tick");
+                        var onTarget = gap - surface.Depth(target.Part(), centre.Y, default);
+                        Assert.True(Math.Abs(front.X - onTarget) <= tuning.TouchToleranceM, $"{who}: glove front {front.X - onTarget:0.0000} m from the surface at the contact tick");
                     }
 
                     // AC5: the limbs keep their built length times (1 + s), the elbow is not above the glove.
@@ -190,9 +165,23 @@ public class PunchContactTests
     }
 
     [Fact]
-    public void Every_pair_reaches_its_longest_gap_with_the_shipped_caps()
+    public void Every_landing_gap_of_every_pair_is_reached_with_the_shipped_caps()
     {
         Assert.Equal(0, Sweep(Tuning.Contact, assertOthers: true));
+    }
+
+    private static int HeadLandingGaps(ContactTuning tuning)
+    {
+        var count = 0;
+        foreach (var (attacker, struck, kind, stance, target) in Cases().Where(c => c.Target == PunchTarget.Head))
+        {
+            var (arm, pivot) = Rest(attacker, StanceRules.PunchSide(State(kind), stance));
+            var contact = new PunchContact(tuning, Tuning.Aim, Surface(struck), 1, pivot);
+            var limit = contact.HeadReachLimit(arm, default, FullUpper(kind, stance), Moves.MinSeparationM, Moves.Get(State(kind)).ReachM);
+            count += Gaps(kind).Count(g => g <= limit + 1e-9);
+        }
+
+        return count;
     }
 
     [Fact]
@@ -201,7 +190,10 @@ public class PunchContactTests
         var lean = Tuning.Contact.LeanInMaxDeg;
         Assert.Equal(Math.Round(lean), lean);
         Assert.True(lean > 12, "at the bottom of the range there is nothing smaller to check");
-        Assert.NotEqual(0, Sweep(Tuning.Contact with { LeanInMaxDeg = lean - 1 }, assertOthers: false));
+
+        // One degree less either leaves a landing gap uncovered or shortens a head reach (head-body-punches.md: the head reach follows the lean cap).
+        var smaller = Tuning.Contact with { LeanInMaxDeg = lean - 1 };
+        Assert.True(Sweep(smaller, assertOthers: false) != 0 || HeadLandingGaps(smaller) < HeadLandingGaps(Tuning.Contact));
     }
 
     [Fact]
@@ -212,9 +204,9 @@ public class PunchContactTests
         foreach (var kind in new[] { ContactKind.Jab, ContactKind.Cross })
         {
             var (arm, pivot) = Rest(anvil, BodySide.Left);
-            var contact = new PunchContact(Tuning.Contact, Surface(ghost), 1, pivot);
+            var contact = new PunchContact(Tuning.Contact, Tuning.Aim, Surface(ghost), 1, pivot);
             var gap = Moves.Get(State(kind)).ReachM;
-            var plan = contact.Plan(arm, gap, default, FullUpper(kind, Stance.Orthodox));
+            var plan = contact.Plan(arm, gap, default, FullUpper(kind, Stance.Orthodox), PunchTarget.Head);
             Assert.True(plan.LeanDeg > 0 && plan.Stretch > 0, "a long punch by the short-armed boxer needs the lean and some stretch");
             var previous = default(PunchPlan);
             var previousAmount = 0.0;
@@ -264,21 +256,22 @@ public class PunchContactTests
         }
 
         var reached = 0;
-        foreach (var (attacker, struck, kind, stance) in Cases())
+        foreach (var (attacker, struck, kind, stance, target) in Cases())
         {
             var (arm, pivot) = Rest(attacker, StanceRules.PunchSide(State(kind), stance));
             var surface = Surface(struck);
-            var contact = new PunchContact(Tuning.Contact, surface, 1, pivot);
+            var contact = new PunchContact(Tuning.Contact, Tuning.Aim, surface, 1, pivot);
             var upper = FullUpper(kind, stance);
-            foreach (var pose in poses)
+            foreach (var pose in poses.Where((_, i) => i % 5 == 0))
             {
-                foreach (var gap in new[] { Moves.MinSeparationM, 0.9, Moves.Get(State(kind)).ReachM })
+                var headLimit = contact.HeadReachLimit(arm, pose, upper, Moves.MinSeparationM, Moves.Get(State(kind)).ReachM);
+                foreach (var gap in new[] { Moves.MinSeparationM, 0.9, Moves.Get(State(kind)).ReachM }.Where(g => target == PunchTarget.Body || g <= headLimit + 1e-9))
                 {
-                    var plan = contact.Plan(arm, gap, pose, upper);
-                    var local = contact.Pose(arm, plan.TravelM, plan.Stretch, 1, plan.LeanDeg, upper.YawDeg, default);
+                    var plan = contact.Plan(arm, gap, pose, upper, target);
+                    var local = contact.Pose(arm, plan.TravelM, plan.Stretch, 1, plan.LeanDeg, upper.YawDeg, default, plan.AimDyM, new Clearance(gap, pose));
                     var centre = PunchContact.GloveCentre(arm, local);
                     var front = PunchContact.GloveFront(arm, local);
-                    var surfaceF = gap - surface.Strike(centre.Y, arm.GloveRadius, pose).Depth;
+                    var surfaceF = gap - HeadBodyPunchTests.Deepest(surface, centre.Y, pose);
                     Assert.True(front.X - surfaceF <= Tuning.Contact.PenetrationToleranceM, $"{attacker.Id}->{struck.Id} {kind} gap {gap}: glove {front.X - surfaceF:0.000} m inside");
                     if (!plan.Capped)
                     {

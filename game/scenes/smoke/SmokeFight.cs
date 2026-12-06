@@ -87,6 +87,18 @@ public partial class Smoke
         Expect(fighter.State == FighterState.Idle && Math.Abs(fighter.X - roster.PlayerX) < 1e-9, "player does not start Idle at ring.playerX");
         CheckInputMap();
 
+        // AC12 (issue #24): the aim label follows the body key on the tick it changes; L alone starts no move and leaves X unchanged.
+        Expect(fight.AimLabel.Text == FightController.AimHeadText, "the aim label does not read Target: HEAD at the start");
+        var xBeforeL = fighter.X;
+        Input.ActionPress(InputActions.FightBody);
+        await NextFrame();
+        Expect(fight.AimLabel.Text == FightController.AimBodyText, "the aim label does not read Target: BODY while L is held");
+        await Frames(120);
+        Expect(fighter.State == FighterState.Idle && Math.Abs(fighter.X - xBeforeL) < 1e-9, "holding L alone started a move or moved the boxer");
+        Input.ActionRelease(InputActions.FightBody);
+        await NextFrame();
+        Expect(fight.AimLabel.Text == FightController.AimHeadText, "the aim label does not return to Target: HEAD");
+
         var rest = SnapshotParts(playerRoot);
         var opponentRest = SnapshotParts(opponentRoot);
         var opponentRootRest = opponentRoot.Position;
@@ -344,6 +356,8 @@ public partial class Smoke
         var restSpan = rest["EyeR"].Origin.X - rest["EyeL"].Origin.X;
         // A punch that lands travels only as far as the struck body needs (issue #21), so close up the glove moves less than the fixed miss extension.
         var minExtend = fighter.OpponentX - fighter.X <= moves.Get(FighterState.Jab).ReachM ? 0.05f : 0.5f * (float)moves.Visual.PunchExtendH * height;
+        // The lean-in of a landing punch (now also needed to reach a head) carries the other glove a little forward with the upper body.
+        var otherMax = minExtend == 0.05f ? 0.06f : 0.001f;
         float GloveMove(string glove) => (root.GetNode<Node3D>(glove).Position - rest[glove].Origin).X;
         float Turn() => (root.GetNode<Node3D>("EyeR").Position.X - root.GetNode<Node3D>("EyeL").Position.X) - restSpan; // the eyes ride rigidly with the upper body, so only the torso turn moves them in X
 
@@ -351,7 +365,7 @@ public partial class Smoke
         await Tap(InputActions.FightJab);
         await WaitUntil(() => fighter.State == FighterState.Jab && fighter.Phase == MovePhase.Active, 12, "jab active");
         Expect(GloveMove(lead) >= minExtend, $"{stance} jab: {lead} moved {GloveMove(lead):0.000} m, needs {minExtend:0.000}");
-        Expect(GloveMove(rear) <= 0.001f, $"{stance} jab: {rear} moved forward");
+        Expect(GloveMove(rear) <= otherMax, $"{stance} jab: {rear} moved forward");
         Expect(Math.Abs(Turn()) < 0.002f, $"{stance} jab turned the torso ({Turn():0.0000})");
         await WaitUntil(() => fighter.State == FighterState.Idle, 40, "idle after jab");
         await NextFrame();
@@ -360,7 +374,7 @@ public partial class Smoke
         await Tap(InputActions.FightCross);
         await WaitUntil(() => fighter.State == FighterState.Cross && fighter.Phase == MovePhase.Active, 14, "cross active");
         Expect(GloveMove(rear) >= minExtend, $"{stance} cross: {rear} moved {GloveMove(rear):0.000} m, needs {minExtend:0.000}");
-        Expect(GloveMove(lead) <= 0.001f, $"{stance} cross: {lead} moved forward");
+        Expect(GloveMove(lead) <= otherMax, $"{stance} cross: {lead} moved forward");
         var turn = Turn();
         Expect(stance == Stance.Orthodox ? turn > 0.01f : turn < -0.01f, $"{stance} cross: wrong torso turn direction ({turn:0.0000})");
         _turnSize[stance] = Math.Abs(turn);
@@ -395,7 +409,7 @@ public partial class Smoke
             await WaitUntil(() => fighter.State == punch && fighter.Phase == MovePhase.Active, 14, "punch out of slip recovery");
             var expectedGlove = side < 0 ? lead : rear;
             var otherGlove = side < 0 ? rear : lead;
-            Expect(GloveMove(expectedGlove) >= minExtend && GloveMove(otherGlove) <= 0.001f, $"{stance}: wrong glove after {state}");
+            Expect(GloveMove(expectedGlove) >= minExtend && GloveMove(otherGlove) <= otherMax, $"{stance}: wrong glove after {state}: expected {GloveMove(expectedGlove):0.000} (min {minExtend:0.000}) other {GloveMove(otherGlove):0.000}");
             await WaitUntil(() => fighter.State == FighterState.Idle, 60, "idle after slip counter");
             await NextFrame();
             ExpectPoseAtRest(root, rest, $"after {stance} {state} and its counter");
@@ -434,7 +448,7 @@ public partial class Smoke
         {
             (InputActions.FightForward, Key.D), (InputActions.FightBack, Key.A), (InputActions.FightJab, Key.J),
             (InputActions.FightCross, Key.K), (InputActions.FightGuard, Key.S), (InputActions.FightSlipLeft, Key.Q),
-            (InputActions.FightSlipRight, Key.E),
+            (InputActions.FightSlipRight, Key.E), (InputActions.FightBody, Key.L),
         };
         var forbidden = new[] { Key.Escape, Key.Enter, Key.KpEnter, Key.Left, Key.Right, Key.Up, Key.Down, Key.Space };
         foreach (var (action, key) in expected)
@@ -445,6 +459,11 @@ public partial class Smoke
             var k = events[0] as InputEventKey ?? throw new InvalidOperationException($"{action} is not a key event");
             Expect(k.PhysicalKeycode == key && k.Keycode == Key.None, $"{action} is not bound by physical keycode {key}");
             Expect(Array.IndexOf(forbidden, k.PhysicalKeycode) < 0, $"{action} uses a reserved key");
+        }
+
+        foreach (var action in InputMap.GetActions())
+        {
+            Expect(action == InputActions.FightBody || !PhysicalKeys(action).Contains(Key.L), $"{action} also uses L");
         }
 
         Expect(PhysicalKeys("ui_back").SetEquals(new[] { Key.Escape }), "ui_back changed");

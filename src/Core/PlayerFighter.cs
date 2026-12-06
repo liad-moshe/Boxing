@@ -5,6 +5,7 @@ namespace Boxing.Core;
 /// <summary>
 /// One tick of player input. The four <c>Pressed</c> flags are true only on the tick of a fresh press
 /// (never on key repeat or while held). <c>MoveAxis</c> is -1 (back), 0 or +1 (forward).
+/// <c>BodyHeld</c> is the level of the body key (issue #24): read on the tick a punch starts, it aims that punch at the body; false means head.
 /// </summary>
 public readonly record struct FighterInput(
     int MoveAxis = 0,
@@ -12,7 +13,8 @@ public readonly record struct FighterInput(
     bool JabPressed = false,
     bool CrossPressed = false,
     bool SlipLeftPressed = false,
-    bool SlipRightPressed = false);
+    bool SlipRightPressed = false,
+    bool BodyHeld = false);
 
 /// <summary>
 /// The player's move state machine, advanced in whole ticks (60 per second from the data file).
@@ -29,6 +31,8 @@ public sealed class PlayerFighter
     private readonly double _maxX;
     private int _moveTick;
     private bool _contactReported;
+    private PunchTarget _target;
+    private bool _headReachable = true;
 
     public PlayerFighter(MoveSet moves, double startX, double opponentX)
     {
@@ -99,10 +103,28 @@ public sealed class PlayerFighter
     public ContactKind Contact { get; private set; }
 
     /// <summary>
-    /// True while the current punch (Jab or Cross, any phase) is within reach of the opponent: the same inequality as the Contact rule.
-    /// Read-only; it changes no rule. The player cannot walk during a punch, so it is fixed from startup tick 1 to the end of the move.
+    /// True while the current punch (Jab or Cross, any phase) is within reach of the opponent: the root-gap inequality of the Contact rule. Read-only; it
+    /// changes no rule. The player cannot walk during a punch, so it is fixed from startup tick 1 to the end of the move.
     /// </summary>
-    public bool PunchWillLand => State is FighterState.Jab or FighterState.Cross && InReach(State);
+    public bool PunchInReach => State is FighterState.Jab or FighterState.Cross && InReach(State);
+
+    /// <summary>
+    /// True while the current punch will land (issue #24): it is in reach and, for a Head punch, the head-reach check said yes on the tick the punch
+    /// started (a Body punch, or no check set, always says yes). A Head punch in reach that the glove cannot touch is a short miss: no Contact.
+    /// </summary>
+    public bool PunchWillLand => PunchInReach && _headReachable;
+
+    /// <summary>
+    /// The head-reach check of docs/specs/head-body-punches.md Design 3a: given the punch that starts and the root gap, can the glove still touch the
+    /// head? Asked only on the tick a Head punch starts (never for a Body punch), the answer is kept for the whole punch. Null (default): yes.
+    /// </summary>
+    public Func<FighterState, double, bool>? HeadReach { get; set; }
+
+    /// <summary>
+    /// The target of the current punch, latched from <c>BodyHeld</c> on the tick it started (also from a cancel) and kept for every tick of it;
+    /// null whenever the state is not Jab or Cross. It changes no rule.
+    /// </summary>
+    public PunchTarget? Target => State is FighterState.Jab or FighterState.Cross ? _target : null;
 
     public void Tick(FighterInput input)
     {
@@ -136,11 +158,11 @@ public sealed class PlayerFighter
         }
         else if (input.JabPressed && CanStart(FighterState.Jab))
         {
-            Start(FighterState.Jab);
+            StartPunch(FighterState.Jab, input.BodyHeld);
         }
         else if (input.CrossPressed && CanStart(FighterState.Cross))
         {
-            Start(FighterState.Cross);
+            StartPunch(FighterState.Cross, input.BodyHeld);
         }
 
         // (4) Walking, then the bounds every tick.
@@ -159,7 +181,7 @@ public sealed class PlayerFighter
 
         // (5) Contact: first Active tick of a punch whose reach covers the gap.
         if (State is FighterState.Jab or FighterState.Cross && Phase == MovePhase.Active && !_contactReported
-            && InReach(State))
+            && PunchWillLand)
         {
             _contactReported = true;
             Contact = State == FighterState.Jab ? ContactKind.Jab : ContactKind.Cross;
@@ -222,6 +244,15 @@ public sealed class PlayerFighter
 
                 return false;
         }
+    }
+
+    private void StartPunch(FighterState move, bool bodyHeld)
+    {
+        Start(move);
+        _target = bodyHeld ? PunchTarget.Body : PunchTarget.Head;
+
+        // The head-reach check is asked once, here, for a Head punch only; a Body punch always reaches.
+        _headReachable = _target == PunchTarget.Body || HeadReach is null || !InReach(move) || HeadReach(move, OpponentX - X);
     }
 
     private void Start(FighterState move)

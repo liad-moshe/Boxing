@@ -273,6 +273,7 @@ public class QaPlaytestFixTests
         var capped = 0;
         var worstInside = double.NegativeInfinity;
         var worstShort = 0.0;
+        var worstShortBody = 0.0;
         foreach (var attacker in Roster.Fighters)
         {
             foreach (var struck in Roster.Fighters)
@@ -283,7 +284,7 @@ public class QaPlaytestFixTests
                 {
                     var side = StanceRules.PunchSide(second == ContactKind.Jab ? FighterState.Jab : FighterState.Cross, stance);
                     var (arm, pivot) = PunchContactTests.Rest(attacker, side);
-                    var contact = new PunchContact(Tuning.Contact, surface, 1, pivot);
+                    var contact = new PunchContact(Tuning.Contact, Tuning.Aim, surface, 1, pivot);
                     var upper = new UpperState(second == ContactKind.Cross ? Moves.Visual.CrossTorsoTurnDeg * StanceRules.MirrorSign(stance) : 0, default);
                     for (var d = 0; d <= maxDelay; d += 3)
                     {
@@ -309,33 +310,57 @@ public class QaPlaytestFixTests
                             poses.Add(new StruckPose(-read.RockBackH * hStruck, 0, read.TorsoPitchDeg, read.HeadPitchDeg));
                         }
 
-                        for (var cm = (int)Math.Round(Moves.MinSeparationM * 100); cm <= (int)Math.Round(Moves.Get(FighterState.Jab).ReachM * 100); cm += 2)
+                        // Head-reach check (Design 3a) at the tick the second punch starts, against the pose it sees then.
+                        var headLimit = contact.HeadReachLimit(arm, poses[Math.Max(0, press2)], upper, Moves.MinSeparationM, secondMove.ReachM);
+                        foreach (var target in new[] { PunchTarget.Head, PunchTarget.Body })
                         {
-                            var gap = cm / 100.0;
-                            var blends = Blends(second, stance, gap);
-                            for (var m = 1; m <= secondMove.TotalFrames; m++)
+                            foreach (var cm in Enumerable.Range(0, 100).Select(i => (int)Math.Round(Moves.MinSeparationM * 100) + (i * 8)).Where(c => c <= (int)Math.Round(secondMove.ReachM * 100)).Append((int)Math.Round(secondMove.ReachM * 100) - 1))
                             {
-                                var pose = poses[Math.Max(0, press2 + m - 1)];
-                                var plan = contact.Plan(arm, gap, pose, upper);
-                                var amount = blends[m - 1].Amount;
-                                var local = contact.Pose(arm, plan.TravelM, plan.Stretch, amount, plan.LeanDeg, upper.YawDeg * (second == ContactKind.Cross ? amount : 0), default);
-                                var front = PunchContact.GloveFront(arm, local);
-                                var centre = PunchContact.GloveCentre(arm, local);
-                                var surfaceF = gap - surface.Strike(centre.Y, arm.GloveRadius, pose).Depth;
-                                var inside = front.X - surfaceF;
-                                worstInside = Math.Max(worstInside, inside);
-                                checkedTicks++;
-                                Assert.True(inside <= Tuning.Contact.PenetrationToleranceM, $"{attacker.Id}->{struck.Id} {first}+{second} {stance} d={d} gap {gap:0.00} move tick {m}: glove {inside:0.0000} m inside the displaced surface");
-                                if (blends[m - 1].Contact)
+                                var gap = cm / 100.0;
+                                if (target == PunchTarget.Head && gap > headLimit + 1e-9)
                                 {
-                                    if (plan.Capped)
+                                    continue;
+                                }
+
+                                var blends = Blends(second, stance, gap);
+                                for (var m = 1; m <= secondMove.TotalFrames; m++)
+                                {
+                                    var pose = poses[Math.Max(0, press2 + m - 1)];
+                                    var plan = contact.Plan(arm, gap, pose, upper, target);
+                                    var amount = blends[m - 1].Amount;
+                                    var local = contact.Pose(arm, plan.TravelM, plan.Stretch, amount, plan.LeanDeg, upper.YawDeg * (second == ContactKind.Cross ? amount : 0), default, plan.AimDyM, new Clearance(gap, pose));
+                                    var front = PunchContact.GloveFront(arm, local);
+                                    var centre = PunchContact.GloveCentre(arm, local);
+                                    var surfaceF = gap - HeadBodyPunchTests.Deepest(surface, centre.Y, pose);
+                                    var inside = front.X - surfaceF;
+                                    worstInside = Math.Max(worstInside, inside);
+                                    checkedTicks++;
+                                    Assert.True(inside <= Tuning.Contact.PenetrationToleranceM, $"{attacker.Id}->{struck.Id} {first}+{second} {stance} {target} d={d} gap {gap:0.00} move tick {m}: glove {inside:0.0000} m inside the displaced surface");
+                                    if (blends[m - 1].Contact)
                                     {
-                                        capped++;
-                                        worstShort = Math.Max(worstShort, -inside);
-                                    }
-                                    else
-                                    {
-                                        Assert.True(Math.Abs(inside) <= Tuning.Contact.TouchToleranceM, $"{attacker.Id}->{struck.Id} {first}+{second} {stance} d={d} gap {gap:0.00}: contact tick {inside:0.0000} m off");
+                                        // A Head punch the check let land may stop short by at most aim.maxShortfallM (idle bounce, last ticks of the rise).
+                                        var own = front.X - (gap - TargetDepth(surface, target, centre.Y, pose));
+                                        if (plan.Capped)
+                                        {
+                                            capped++;
+                                            if (target == PunchTarget.Head)
+                                            {
+                                                worstShort = Math.Max(worstShort, -own);
+                                            }
+                                            else
+                                            {
+                                                worstShortBody = Math.Max(worstShortBody, -own);
+                                            }
+
+                                            // A Head punch the check let land stays within aim.maxShortfallM. A Body punch on a surface still rocking back may stop short by at most the torso's own displacement behind rest at this tick plus the touch tolerance (and never more than maxHeadDisplacementM plus the touch tolerance); with no displacement it must touch.
+                                            var displacement = target == PunchTarget.Body ? Math.Max(0, surface.Depth(StruckPart.Torso, centre.Y, default) - surface.Depth(StruckPart.Torso, centre.Y, pose)) : 0.0;
+                                            var bound = target == PunchTarget.Head ? Tuning.Aim.MaxShortfallM : Math.Min(displacement, Tuning.Reaction.MaxHeadDisplacementM) + Tuning.Contact.TouchToleranceM;
+                                            Assert.True(-own <= bound, $"{attacker.Id}->{struck.Id} {first}+{second} {stance} {target} d={d} gap {gap:0.00}: contact tick {-own:0.0000} m short, bound {bound:0.0000} m (torso displacement {displacement:0.0000} m)");
+                                        }
+                                        else
+                                        {
+                                            Assert.True(Math.Abs(own) <= Tuning.Contact.TouchToleranceM, $"{attacker.Id}->{struck.Id} {first}+{second} {stance} {target} d={d} gap {gap:0.00}: contact tick {own:0.0000} m off (centreY {centre.Y:0.000} span {surface.Span(target.Part(), pose)} deepest {HeadBodyPunchTests.Deepest(surface, centre.Y, pose):0.000} target {TargetDepth(surface, target, centre.Y, pose):0.000} plan lean {plan.LeanDeg:0.0} stretch {plan.Stretch:0.000} pose {pose} m {m})");
+                                        }
                                     }
                                 }
                             }
@@ -345,9 +370,11 @@ public class QaPlaytestFixTests
             }
         }
 
-        _output.WriteLine($"{first} then {second}: {checkedTicks} glove ticks checked; worst glove-inside {worstInside:0.0000} m (tolerance {Tuning.Contact.PenetrationToleranceM}); capped contact ticks {capped} (glove stops short by at most {worstShort:0.0000} m)");
+        _output.WriteLine($"{first} then {second}: {checkedTicks} glove ticks checked; worst glove-inside {worstInside:0.0000} m (tolerance {Tuning.Contact.PenetrationToleranceM}); capped contact ticks {capped} (Head: glove stops short by at most {worstShort:0.0000} m, ceiling {Tuning.Aim.MaxShortfallM}; Body on a displaced surface: at most {worstShortBody:0.0000} m)");
         Assert.True(checkedTicks > 1000);
     }
+
+    private static double TargetDepth(BodySurface surface, PunchTarget target, double y, StruckPose pose) => surface.Depth(target.Part(), y, pose);
 
     private static List<(double Amount, bool Contact)> Blends(ContactKind kind, Stance stance, double gap)
     {
