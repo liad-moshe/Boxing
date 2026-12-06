@@ -314,7 +314,7 @@ public class QaPlaytestFixTests
                         var headLimit = contact.HeadReachLimit(arm, poses[Math.Max(0, press2)], upper, Moves.MinSeparationM, secondMove.ReachM);
                         foreach (var target in new[] { PunchTarget.Head, PunchTarget.Body })
                         {
-                            for (var cm = (int)Math.Round(Moves.MinSeparationM * 100); cm <= (int)Math.Round(secondMove.ReachM * 100); cm += 8)
+                            foreach (var cm in Enumerable.Range(0, 100).Select(i => (int)Math.Round(Moves.MinSeparationM * 100) + (i * 8)).Where(c => c <= (int)Math.Round(secondMove.ReachM * 100)).Append((int)Math.Round(secondMove.ReachM * 100) - 1))
                             {
                                 var gap = cm / 100.0;
                                 if (target == PunchTarget.Head && gap > headLimit + 1e-9)
@@ -352,8 +352,10 @@ public class QaPlaytestFixTests
                                                 worstShortBody = Math.Max(worstShortBody, -own);
                                             }
 
-                                            // A Head punch the check let land stays within aim.maxShortfallM; a Body punch on a surface rocked back at the far end of its reach can only stop short (reported, never inside).
-                                            Assert.True(target == PunchTarget.Body || -own <= Tuning.Aim.MaxShortfallM, $"{attacker.Id}->{struck.Id} {first}+{second} {stance} {target} d={d} gap {gap:0.00}: contact tick {-own:0.0000} m short");
+                                            // A Head punch the check let land stays within aim.maxShortfallM. A Body punch on a surface still rocking back may stop short by at most the torso's own displacement behind rest at this tick plus the touch tolerance (and never more than maxHeadDisplacementM plus the touch tolerance); with no displacement it must touch.
+                                            var displacement = target == PunchTarget.Body ? Math.Max(0, surface.Depth(StruckPart.Torso, centre.Y, default) - surface.Depth(StruckPart.Torso, centre.Y, pose)) : 0.0;
+                                            var bound = target == PunchTarget.Head ? Tuning.Aim.MaxShortfallM : Math.Min(displacement, Tuning.Reaction.MaxHeadDisplacementM) + Tuning.Contact.TouchToleranceM;
+                                            Assert.True(-own <= bound, $"{attacker.Id}->{struck.Id} {first}+{second} {stance} {target} d={d} gap {gap:0.00}: contact tick {-own:0.0000} m short, bound {bound:0.0000} m (torso displacement {displacement:0.0000} m)");
                                         }
                                         else
                                         {

@@ -17,7 +17,7 @@ anvil->anvil 10.26 cm | anvil->ghost 13.67 cm | ghost->anvil 8.23 cm | ghost->gh
 Glove front vs the deepest part: worst -0.80 cm (always outside, never inside) for every pair. Largest draw-back (limit 15 cm): anvil->anvil 2.82 cm | anvil->ghost 1.48 cm | ghost->anvil 9.76 cm | ghost->ghost 5.40 cm. No pop above `aim.maxClampStepM` (0.08) on any tick.
 
 ## AC8 under a running reaction
-Head punches that the check lets land (check read at the start tick, pose of that tick): worst contact-tick shortfall 0.0 cm over every spacing tested (jab then cross, cross then jab, both targets, 2 cm gaps), ceiling 5 cm. Spec ambiguity to settle: a Body punch at the very end of its reach (gap 1.09 of a 1.10 jab) on a surface rocked back by the previous cross (Anvil jabbing Ghost after a cross) stops 6.3 cm short; no part is ever entered. AC8 says a Body punch is "exactly as in AC7", but the Contact rule is the root gap, so this cannot touch; I only assert "never inside" there and report the number.
+AC8 (spec as reworded by the designer): Head punches that the check lets land: worst contact-tick shortfall 0.0 cm over every spacing tested (jab then cross, cross then jab, both targets), ceiling 5 cm. Body punches on a surface still rocking back: asserted short by at most the torso's own displacement at that tick + `contact.touchToleranceM` (never more than `reaction.maxHeadDisplacementM` + touch tolerance; within the touch tolerance when the displacement is 0) and never inside any part. The bound holds with the real data, no loosening; worst Body shortfall printed by the test: 6.32 cm (Anvil jab at gap 1.09 after a cross on Ghost). The test now also samples the gap reach - 1 cm so this case is always included.
 
 ## Adapter and smoke (done)
 - FightController supplies the head-reach check (`PlayerFighter.HeadReach`, whatever the look switch says), poses a short head miss with the capped plan plus the clearance (no impact, squash, Contact text or camera event), far misses keep the vertical lift; `FighterAnimator` applies `plan.AimDyM`, the clearance (`LandingPunch.Clearance`) and the miss lift. `FightController.HeadReachLimit(move)` is public for the smoke.
@@ -30,5 +30,3 @@ dotnet build Boxing.sln -warnaserror: 0 warnings, 0 errors | dotnet test: 682 pa
 ## Diff size since the revised spec (d22315c)
 src/Core +143 -35, game/scripts +30 -8, smoke +268 -16, tests +346 -112 (about 175 production lines; three systems: Core, animator, fight controller, as the spec says).
 
-## Open question for the designer (not blocking)
-AC8 "a Body punch is exactly as in AC7" cannot hold at the far end of reach on a surface rocked back by a previous hit (6.3 cm short, Anvil jab after a cross on Ghost, gap 1.09); suggest bounding it by `aim.maxShortfallM`-like ceiling for Body too, or stating that only Head is bounded.

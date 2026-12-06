@@ -14,3 +14,4 @@ Each item: test first (xUnit in tests/Core.Tests unless it says smoke), then cod
 - [x] 9. Smoke (AC12 label/hint/L alone; AC13 both targets at both gaps, glove touches target part, reaction share; AC14 L-never vs L-always tick compare; AC15 miss higher/lower and switch off equal; AC16 mixed one-two). SmokeContact/SmokeFight updated for the new part rule.
 - [x] 10. Full checks: build -warnaserror, tests, build-solutions, smoke; write work/24/dev-report.md (margin and shortfall printouts, diff size)
 - [x] 11. (revision) AC17 head reach (`HeadReachLimit`, `PlayerFighter.HeadReach`, `PunchInReach`), AC18 surface clearance (`Clearance`, draw-back), AC9 (b) short head miss, AC1/AC4/AC6 to AC9 updated, 5 parked tests un-skipped, smoke AC13 to AC16 completed.
+- [x] 12. AC8 Body bound (torso displacement + touch tolerance) asserted in QaPlaytestFixTests; all four checks re-run.
