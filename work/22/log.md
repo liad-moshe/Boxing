@@ -8,3 +8,4 @@
 - 2026-12-07 G2 re-ask: client approved narrowed X3, build both (fallback X1 alone if AC6 still fails)
 - 2026-12-07 developer: stopped at 60-turn limit with no report (partial: Core revision + game adapters + SmokeGuard written, plan.md items not yet ticked); resuming same agent
 - 2026-12-07 developer: BLOCKED — AC6 fails by 1.5 mm inside ranges (body cross gap 0.75: +11.5mm vs 10mm limit); attackFrames 1 (one-frame snap); outwardW 0.46 -> 7.0mm, 0.48 -> 0mm (parser allows 0.5). Everything else green: build ok, 817 tests pass, smoke PASS (~308s vs CI 300s step timeout). Production ~467 lines (over 400), smoke 374, tests 807.
+- 2026-12-07 client: widen body.outwardW range (to 0.5), ship both X3 and X1; accepts attackFrames 1 snap to be judged at G3
