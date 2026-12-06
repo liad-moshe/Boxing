@@ -11,3 +11,4 @@
 - 2026-12-07 client: widen body.outwardW range (to 0.5), ship both X3 and X1; accepts attackFrames 1 snap to be judged at G3
 - 2026-12-07 developer: DONE — AC6 passes (body.outwardW 0.48, worst 3.0 mm over R), build ok, 818 tests pass/1 skip, smoke PASS 288.6s vs CI timeout 300s (margin ~11s), prod ~467 lines (over 400; already mechanic/full route, G1 stands)
 - 2026-12-07 qa: PASS — 0 defects; 826 tests pass/1 skip; smoke 289s vs 300s CI timeout; added QaGuardOpenAcceptanceTests (8). Risks: thin smoke margin, prod ~468 lines, resting overlap numbers larger than spec text (297/164/37/24.5 mm), upper-arm graze up to 80.9 mm, one-frame snap and puff look unverified
+- 2026-12-07 kb-keeper: DONE — feature-map.md (2 rows added, 3 changed); input-map and ui-map unchanged
