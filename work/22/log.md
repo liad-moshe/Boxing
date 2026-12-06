@@ -4,3 +4,4 @@
 - 2026-12-06 producer: applied boxing-consultant wording replacements to docs/specs/guard-open-impact-puff.md (spec draft, allowed path); G2 pending
 - 2026-12-06 G2: client approved spec, build both X3 and X1 (spec status set to APPROVED)
 - 2026-12-07 developer: BLOCKED — AC6 sweep cannot pass in spec ranges (opening window on startup ticks 2-4 due to one-tick order lag; body fully-open window 82.7 mm vs 10 mm; head ok). Core done (GuardOpen, ImpactPuff, tuning parse), 814 tests pass, AC6 skipped; game/ adapters not started. Also AC11 odd rayCount inconsistency. Escalated to game-designer to revise AC6/AC11.
+- 2026-12-07 game-designer (opus): NEEDS-CLIENT — spec revised (no order lag, ease-out rise, overlap measured above resting overlap R(gap)+10mm, tick1 ceiling 60mm, even rayCount); X3 promise narrowed; G2 re-ask required; fallback: ship X1 alone. Est ~360-380 prod lines + ~540 core tests.

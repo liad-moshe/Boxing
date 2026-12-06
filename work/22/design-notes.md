@@ -30,3 +30,19 @@
 
 ## Size
 About 330 to 380 production lines plus about 250 to 300 test lines, which is likely over about 400 in total, inside 3 systems. Cut order: drop the puff rays first, then split X1 into its own PR.
+
+## Revision 2026-12-07 (developer BLOCKED on AC6, AC11 inconsistency)
+Verified against tests/Core.Tests/GuardOpenSweepTests.cs and src/Core/GuardOpen.cs:
+- The sweep opens on index 1 (tick 2), so the lag is real. The jab glove moves about 6 to 7 cm per tick (blend 1/6) toward gloves that are 2 cm away or already overlapping. A lagged, smoothstep-started opening (slow start) cannot keep up.
+- **Why "half open" barely helped (129.6 -> 125.7 mm on head tick 2):** both worst cases are mismatched heights. In Anvil->Ghost head, Ghost's gloves DROP toward Anvil's lower glove. In Ghost->Anvil body, Anvil's gloves RISE toward Ghost's higher glove. The vertical move goes INTO the path. Outward and back always go away. So the ranges now allow upH = 0.
+- **Body late-Recovery failure (82.7 mm, gap 0.75, tick 24):** the attacker's glove is back near its own resting guard, which overlaps the struck guard at that gap with no punch. No X3 can fix that. The honest baseline is the resting overlap R(gap).
+Decisions:
+1. **Remove the X3 order lag.** FightController steps the opponent's GuardOpen right after Fighter.Tick, and OpponentController re-applies its stateless Apply with the stored inputs. Rejected: changing ProcessPhysicsPriority, because it would shift the reaction and the opponent's state relative to the Contact decision (risk to fight rules and AC9). Rejected: an earlier hook, because no Core signal exists before startup tick 1 (input and PunchWillLand latch on that tick).
+2. **Ease-out rise** 1 - (1 - u)^2 instead of smoothstep. It is front-loaded (75 percent on tick 1 at attackFrames 2) and reads as a flinch. Rejected: attackFrames 1 (a one-frame snap) as the shipped value, though the range allows it if the sweep needs it.
+3. **AC6 measured above R(gap)** in both windows. This keeps the strict 10 mm promise where the guards do not touch at rest (about 1.04 m and beyond), and says "no deeper than at rest" closer in. Rejected: restricting the strict check to the contact ticks, because a withdrawing glove through a glove is just as visible. Rejected: dropping close gaps from the sweep, because it hides the residual instead of bounding it.
+4. **openingOverlapM 0.06 as a ceiling**, lowered to the measured worst. I cannot measure, so I set a ceiling well under the closed-guard tick-1 excess (69 to 83 mm) and far under ticks 2 to 4 (up to 198 mm). If it fails, the developer reports and the Producer offers the client "X1 alone". That pre-decided fallback avoids another designer loop.
+5. **AC11:** rayCount must be even. An odd N puts ray k = (N - 1)/2 at exactly 180 degrees. The shipped value is 8, so nothing visible changes.
+6. **AC5:** the direction checks moved from the glove centre to the solved wrist, which sits exactly on its target. So they hold for upH = 0 and do not depend on forearm-angle side effects.
+Size cuts: the orthodox-only sweep (mirror) and the AC3 one-two moved to the AC8 smoke. Rays kept, because they are already built and the look was approved. Revised: production about 360 to 380 lines, tests about 540 Core plus 120 to 150 smoke.
+Open (not verifiable by me): whether the open window passes at R + 10 mm for every pair. The developer's best body set (now the starting values) failed only the strict 10 mm, at gap 0.75 where R is large, so I expect it to pass, but that is unmeasured. Whether the opening-window worst falls under 60 mm with no lag and an ease-out rise is also unmeasured.
+Visible-result change vs G2: the promise "never inside a glove" becomes "never deeper than the resting guards already overlap (+1 cm), plus up to 6 cm on the first frame". This is narrower than what the client approved, so re-ask G2.
