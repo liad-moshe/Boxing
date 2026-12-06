@@ -14,7 +14,7 @@ public class GuardOpenTuningTests
         var t = TestData.HitReaction();
         var g = t.GuardOpen;
         Assert.Equal(new GuardOpenPose(0.40, -0.10, 0.04, 0.6, 0.5), g.Head);
-        Assert.Equal(new GuardOpenPose(0.45, 0.08, 0.08, 0.557, 0.30), g.Body);
+        Assert.Equal(new GuardOpenPose(0.48, 0.08, 0.08, 0.557, 0.30), g.Body);
         Assert.Equal(new GuardOpenTiming(1, 4, 16), g.Jab);
         Assert.Equal(new GuardOpenTiming(1, 6, 20), g.Cross);
         Assert.Equal(0.01, g.ClearToleranceM);

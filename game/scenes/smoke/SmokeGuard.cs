@@ -24,9 +24,8 @@ public partial class Smoke
         var started = Time.GetTicksMsec();
         ImpactExtrasSwitch.Enabled = true;
 
-        // The two mismatched pairings (the closest cases of the Core sweep), one stance each; the other pairings and stances are covered by the Core sweep and the mirror test.
-        await GuardAndPuff("anvil", "ghost", Stance.Orthodox, tuning, "jab head", "cross body", "one-two head-head", "one-two head-body");
-        await GuardAndPuff("ghost", "anvil", Stance.Southpaw, tuning, "cross body", "one-two head-body");
+        // One mismatched pairing at the closest head-landing gap (CI limits the smoke to 300 s); the other pairings, stances and gaps are covered by the Core sweep and the mirror test.
+        await GuardAndPuff("anvil", "ghost", Stance.Orthodox, tuning, "one-two head-head", "one-two head-body");
 
         await NoGuardOrPuff();
         await ExtrasSwitchNoChange();
@@ -61,7 +60,7 @@ public partial class Smoke
             return Math.Max(0f, ((SphereMesh)punching.Mesh).Radius + ((SphereMesh)other.Mesh).Radius - punching.GlobalPosition.DistanceTo(other.GlobalPosition));
         });
 
-    /// <summary>AC8 and AC13 to AC15 (landing punches) for one pairing and stance: jab, cross and one-twos at the closest head-landing gap and at the end of the landing range.</summary>
+    /// <summary>AC8 and AC13 to AC15 (landing punches) for one pairing and stance: the chosen one-twos (a jab and a cross, head and body) at the closest head-landing gap.</summary>
     private async Task GuardAndPuff(string playerId, string opponentId, Stance stance, HitReactionTuning tuning, params string[] only)
     {
         var (player, opponent, fight, controller) = await Fresh(playerId, opponentId, stance, look: true, footwork: true);
@@ -79,19 +78,12 @@ public partial class Smoke
             ("one-two head-body", new[] { (jabAction, false), (crossAction, true) }),
         };
         var window = moves.MinSeparationM + tuning.Aim.MinHeadWindowM;
-        var limit = Math.Min(fight.HeadReachLimit(FighterState.Jab), fight.HeadReachLimit(FighterState.Cross)) - 0.04;
         var checkedMaterial = false;
-        foreach (var gap in new[] { limit, window })
+        foreach (var gap in new[] { window })
         {
             foreach (var (name, punches) in sequences)
             {
                 if (!only.Contains(name))
-                {
-                    continue;
-                }
-
-                // The single punches run at the far gap, the one-twos at the closest gap.
-                if ((gap == limit) != (punches.Length == 1))
                 {
                     continue;
                 }
@@ -251,53 +243,42 @@ public partial class Smoke
     private async Task NoGuardOrPuff()
     {
         var moves = GameSession.Moves;
-        foreach (var (look, extras) in new[] { (true, true), (true, false), (false, true) })
+        var (_, opponent, fight, controller) = await Fresh("anvil", "ghost", Stance.Orthodox, look: true, footwork: true);
+        ImpactExtrasSwitch.Enabled = true;
+        var rest = ArmsInTorso(opponent);
+
+        async Task Hold(int frames, string who)
         {
-            var (_, opponent, fight, controller) = await Fresh("anvil", "ghost", Stance.Orthodox, look, footwork: true);
+            for (var i = 0; i < frames; i++)
+            {
+                await NextFrame();
+                Expect(PuffCount() == 0, $"{who}: a puff appeared");
+                Expect(ArmMove(ArmsInTorso(opponent), rest) < 1e-4f && controller.GuardAmounts == (0.0, 0.0), $"{who}: the opponent's arms moved");
+                _guardChecks++;
+            }
+        }
+
+        // Far miss, guard, slip, then a short head miss (between the head reach and the reach).
+        await Tap(InputActions.FightJab);
+        await Hold(25, "far miss");
+        Input.ActionPress(InputActions.FightGuard);
+        await Hold(15, "guard");
+        Input.ActionRelease(InputActions.FightGuard);
+        await Tap(InputActions.FightSlipLeft);
+        await Hold(25, "slip");
+        await WalkToGap(fight, (fight.HeadReachLimit(FighterState.Jab) + moves.Get(FighterState.Jab).ReachM) * 0.5);
+        await Tap(InputActions.FightJab);
+        await Hold(40, "short head miss");
+
+        // A landing jab with one switch off: the arms stay at their no-hit pose and no puff appears.
+        foreach (var (look, extras) in new[] { (true, false), (false, true) })
+        {
+            HitReactionSwitch.Enabled = look;
             ImpactExtrasSwitch.Enabled = extras;
-            var rest = ArmsInTorso(opponent);
-            var who = $"look {look}, extras {extras}";
-
-            async Task Hold(int frames, bool armsMayMove = false)
-            {
-                for (var i = 0; i < frames; i++)
-                {
-                    await NextFrame();
-                    Expect(PuffCount() == 0, $"{who}: a puff appeared");
-                    Expect(armsMayMove || ArmMove(ArmsInTorso(opponent), rest) < 1e-4f && controller.GuardAmounts == (0.0, 0.0), $"{who}: the opponent's arms moved");
-                    _guardChecks++;
-                }
-            }
-
-            if (look && extras)
-            {
-                // Far miss, guard, slips, then a short head miss (between the head reach and the reach).
-                await Tap(InputActions.FightJab);
-                await Hold(35);
-                await Tap(InputActions.FightCross);
-                await Hold(35);
-                Input.ActionPress(InputActions.FightGuard);
-                await Hold(15);
-                Input.ActionRelease(InputActions.FightGuard);
-                await Hold(10);
-                await Tap(InputActions.FightSlipLeft);
-                await Hold(40);
-                await Tap(InputActions.FightSlipRight);
-                await Hold(40);
-                var jabLimit = fight.HeadReachLimit(FighterState.Jab);
-                await WalkToGap(fight, (jabLimit + moves.Get(FighterState.Jab).ReachM) * 0.5);
-                await Tap(InputActions.FightJab);
-                await Hold(50);
-            }
-            else
-            {
-                // A landing punch with one switch off: the look the switch turns off is the only thing missing.
-                await WalkToGap(fight, 0.9);
-                await Tap(InputActions.FightJab);
-                await Hold(40, armsMayMove: look);
-                await Tap(InputActions.FightCross);
-                await Hold(40, armsMayMove: look);
-            }
+            await WalkToGap(fight, 0.9);
+            await Tap(InputActions.FightJab);
+            await Hold(40, $"landing jab, look {look}, extras {extras}");
+            await Frames(40);
         }
 
         ImpactExtrasSwitch.Enabled = true;
@@ -346,20 +327,16 @@ public partial class Smoke
             await Hold(30);
             await Tap(InputActions.FightCross);
             await Hold(36);
-            Input.ActionPress(InputActions.FightBody);
-            await Tap(InputActions.FightJab);
-            await Hold(30);
-            Input.ActionRelease(InputActions.FightBody);
             await Tap(InputActions.FightJab);
             await WaitUntil(() => fight.Fighter.State == FighterState.Jab && fight.Fighter.Phase == MovePhase.Recovery, 20, "jab recovery");
             await Tap(InputActions.FightCross);
-            await Hold(80);
+            await Hold(70);
             Expect(PuffCount() == 0, "a puff is left at the end of the scripted fight");
             runs.Add(trace);
             contactLists.Add(string.Join(",", contacts));
         }
 
-        Expect(runs[0].Count == runs[1].Count && runs[0].Count > 150, "the two extras runs differ in length");
+        Expect(runs[0].Count == runs[1].Count && runs[0].Count > 100, "the two extras runs differ in length");
         Expect(puffsSeen[0] == 1 && puffsSeen[1] == 0, $"puff counts: {puffsSeen[0]} with the extras on (expected 1), {puffsSeen[1]} off (expected 0)");
         for (var i = 0; i < runs[0].Count; i++)
         {

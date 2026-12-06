@@ -172,7 +172,7 @@ public class GuardOpenSweepTests
         return (rows, failures);
     }
 
-    [Fact(Skip = "BLOCKED (work/22): with every guardOpen value inside its JSON tuning range the sweep still fails by 1.5 mm (Ghost body cross at gap 0.75 m: 11.5 mm above the resting overlap, limit 10 mm). Un-skip when the Producer has the client decision; see the developer report.")]
+    [Fact]
     public void Ac6_the_punching_glove_never_sinks_deeper_into_the_struck_guard_than_the_guards_already_overlap_at_rest()
     {
         var (rows, failures) = Measure(G);

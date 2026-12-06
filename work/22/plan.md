@@ -23,7 +23,7 @@ xUnit test (Core) or a smoke check (game).
 - [x] C4 (revision) AC11 even counts only (0 to 16); the odd-count special case in the test goes.
 
 ## D. The sweep and tuning (AC6)
-- [ ] D1 BLOCKED (best in-range tuning leaves 11.5 mm vs 10 mm at gap 0.75, Ghost body cross; AC6 test is written to the revised definition but skipped; numbers in the report). Un-skip AC6 and rewrite to the revised definition (orthodox only; overlap above R(gap); open window R + clearToleranceM from startup tick `attackFrames`, opening window R + openingOverlapM before; Open and first Step on startup tick 1). Print worst cases. Tune `guardOpen` inside the JSON ranges; lower `openingOverlapM` to the measured worst rounded up to 5 mm. If it still fails: STOP, report BLOCKED with numbers (client fallback: X1 alone).
+- [x] D1 AC6 passes (client widened body.outwardW to 0.50; shipped 0.48; worst excess 3.0 mm).5 mm vs 10 mm at gap 0.75, Ghost body cross; AC6 test is written to the revised definition but skipped; numbers in the report). Un-skip AC6 and rewrite to the revised definition (orthodox only; overlap above R(gap); open window R + clearToleranceM from startup tick `attackFrames`, opening window R + openingOverlapM before; Open and first Step on startup tick 1). Print worst cases. Tune `guardOpen` inside the JSON ranges; lower `openingOverlapM` to the measured worst rounded up to 5 mm. If it still fails: STOP, report BLOCKED with numbers (client fallback: X1 alone).
 
 ## E. Adapters in game/ (system 2 and 3)
 - [x] E1 `ImpactExtrasSwitch` + `FighterAnimator.Apply` guard-open input (PoseArm adds the Core offsets, early Restore check) + `OpponentController` owns `GuardOpen` (stored inputs, stateless re-Apply, every footwork branch, restart).
