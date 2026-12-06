@@ -13,12 +13,12 @@ public class GuardOpenTuningTests
     {
         var t = TestData.HitReaction();
         var g = t.GuardOpen;
-        Assert.Equal(new GuardOpenPose(0.25, -0.10, 0.0, 0.6, 0.5), g.Head);
-        Assert.Equal(new GuardOpenPose(0.30, 0.05, 0.03, 1.0, 0.8), g.Body);
-        Assert.Equal(new GuardOpenTiming(3, 4, 16), g.Jab);
-        Assert.Equal(new GuardOpenTiming(4, 6, 20), g.Cross);
+        Assert.Equal(new GuardOpenPose(0.40, -0.10, 0.04, 0.6, 0.5), g.Head);
+        Assert.Equal(new GuardOpenPose(0.45, 0.08, 0.08, 0.557, 0.30), g.Body);
+        Assert.Equal(new GuardOpenTiming(1, 4, 16), g.Jab);
+        Assert.Equal(new GuardOpenTiming(1, 6, 20), g.Cross);
         Assert.Equal(0.01, g.ClearToleranceM);
-        Assert.Equal(0.03, g.OpeningOverlapM);
+        Assert.Equal(0.01, g.OpeningOverlapM);
 
         var p = t.Puff;
         Assert.Equal(new PuffSize(0.45, 0.9, 2, 6), p.Jab);
@@ -109,6 +109,11 @@ public class GuardOpenTuningTests
         yield return Case("puff.rayCount", n => n["puff"]!["rayCount"] = -1);
         yield return Case("puff.rayCount", n => n["puff"]!["rayCount"] = 17);
         yield return Case("puff.rayCount", n => n["puff"]!["rayCount"] = 4.5);
+        foreach (var odd in new[] { 1, 3, 7, 15 })
+        {
+            yield return Case("puff.rayCount", n => n["puff"]!["rayCount"] = odd);
+        }
+
         foreach (var bad in new[] { "fff4c2", "#fff4c", "#fff4c2f", "#gggggg", "" })
         {
             yield return Case("puff.color", n => n["puff"]!["color"] = bad);

@@ -6,3 +6,4 @@
 - 2026-12-07 developer: BLOCKED — AC6 sweep cannot pass in spec ranges (opening window on startup ticks 2-4 due to one-tick order lag; body fully-open window 82.7 mm vs 10 mm; head ok). Core done (GuardOpen, ImpactPuff, tuning parse), 814 tests pass, AC6 skipped; game/ adapters not started. Also AC11 odd rayCount inconsistency. Escalated to game-designer to revise AC6/AC11.
 - 2026-12-07 game-designer (opus): NEEDS-CLIENT — spec revised (no order lag, ease-out rise, overlap measured above resting overlap R(gap)+10mm, tick1 ceiling 60mm, even rayCount); X3 promise narrowed; G2 re-ask required; fallback: ship X1 alone. Est ~360-380 prod lines + ~540 core tests.
 - 2026-12-07 G2 re-ask: client approved narrowed X3, build both (fallback X1 alone if AC6 still fails)
+- 2026-12-07 developer: stopped at 60-turn limit with no report (partial: Core revision + game adapters + SmokeGuard written, plan.md items not yet ticked); resuming same agent

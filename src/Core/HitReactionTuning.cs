@@ -160,9 +160,9 @@ public sealed record HitReactionTuning(ContactTuning Contact, ReactionTuning Rea
         AtLeastJab("fadeFrames", cross.FadeFrames, jab.FadeFrames, "puff");
         var thickness = Range(p, "rayThicknessGloveShare", "puff", 1e-9, 0.5);
         var rayCount = Whole(p, "rayCount", "puff", 0);
-        if (rayCount > 16)
+        if (rayCount > 16 || rayCount % 2 != 0)
         {
-            throw new HitReactionDataException($"puff.rayCount must be a whole number from 0 to 16, got {rayCount}");
+            throw new HitReactionDataException($"puff.rayCount must be an even whole number from 0 to 16, got {rayCount}");
         }
 
         var color = Require(p, "color", "puff");

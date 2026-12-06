@@ -5,8 +5,8 @@ namespace Boxing.Core;
 /// <summary>
 /// Pure state of the struck boxer's guard opening (issue #22, extra X3). Two channels, <see cref="HeadOpen"/> and <see cref="BodyOpen"/> (each 0 to 1,
 /// sum never above 1). <see cref="Open"/> sets the goal for a struck part: each channel rises or falls from its current value to its goal over the
-/// kind's attackFrames with smoothstep, so a new Open at any moment never jumps and a switch of part cross-fades. The guard then holds while the
-/// attacker is in a landing punch and holdFrames ticks after it, then both channels fall to exactly 0 over returnFrames. Call Open (if a landing
+/// kind's attackFrames with an ease-out (fast start, a quick flinch), so a new Open at any moment never jumps and a switch of part cross-fades. The guard then holds while the
+/// attacker is in a landing punch and holdFrames ticks after it, then both channels fall to exactly 0 over returnFrames with smoothstep. Call Open (if a landing
 /// punch started) then <see cref="Step"/> once per tick.
 /// </summary>
 public sealed class GuardOpen
@@ -54,7 +54,8 @@ public sealed class GuardOpen
         var attack = _timing.AttackFrames;
         if (_steps < attack)
         {
-            var s = Smooth((double)_steps / attack);
+            var u = 1 - ((double)_steps / attack);
+            var s = 1 - (u * u);
             HeadOpen = _fromHead + ((_goalHead - _fromHead) * s);
             BodyOpen = _fromBody + ((_goalBody - _fromBody) * s);
             return (HeadOpen, BodyOpen);

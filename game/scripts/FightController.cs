@@ -39,6 +39,8 @@ public partial class FightController : Node
     private Label _aimLabel = null!;
     private double _attackerHeight;
     private Vector3 _upperOffset;
+    private PuffTuning _puffTuning = null!;
+    private (ContactKind Kind, BodySide Side)? _puffSpawn;
 
     /// <summary>The player's move state machine from Boxing.Core.</summary>
     public PlayerFighter Fighter { get; private set; } = null!;
@@ -79,6 +81,7 @@ public partial class FightController : Node
         _banner = new ContactBanner(moves.ContactTextFrames);
         _animator = new FighterAnimator(playerRoot, player, roster, moves, 1f, stance);
         _hit = hit;
+        _puffTuning = hit.Puff;
         Fighter.HeadReach = CanReachHead;
         _opponent = opponentController;
         _attackerHeight = roster.BaseHeight * player.Look.HeightScale;
@@ -143,6 +146,7 @@ public partial class FightController : Node
         _playerRoot.Position = position;
 
         // Footwork is animation only: it reads the fighter's state and distance walked, and never feeds back into the fight.
+        StepOpponentGuard();
         var blend = PoseBlend.From(Fighter, _moves, _stance);
         var walked = Fighter.X - _lastX;
         _lastX = Fighter.X;
@@ -164,11 +168,56 @@ public partial class FightController : Node
         _upperOffset = offset;
         var (landing, squash, missLift) = LandedPunchLook(offset);
         _animator.Apply(blend, offset, lean, landing, null, squash, missLift);
+        SpawnPuff();
 
         _tick++;
 
         _contactLabel.Text = _banner.Text;
         _contactLabel.Visible = _banner.IsVisible;
+    }
+
+    /// <summary>
+    /// The struck guard of this tick (issue #22, extra X3): right after the player's tick, so the opening is visible on the punch's startup tick 1. A landing
+    /// punch (a Jab or Cross whose <see cref="PlayerFighter.PunchWillLand"/> is true) starts the opening on its startup tick 1 and keeps it open while it
+    /// lasts. Never anything while the extras or the hit look are off. Animation only: the fight does not read the guard.
+    /// </summary>
+    private void StepOpponentGuard()
+    {
+        var landing = ImpactExtrasSwitch.Enabled && HitReactionSwitch.Enabled && Fighter.State is FighterState.Jab or FighterState.Cross && Fighter.PunchWillLand;
+        (ContactKind, StruckPart)? start = null;
+        if (landing && Fighter.Phase == MovePhase.Startup && Fighter.PhaseFrame == 1)
+        {
+            start = (Fighter.State == FighterState.Jab ? ContactKind.Jab : ContactKind.Cross, (Fighter.Target ?? PunchTarget.Head).Part());
+        }
+
+        _opponent.GuardTick(start, landing);
+    }
+
+    /// <summary>
+    /// On the tick a punch lands (issue #22, extra X1): one <see cref="ImpactPuffNode"/> at the punching glove's front point, posed this tick, added under the
+    /// scene root (not under a boxer) so it stays at that world point. Not while the extras are off.
+    /// </summary>
+    private void SpawnPuff()
+    {
+        if (_puffSpawn is not { } spawn)
+        {
+            return;
+        }
+
+        _puffSpawn = null;
+        if (!ImpactExtrasSwitch.Enabled || GetParent() is not { } scene)
+        {
+            return;
+        }
+
+        var glove = _playerRoot.GetNode<MeshInstance3D>(spawn.Side == BodySide.Left ? "GloveL" : "GloveR");
+        var gloveMesh = (SphereMesh)glove.Mesh;
+        var axis = glove.GlobalTransform.Basis.Y;
+        var front = glove.GlobalPosition + (axis.Normalized() * (gloveMesh.Radius * axis.Length()));
+        var puff = new ImpactPuffNode();
+        puff.Setup(_puffTuning, spawn.Kind, gloveMesh.Radius);
+        scene.AddChild(puff);
+        puff.GlobalPosition = front;
     }
 
     /// <summary>
@@ -204,6 +253,7 @@ public partial class FightController : Node
             {
                 _ticksSinceContact = 0;
                 _squashSide = side;
+                _puffSpawn = (Fighter.Contact, side);
                 ImpactLanded?.Invoke(new ContactImpact(Fighter.Contact, plan.Part, side, 1));
             }
         }

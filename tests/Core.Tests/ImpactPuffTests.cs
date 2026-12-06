@@ -45,7 +45,7 @@ public class ImpactPuffTests
     [Fact]
     public void Ac11_ray_directions_are_unit_in_the_xy_plane_at_half_step_angles_and_none_is_on_the_x_axis()
     {
-        for (var count = 0; count <= 16; count++)
+        for (var count = 0; count <= 16; count += 2)
         {
             var rays = ImpactPuff.RayDirections(count);
             Assert.Equal(count, rays.Length);
@@ -58,8 +58,7 @@ public class ImpactPuffTests
                 var expected = (k + 0.5) * 360.0 / count;
                 Assert.True(Math.Abs(((degrees - expected) % 360 + 540) % 360 - 180) <= 1e-9, $"{count} rays, ray {k}: {degrees} vs {expected}");
 
-                // The spec asks for both axes, but for an odd count the half-step layout always has a ray on -X (180 degrees), so -X is only checked for even counts.
-                var fromAxis = count % 2 == 0 ? Math.Min(Math.Abs(degrees), 180 - Math.Abs(degrees)) : Math.Abs(degrees);
+                var fromAxis = Math.Min(Math.Abs(degrees), 180 - Math.Abs(degrees));
                 Assert.True(fromAxis >= (360.0 / (2 * count)) - 1e-9, $"{count} rays, ray {k} is {fromAxis} degrees from the X axis");
             }
         }

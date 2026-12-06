@@ -13,6 +13,18 @@ public static class HitReactionSwitch
     public static bool Enabled { get; set; } = true;
 }
 
+/// <summary>
+/// Global switch for the landed-punch extras of issue #22: the struck guard opening (X3) and the impact puff (X1). Off gives exactly the poses from before the
+/// feature; the smoke uses it to compare runs. Both stay off whenever <see cref="HitReactionSwitch"/> is off. It changes nothing in the fight.
+/// </summary>
+public static class ImpactExtrasSwitch
+{
+    public static bool Enabled { get; set; } = true;
+}
+
+/// <summary>The struck boxer's guard-open amounts of this tick (issue #22, 0 to 1 each) with the tuning that turns them into arm offsets.</summary>
+public readonly record struct GuardOpenInput(double Head, double Body, GuardOpenTuning Tuning);
+
 /// <summary>The punching glove's squash for one tick: which glove, and its length along its axis as a share of the built length.</summary>
 public readonly record struct GloveSquashState(BodySide Side, double Scale);
 
@@ -85,13 +97,15 @@ public sealed class FighterAnimator
     /// <param name="landing">A punch that lands (issue #21): the glove stops on the struck body and the upper body leans in; null poses the punch as before.</param>
     /// <param name="reaction">The struck boxer's hit reaction (head tips and turns, upper body leans back and slides back); null for none.</param>
     /// <param name="squash">The punching glove's impact squash; null for none.</param>
+    /// <param name="guardOpen">The struck guard's opening (issue #22): both arms move as mirror images by the Core offsets; null (or both amounts 0) poses the guard as before.</param>
     /// <param name="missLiftM">A punch that will not land (issue #24): the glove also moves up (or down) by this many metres at full blend, toward the height it would have aimed at.</param>
-    public void Apply(PoseBlend pose, Vector3 upperOffset = default, UpperBodyPose? smoothedLean = null, LandingPunch? landing = null, ReactionPose? reaction = null, GloveSquashState? squash = null, double missLiftM = 0.0)
+    public void Apply(PoseBlend pose, Vector3 upperOffset = default, UpperBodyPose? smoothedLean = null, LandingPunch? landing = null, ReactionPose? reaction = null, GloveSquashState? squash = null, double missLiftM = 0.0, GuardOpenInput? guardOpen = null)
     {
         var lean = smoothedLean ?? UpperBodyLean.Raw(pose, _moves.Visual, 0.0);
         var react = reaction ?? default;
         var reacting = react.HeadPitchDeg != 0 || react.HeadYawDeg != 0 || react.TorsoPitchDeg != 0 || react.RockBackH != 0;
-        if (pose == default && upperOffset == Vector3.Zero && lean == default && landing is null && !reacting && squash is null)
+        var opening = guardOpen is { } go && (go.Head > 0 || go.Body > 0) ? guardOpen : null;
+        if (pose == default && upperOffset == Vector3.Zero && lean == default && landing is null && !reacting && squash is null && opening is null)
         {
             Restore();
             return;
@@ -130,8 +144,8 @@ public sealed class FighterAnimator
             node.Transform = headMove && IsHeadPart[i] ? upper * head * home : upper * home;
         }
 
-        PoseArm(_left, (float)pose.LeftExtend, _leftExtraReach, (float)pose.Guard, fwd, upper, landing, upperOffset, (float)missLiftM);
-        PoseArm(_right, (float)pose.RightExtend, _rightExtraReach, (float)pose.Guard, fwd, upper, landing, upperOffset, (float)missLiftM);
+        PoseArm(_left, (float)pose.LeftExtend, _leftExtraReach, (float)pose.Guard, fwd, upper, landing, upperOffset, (float)missLiftM, opening);
+        PoseArm(_right, (float)pose.RightExtend, _rightExtraReach, (float)pose.Guard, fwd, upper, landing, upperOffset, (float)missLiftM, opening);
         if (squash is { } s)
         {
             Squash(s.Side == BodySide.Left ? _left : _right, (float)s.Scale);
@@ -149,7 +163,7 @@ public sealed class FighterAnimator
         _right.Restore();
     }
 
-    private void PoseArm(Arm arm, float extend, float extraReach, float guard, Vector3 fwd, Transform3D upper, LandingPunch? landing, Vector3 upperOffset, float missLift)
+    private void PoseArm(Arm arm, float extend, float extraReach, float guard, Vector3 fwd, Transform3D upper, LandingPunch? landing, Vector3 upperOffset, float missLift, GuardOpenInput? opening)
     {
         if (landing is { } hit && extend > 0f)
         {
@@ -171,7 +185,15 @@ public sealed class FighterAnimator
         var shoulder = arm.Shoulder + (punch * ShoulderShare);
         var wrist = arm.Wrist + guardMove + punch + new Vector3(0f, missLift * extend, 0f);
         var elbow = arm.Elbow + ToNode(elbowOffset);
-        if (guard > 0f)
+        if (opening is { } o)
+        {
+            // The struck guard parts (issue #22): the Core offsets move the wrist target and the elbow hint; the solve below keeps the limb lengths.
+            var (wristMove, elbowMove) = GuardOpenArm.Offsets(arm.ToRest(), o.Head, o.Body, o.Tuning, _height, _width, _facing);
+            wrist += ToVector(wristMove);
+            elbow += ToVector(elbowMove);
+        }
+
+        if (guard > 0f || opening is not null)
         {
             // Keep both limbs at their built length: of the elbows that fit, take the one nearest the data's hint.
             var (fixedElbow, fixedWrist) = TwoBoneArm.Solve(ToVec(shoulder), ToVec(wrist), arm.UpperLength, arm.ForeLength, ToVec(elbow));

@@ -35,6 +35,7 @@ public partial class Smoke
         await BodyKeyNoRuleChange(tuning);
         await ShortHeadMiss(tuning);
         await MixedOneTwo(tuning);
+        await GuardScript(tuning);
         GD.Print($"SMOKE: contact ok ({_contactChecks} checks)");
     }
 
