@@ -10,3 +10,4 @@
 - 2026-12-06 G2 re-approval + G1 size re-check: client chose option A (head punch the glove cannot reach = visible short miss); revised spec approved
 - 2026-12-06 developer: PARTIAL — Core revision (AC7/AC17/AC18) green, adapter/smoke in progress; agent hit turn limit again, waiting on its own background work
 - 2026-12-06 developer: DONE — revision implemented; 682 tests pass, smoke PASS, build clean; AC17/AC18 hold; non-blocking ESCALATE to designer on AC8 (Body punch on rocked-back surface stops up to 6.3 cm short)
+- 2026-12-06 game-designer: DONE — AC8 reworded (only Head held to maxShortfallM; Body on rocked-back surface bounded by torso displacement + touchToleranceM); developer to update AC8 Body test
