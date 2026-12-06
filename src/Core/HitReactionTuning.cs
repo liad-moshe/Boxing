@@ -1,5 +1,6 @@
 using System;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace Boxing.Core;
 
@@ -38,6 +39,27 @@ public sealed record AimTuning(
     public double Share(PunchTarget target) => target == PunchTarget.Head ? HeadHeightShare : BodyHeightShare;
 }
 
+/// <summary>The open guard pose for one struck part (issue #22): glove moves as fractions of the struck boxer's W (outward) and H (up, back); the elbow hint follows by its shares.</summary>
+public sealed record GuardOpenPose(double OutwardW, double UpH, double BackH, double ElbowOutwardShare, double ElbowUpShare);
+
+/// <summary>Guard-open envelope frame counts for one punch kind (physics ticks).</summary>
+public sealed record GuardOpenTiming(int AttackFrames, int HoldFrames, int ReturnFrames);
+
+/// <summary>Extra X3 (issue #22): the struck boxer's guard parts on a landing punch. Head and Body are the two open poses; ClearToleranceM and OpeningOverlapM are test thresholds.</summary>
+public sealed record GuardOpenTuning(GuardOpenPose Head, GuardOpenPose Body, GuardOpenTiming Jab, GuardOpenTiming Cross, double ClearToleranceM, double OpeningOverlapM)
+{
+    public GuardOpenTiming Timing(ContactKind kind) => kind == ContactKind.Cross ? Cross : Jab;
+}
+
+/// <summary>One punch kind's puff: sphere and ray sizes as shares of the attacker's glove radius, and the grow and fade frame counts.</summary>
+public sealed record PuffSize(double CoreRadiusGloveShare, double RayLengthGloveShare, int GrowFrames, int FadeFrames);
+
+/// <summary>Extra X1 (issue #22): the impact puff. Colour is #RRGGBB.</summary>
+public sealed record PuffTuning(PuffSize Jab, PuffSize Cross, double RayThicknessGloveShare, int RayCount, string Color)
+{
+    public PuffSize Size(ContactKind kind) => kind == ContactKind.Cross ? Cross : Jab;
+}
+
 /// <summary>Thrown when hit-reaction data is invalid; the message names the bad key.</summary>
 public sealed class HitReactionDataException : Exception
 {
@@ -48,7 +70,7 @@ public sealed class HitReactionDataException : Exception
 }
 
 /// <summary>Landed-punch contact and hit-reaction tuning, parsed and validated from data/balance/hit-reaction.json text (issue #21). Animation only.</summary>
-public sealed record HitReactionTuning(ContactTuning Contact, ReactionTuning Reaction, AimTuning Aim)
+public sealed record HitReactionTuning(ContactTuning Contact, ReactionTuning Reaction, AimTuning Aim, GuardOpenTuning GuardOpen, PuffTuning Puff)
 {
     public static HitReactionTuning Parse(string json)
     {
@@ -95,8 +117,69 @@ public sealed record HitReactionTuning(ContactTuning Contact, ReactionTuning Rea
                     Range(r, "bodyHitHeadShare", "reaction", 0, 1),
                     AtLeast(r, "stackCapShare", "reaction", 1),
                     Positive(r, "maxHeadDisplacementM", "reaction")),
-                ParseAim(Require(root, "aim", "root")));
+                ParseAim(Require(root, "aim", "root")),
+                ParseGuardOpen(Require(root, "guardOpen", "root")),
+                ParsePuff(Require(root, "puff", "root")));
         }
+    }
+
+    private static GuardOpenTuning ParseGuardOpen(JsonElement g) => new(
+        ParseOpenPose(g, "head", -0.2, 0),
+        ParseOpenPose(g, "body", 0, 0.15),
+        ParseOpenTiming(g, "jab"),
+        ParseOpenTiming(g, "cross"),
+        Positive(g, "clearToleranceM", "guardOpen"),
+        Positive(g, "openingOverlapM", "guardOpen"));
+
+    private static GuardOpenPose ParseOpenPose(JsonElement g, string part, double minUp, double maxUp)
+    {
+        var el = Require(g, part, "guardOpen");
+        var where = "guardOpen." + part;
+        return new GuardOpenPose(
+            Range(el, "outwardW", where, 0, 0.5),
+            Range(el, "upH", where, minUp, maxUp),
+            Range(el, "backH", where, 0, 0.1),
+            Range(el, "elbowOutwardShare", where, 0, 1.5),
+            Range(el, "elbowUpShare", where, 0, 1.5));
+    }
+
+    private static GuardOpenTiming ParseOpenTiming(JsonElement g, string kind)
+    {
+        var el = Require(g, kind, "guardOpen");
+        var where = "guardOpen." + kind;
+        return new GuardOpenTiming(Whole(el, "attackFrames", where, 1), Whole(el, "holdFrames", where, 0), Whole(el, "returnFrames", where, 1));
+    }
+
+    private static PuffTuning ParsePuff(JsonElement p)
+    {
+        var jab = ParsePuffSize(p, "jab");
+        var cross = ParsePuffSize(p, "cross");
+        AtLeastJab("coreRadiusGloveShare", cross.CoreRadiusGloveShare, jab.CoreRadiusGloveShare, "puff");
+        AtLeastJab("rayLengthGloveShare", cross.RayLengthGloveShare, jab.RayLengthGloveShare, "puff");
+        AtLeastJab("growFrames", cross.GrowFrames, jab.GrowFrames, "puff");
+        AtLeastJab("fadeFrames", cross.FadeFrames, jab.FadeFrames, "puff");
+        var thickness = Range(p, "rayThicknessGloveShare", "puff", 1e-9, 0.5);
+        var rayCount = Whole(p, "rayCount", "puff", 0);
+        if (rayCount > 16)
+        {
+            throw new HitReactionDataException($"puff.rayCount must be a whole number from 0 to 16, got {rayCount}");
+        }
+
+        var color = Require(p, "color", "puff");
+        var text = color.ValueKind == JsonValueKind.String ? color.GetString() ?? string.Empty : string.Empty;
+        if (!Regex.IsMatch(text, "^#[0-9a-fA-F]{6}$"))
+        {
+            throw new HitReactionDataException($"puff.color must be # plus 6 hex digits, got '{text}'");
+        }
+
+        return new PuffTuning(jab, cross, thickness, rayCount, text);
+    }
+
+    private static PuffSize ParsePuffSize(JsonElement p, string kind)
+    {
+        var el = Require(p, kind, "puff");
+        var where = "puff." + kind;
+        return new PuffSize(Range(el, "coreRadiusGloveShare", where, 1e-9, 1.5), Range(el, "rayLengthGloveShare", where, 0, 3), Whole(el, "growFrames", where, 1), Whole(el, "fadeFrames", where, 1));
     }
 
     private static PunchReaction ParsePunch(JsonElement reaction, string kind)
@@ -130,11 +213,11 @@ public sealed record HitReactionTuning(ContactTuning Contact, ReactionTuning Rea
         return value > 0 && value < 1 ? value : throw new HitReactionDataException($"aim.{name} must be strictly between 0 and 1, got {value}");
     }
 
-    private static void AtLeastJab(string key, double cross, double jab)
+    private static void AtLeastJab(string key, double cross, double jab, string block = "reaction")
     {
         if (cross < jab)
         {
-            throw new HitReactionDataException($"reaction.cross.{key} ({cross}) must be at least reaction.jab.{key} ({jab}): the cross is the harder punch");
+            throw new HitReactionDataException($"{block}.cross.{key} ({cross}) must be at least {block}.jab.{key} ({jab}): the cross is the harder punch");
         }
     }
 

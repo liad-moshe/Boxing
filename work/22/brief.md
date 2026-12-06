@@ -33,3 +33,4 @@ G1 (mechanic: full route), G2, G3, G4
   game/scripts/FightController.cs, a new impact-effect adapter, data/balance/hit-reaction.json,
   docs/specs/ (addendum), tests/Core.Tests.
 - Labels already on the issue: type:mechanic, needs:boxing, needs:design.
+- game-designer · opus · rule (a) · 2026-12-07 · re-run to revise AC6/AC11 after developer BLOCKED (same new mechanic)
