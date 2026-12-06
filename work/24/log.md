@@ -7,3 +7,4 @@
 - 2026-12-04 developer: PARTIAL — hit 60-turn limit with core/adapters partly done, plan.md unticked; continuing same agent
 - 2026-12-04 developer: BLOCKED — AC7 fails inside spec ranges (head punches of shorter/equal attackers fall short at reach; body punches at close gaps penetrate the opponent); needs spec change, escalated to game-designer
 - 2026-12-04 game-designer (AC7 revision): NEEDS-CLIENT — spec revised (short-miss for unreachable head punch, surface clearance for body punches at close range); Q3 head-unreachable behaviour A/B/C; diff will exceed ~400 lines so G1 re-asked with G2
+- 2026-12-06 G2 re-approval + G1 size re-check: client chose option A (head punch the glove cannot reach = visible short miss); revised spec approved

@@ -1,6 +1,6 @@
 # Spec: Head and body punches, chosen by the player
 
-Status: REVISED after developer blocker; awaiting client re-approval (G2)   Issue: #24   Boxing review: work/24/boxing-review.md, docs/boxing/body-punches.md
+Status: APPROVED by the client at G2 (2026-12-04), revised and re-approved 2026-12-06 (Q3 = option A, short miss)   Issue: #24   Boxing review: work/24/boxing-review.md, docs/boxing/body-punches.md
 
 ## Changes since G2 approval
 The client approved this spec on 2026-12-04. While building it, the developer found two things that cannot be true together with the approved numbers (work/24/dev-report.md). This section is the whole list of what changed. Everything not named here (hold L = body, default head, target fixed at punch start, the `aim` shares, the reaction, no AI, no damage, no timing change) is exactly as approved.
