@@ -170,18 +170,16 @@ Read-only references: `player-moves.json` -> `moves.jab|cross.startupFrames|acti
 
 ## Boxing notes
 - A punch that meets a raised glove is blocked and does not score, and contact on the arms is treated as defence and generally does not score. A scoring punch is a clean hit with the knuckle part of the glove on the head or body [S15]. So a landed glove passing through a raised glove has no real counterpart, and opening the guard is the more faithful look (boxing review of #21).
-- Elbows are tucked to cover the ribs, and the elbow block is the taught defence against straight body punches [S1][S3]. That is why the body opening moves the elbows and forearms away from the ribs, not only the gloves (boxing review of #24).
+- Elbows are tucked to cover the ribs, and the elbow block is the taught defence against body punches [S1][S3]. So the body opening, which moves the elbows away from the ribs, shows "the body cover is gone". No allowed source says guards open this way when a punch lands, or that the gloves rise when the body is hit; those two points are game choices (see the abstraction lines). Boxing review of task 22: no allowed source describes a struck guard opening, so X3 is a readability abstraction and must not be described as how real guards react.
 
-GAMEPLAY ABSTRACTION: the struck boxer's guard opens automatically because the punch is going to land, instead of the punch landing because the guard was already open or the punch found a gap [S15]. Reason: the M1 opponent has no defence, and the Contact rule (root gap) decides the hit, so the look has to follow the rule.
-GAMEPLAY ABSTRACTION: one fixed opening per target (gloves down and out for a head hit, gloves up and elbows out for a body hit), the same for jab and cross and for either hand, instead of the many ways a real guard is beaten [S1][S3]. Reason: readable, small code.
-GAMEPLAY ABSTRACTION: the guard stays open for the whole punch and closes only after it, instead of a real defender recovering the guard as fast as possible. Reason: the withdrawing glove must not pass through a closing guard.
-GAMEPLAY ABSTRACTION: a short flash of flat-coloured primitives marks the contact point, instead of nothing visible (real contact lasts about 0.02 to 0.05 s [S7][S14]). Reason: readability at 60 ticks per second. It makes no claim about real boxing.
+GAMEPLAY ABSTRACTION: the struck boxer's guard opens in advance because the game has already decided the punch lands, instead of the punch landing because the defender's guard was beaten or drawn out of place (no allowed source describes a guard opening in response to a landing punch; a punch that meets a raised glove is a block and does not score [S15]) — the M1 opponent has no defence and the Contact rule (root gap) decides the hit, so the look has to follow the rule.
+GAMEPLAY ABSTRACTION: one fixed opening per target (both gloves down and apart for a head hit; elbows out and up and gloves up for a body hit), the same for jab and cross and for either hand, instead of the way real guards are lowered by body work or covered by tucked elbows [S1][S2][S3] — readable, small code. The glove-up direction for a body hit has no source and runs against the sourced hands-down tendency [S1][S2]; it keeps the gloves out of the attacking glove's path.
+GAMEPLAY ABSTRACTION: the guard stays open until the punch is over and then closes on a fixed timing, instead of a defender choosing when to bring the guard back (not modelled) — the withdrawing glove must not pass through a closing guard.
+GAMEPLAY ABSTRACTION: a short flat-coloured flash of primitives marks the contact point, instead of the plain contact that real boxing shows, with no visible flash and a contact lasting only about 0.02 to 0.05 s [S7][S14] — readability at 60 ticks per second. The flash itself makes no claim about real boxing.
+GAMEPLAY ABSTRACTION: both guard gloves and elbows move as mirror images and the jab and cross open the guard the same way, instead of any lane-specific response (no allowed source gives one; the manuals treat the lead and rear straights together [S1][S3]) — one pose per target keeps the code and the sweep small.
 
-## FOR BOXING REVIEW (boxing-consultant; claims made without a citation)
-1. "A head straight that lands goes over, under or between the opponent's gloves" (the head opening drops the gloves and parts them). Is a lowered and parted guard a fair stand-in for "the guard was open", or would a single glove moving aside (the in-lane glove only) be more faithful?
-2. "A body straight lands when the elbows are away from the ribs" (the body opening lifts and flares the elbows). Is this consistent with [S1][S3] on the elbow block, and is raising the gloves while the elbows flare a fair stand-in?
-3. Whether the opening should differ for jab and cross (here it is the same pose; only the timing differs).
-4. Confirm the GAMEPLAY ABSTRACTION lines above are worded fairly, and that the puff needs no citation (it claims nothing).
+## Boxing review
+Reviewed by boxing-consultant (work/22/boxing-review.md): no real-boxing source for the opening; pose directions are accepted as abstractions. The wording above applies its replacements. Source S17 (voluntary guard drops, not caused by punches) is a negative finding.
 
 ## Out of scope
 - Any code or tests (this is a spec).
@@ -194,7 +192,7 @@ GAMEPLAY ABSTRACTION: a short flash of flat-coloured primitives marks the contac
 For the client (through the Producer):
 1. (X5, optional) A shorter boxer's head punch that falls short (Anvil on Ghost at a middle distance) still pushes into the opponent's raised gloves, because the guard opens only for punches that land. Should a later task make such a punch stop on the gloves (a "blocked" look)? It is defence-flavoured, so it is not in this task. Default: not built, no action needed now.
 
-For boxing-consultant: see FOR BOXING REVIEW.
+For boxing-consultant: done (see Boxing review).
 For tech-artist: none (M1; flat primitives only).
 For the developer (no client answer needed):
 - `OpponentController` must pass the guard-open amounts in every branch, including the footwork-off branch and the "reaction just ended" restore branch, and must reset the state on restart.
