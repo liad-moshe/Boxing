@@ -1,1 +1,2 @@
 - 2026-12-08 intake: route table (new combat mechanic), full roles, designer on opus (a); issue #27
+- 2026-12-08 intake: client added part 3 (punch right after a slip is dropped); root cause = no input buffer + cancel only in slip recovery; folded into #27, route unchanged, G1 still pending
