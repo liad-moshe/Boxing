@@ -7,3 +7,4 @@
 - 2026-12-08 G2: client approved spec + 3-PR split; this PR = step 1 only; developer next (sonnet, no override)
 - 2026-12-08 developer: DONE — step 1 built; build 0 warnings, 787 tests passed, smoke PASS; ~330-360 prod lines, 3 systems; plan.md fully ticked
 - 2026-12-08 qa: PASS — AC1-AC19, 0 defects; 791 passed/1 skipped; smoke PASS; reference-model test over 600k ticks. kb rows fight_jab/cross/guard need update
+- 2026-12-08 kb-keeper: DONE — feature-map +7 rows, input-map 6 rows revised, ui-map +ComboLabel
