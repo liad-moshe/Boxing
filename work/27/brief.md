@@ -3,7 +3,9 @@ Issue: #27   Branch: task/27-punch-variety-pace   Type: mechanic   Route: table 
 
 ## Request
 Client: "need to add more types of famous boxing punches including well known combinations. And I feel like the pace should be faster. feels slow compared to real life boxing that I watch."
-Two parts, one task: (1) new punch types + well-known combos; (2) faster pace (punch/recovery/footwork timings, in data/balance/). Pace tuning is folded in because combo timing and base pace depend on each other.
+Three parts, one task (part 3 added by the client on 2026-12-08, before G1 was answered): (1) new punch types + well-known combos; (2) faster pace (punch/recovery/footwork timings, in data/balance/). Pace tuning is folded in because combo timing and base pace depend on each other.
+(3) Client: "the time window when slipping and punching right after is frustrating. I often find myself trying to punch while slipping with nothing happening."
+Producer read-only finding (src/Core/PlayerFighter.cs CanStart, data/balance/player-moves.json): a slip is 3 startup + 15 active + 12 recovery ticks, and a punch is accepted only in the last 12 recovery ticks (cancelInto). A punch pressed earlier is discarded: there is no input buffer. Guarding also rejects punches. The fix belongs with the combo work (input buffering / earlier slip-cancel window): same files and system as parts 1-2.
 
 ## Roles run (in order)
 - game-designer · opus · new combat mechanic (rule (a)) · spec, controls for combos, balance data, playtest checklist
