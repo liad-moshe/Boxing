@@ -3,3 +3,4 @@
 - 2026-12-08 G1: client approved route (all three parts, designer on opus)
 - 2026-12-08 game-designer(opus): NEEDS-CLIENT — spec docs/specs/punch-variety-and-pace.md + balance data; 3 client questions (keys, punch from guard, 3-PR split); ESCALATE size >400 lines/6 systems (re-ask G1) and boxing items B1-B6
 - 2026-12-08 boxing-consultant: DONE — work/27/boxing-review.md (12 confirmed, 5 correct-as, 3 change, 9 abstraction); drop/relabel 3 invented combos, rename Cross Upstairs; sources S17,S18 added; PDFs read via r.jina.ai text proxy
+- 2026-12-08 game-designer(opus): NEEDS-CLIENT — spec revised with boxing review (15 sourced combos, 3 steps); questions: keys U/I/M/comma, punch out of guard, 3-PR split. G1 re-ask (size) + G2 pending
