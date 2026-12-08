@@ -6,3 +6,4 @@
 - 2026-12-08 game-designer(opus): NEEDS-CLIENT — spec revised with boxing review (15 sourced combos, 3 steps); questions: keys U/I/M/comma, punch out of guard, 3-PR split. G1 re-ask (size) + G2 pending
 - 2026-12-08 G2: client approved spec + 3-PR split; this PR = step 1 only; developer next (sonnet, no override)
 - 2026-12-08 developer: DONE — step 1 built; build 0 warnings, 787 tests passed, smoke PASS; ~330-360 prod lines, 3 systems; plan.md fully ticked
+- 2026-12-08 qa: PASS — AC1-AC19, 0 defects; 791 passed/1 skipped; smoke PASS; reference-model test over 600k ticks. kb rows fight_jab/cross/guard need update
