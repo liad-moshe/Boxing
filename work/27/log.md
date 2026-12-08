@@ -1,0 +1,1 @@
+- 2026-12-08 intake: route table (new combat mechanic), full roles, designer on opus (a); issue #27
