@@ -1,59 +1,122 @@
 {
-  "_comment": "Player moves and movement for the fight scene (issues #10 and #12, spec docs/specs/player-controls.md). Timings are whole simulation ticks at tickRate (60 ticks = 1 second; seconds in each _comment are for humans only). Distances are metres along the side-on X axis, measured between fighter root positions. All values are GAMEPLAY ABSTRACTION tuning values, not measured boxing data; the boxing review (work/10) set the jab/cross gap so the cross is a bit slower and heavier, not clearly slower. Issue #12 adds stance: the jab is always the LEAD hand and the cross the REAR hand; which glove that is depends on the boxer's stance (orthodox = left lead, southpaw = right lead). Stance never changes a timing, reach or cancel below.",
+  "_comment": "Player moves and movement for the fight scene (issues #10 and #12, spec docs/specs/player-controls.md; issue #27 pace, buffer, combos and new punches, spec docs/specs/punch-variety-and-pace.md). Timings are whole simulation ticks at tickRate (60 ticks = 1 second; seconds in each _comment are for humans only). Distances are metres along the side-on X axis, measured between fighter root positions. All values are GAMEPLAY ABSTRACTION tuning values, not measured boxing data; the boxing review (work/10) set the jab/cross gap so the cross is a bit slower and heavier, not clearly slower. Issue #12 adds stance: the jab is always the LEAD hand and the cross the REAR hand; which glove that is depends on the boxer's stance (orthodox = left lead, southpaw = right lead). Stance never changes a timing, reach or cancel below. ISSUE #27 STEPS: step 1 (pace, input buffer, slip counter window, punch from guard, chains and the combo table) uses every key in this file except the four new moves leadHook, rearHook, leadUppercut, rearUppercut and the hook/uppercut visual keys, which step 2 (hooks) and step 3 (uppercuts) start reading. The cancelInto lists of jab, cross and the slips hold only the moves step 1 can throw; step 2 and step 3 append the new punches to them exactly as listed in the spec's cancel matrix (Balance values). Before #27: jab 6/3/9, cross 8/4/14, slips 3/15/12, walk 1.6 m/s, guard raise 4.",
   "tickRate": 60,
   "stance": {
     "_comment": "Stance chosen per boxer in Character Select (issue #12). Allowed values: \"orthodox\" (left hand and left foot lead) or \"southpaw\" (the mirror: right hand and right foot lead). default = the stance each Character Select step starts on, and the stance of both fighters on a direct launch of the ring. Any other value fails at load naming stance.default.",
     "default": "orthodox"
   },
+  "input": {
+    "_comment": "Issue #27 (part 3, slip-then-punch). bufferFrames = how long a fresh press that cannot start yet is remembered (one slot, the latest press replaces an older one). A press on tick P may start on any tick T with P < T <= P + bufferFrames, on the first such tick its move is legal; after that it is dropped. 8 ticks = 0.13 s. Tuning range 4 to 10 (above 10 a mashed key starts moves the player no longer expects). Before #27 there was no buffer (an illegal press was dropped).",
+    "bufferFrames": 8
+  },
+  "combo": {
+    "_comment": "Issue #27 chains and combos. A CHAIN is a run of punches each started by cancelling the previous punch (from its Recovery); a punch started from Idle, guard or a slip starts a new chain of length 1, and a slip ends the chain. maxChainLength = the most punches one chain may hold: the punch that reaches it can still be cancelled into a slip but not into another punch (a further punch press is buffered and starts when that punch is over, as a new chain). 4 matches the longest named combo. flowSkipFrames = reward for following a named combo: a chained punch whose chain so far (this punch included, length >= 2) is the start of at least one entry in combos starts on startup frame 1 + flowSkipFrames instead of frame 1, so its startup is that many ticks shorter (combination punches are delivered faster than single punches, see the spec's boxing notes). Range 0 to 2, and always at most (smallest punch startupFrames) - footwork.json smoothing.upperBodyFrames. labelFrames = how long the combo name stays on screen (60 = 1 s); a newer name replaces it and restarts the count.",
+    "maxChainLength": 4,
+    "flowSkipFrames": 1,
+    "labelFrames": 60
+  },
+  "combos": {
+    "_comment": "Issue #27 named combinations (the list the boxing-consultant verifies; names are display text). Each entry: name (shown on screen) and punches (in order). A punch is one of jab, cross, leadHook, rearHook, leadUppercut, rearUppercut, optionally with :head or :body to require that target (no suffix = either target). A chain whose punches equal an entry, from the chain's first punch, shows the name on the first Active tick of its last punch, whether it lands or not. An entry naming a punch the build cannot throw yet (steps 2 and 3) never matches. 2 to maxChainLength punches per entry; names must be unique; the same punch list may not appear twice.",
+    "list": [
+      { "name": "One-Two", "punches": ["jab", "cross"] },
+      { "name": "Double Jab", "punches": ["jab", "jab"] },
+      { "name": "Double Jab, Cross", "punches": ["jab", "jab", "cross"] },
+      { "name": "Body Jab, Cross Upstairs", "punches": ["jab:body", "cross:head"] },
+      { "name": "One-Two-Jab", "punches": ["jab", "cross", "jab"] },
+      { "name": "Jab, Hook", "punches": ["jab", "leadHook"] },
+      { "name": "One-Two-Hook", "punches": ["jab", "cross", "leadHook"] },
+      { "name": "One-Two-Hook-Cross", "punches": ["jab", "cross", "leadHook", "cross"] },
+      { "name": "Hook, Cross", "punches": ["leadHook", "cross"] },
+      { "name": "Cross-Hook-Cross", "punches": ["cross", "leadHook", "cross"] },
+      { "name": "Double Hook, Body and Head", "punches": ["leadHook:body", "leadHook:head"] },
+      { "name": "Jab, Rear Uppercut, Hook, Cross", "punches": ["jab", "rearUppercut", "leadHook", "cross"] },
+      { "name": "Rear Uppercut, Hook", "punches": ["rearUppercut", "leadHook"] }
+    ]
+  },
   "moves": {
     "jab": {
-      "_comment": "Lead-hand straight. Key J. Left glove in orthodox, right glove in southpaw. 6/3/9 ticks = 0.10 s / 0.05 s / 0.15 s, total 18 ticks = 0.30 s. Startup matches a measured throw-to-contact of about 0.12 s; the total is deliberately snappier than a real whole punch (about 0.4 to 0.5 s). Recovery can be cancelled into the cross (the one-two), in either stance.",
-      "startupFrames": 6,
-      "activeFrames": 3,
-      "recoveryFrames": 9,
+      "_comment": "Lead-hand straight. Key J. Left glove in orthodox, right glove in southpaw. #27: 5/2/7 ticks = 0.08 s / 0.03 s / 0.12 s, total 14 ticks = 0.23 s (was 6/3/9 = 18). The startup stays near a measured throw-to-contact of about 0.11 to 0.14 s (slightly quicker on purpose); the whole punch is deliberately snappier than a real whole punch (about 0.4 to 0.5 s) because the dead time after a punch is what read as slow. Recovery can be cancelled into the listed moves (step 1: double jab, one-two, slip out; steps 2 and 3 add leadHook, rearHook, rearUppercut), in either stance.",
+      "startupFrames": 5,
+      "activeFrames": 2,
+      "recoveryFrames": 7,
       "reachM": 1.10,
-      "cancelInto": ["cross"]
+      "cancelInto": ["jab", "cross", "slipLeft", "slipRight"]
     },
     "cross": {
-      "_comment": "Rear-hand straight. Key K. Right glove in orthodox, left glove in southpaw. 8/4/14 ticks = 0.13 s / 0.07 s / 0.23 s, total 26 ticks = 0.43 s (about 1.44 x the jab total). A bit slower and heavier than the jab, slightly longer reach; the gap is small on purpose because real jab and cross speeds are close. Keep the cross total <= 1.5 x the jab total so the one-two stays usable (checked by AC3).",
-      "startupFrames": 8,
-      "activeFrames": 4,
-      "recoveryFrames": 14,
+      "_comment": "Rear-hand straight. Key K. Right glove in orthodox, left glove in southpaw. #27: 7/3/10 ticks = 0.12 s / 0.05 s / 0.17 s, total 20 ticks = 0.33 s (was 8/4/14 = 26), 1.43 x the jab total. A bit slower and heavier than the jab, slightly longer reach; keep the cross total > the jab total and <= 1.5 x the jab total so the one-two stays usable (AC3 of player-controls.md). Recovery can be cancelled into the lead hand (step 1: jab; steps 2 and 3 add leadHook, leadUppercut) or a slip; never into another rear-hand punch.",
+      "startupFrames": 7,
+      "activeFrames": 3,
+      "recoveryFrames": 10,
       "reachM": 1.25,
-      "cancelInto": []
+      "cancelInto": ["jab", "slipLeft", "slipRight"]
+    },
+    "leadHook": {
+      "_comment": "STEP 2 (not read before step 2). Lead-hand hook. Key U. Left glove in orthodox, right in southpaw. 7/3/11 = 21 ticks = 0.35 s: slower than the straights (hooks are delivered slower than jab and cross), shorter reach (a bent arm). Tuning range: startup 6 to 8, reachM 0.85 to 1.00 (lower it first if the hook sweeps of the spec fail). Cancels: like every lead-hand punch (jab, cross, leadHook, rearHook, rearUppercut, slips).",
+      "startupFrames": 7,
+      "activeFrames": 3,
+      "recoveryFrames": 11,
+      "reachM": 0.95,
+      "cancelInto": ["jab", "cross", "leadHook", "rearHook", "rearUppercut", "slipLeft", "slipRight"]
+    },
+    "rearHook": {
+      "_comment": "STEP 2. Rear-hand hook. Key I. Right glove in orthodox, left in southpaw. 8/3/13 = 24 ticks = 0.40 s. Tuning range: startup 7 to 9, reachM 0.85 to 1.00. Cancels: like every rear-hand punch (jab, leadHook, leadUppercut, slips).",
+      "startupFrames": 8,
+      "activeFrames": 3,
+      "recoveryFrames": 13,
+      "reachM": 1.00,
+      "cancelInto": ["jab", "leadHook", "leadUppercut", "slipLeft", "slipRight"]
+    },
+    "leadUppercut": {
+      "_comment": "STEP 3. Lead-hand uppercut. Key M. Left glove in orthodox, right in southpaw. 7/3/11 = 21 ticks = 0.35 s, the shortest reach (a close-range punch). Tuning range: startup 6 to 8, reachM 0.82 to 0.95. Cancels: like every lead-hand punch.",
+      "startupFrames": 7,
+      "activeFrames": 3,
+      "recoveryFrames": 11,
+      "reachM": 0.90,
+      "cancelInto": ["jab", "cross", "leadHook", "rearHook", "rearUppercut", "slipLeft", "slipRight"]
+    },
+    "rearUppercut": {
+      "_comment": "STEP 3. Rear-hand uppercut. Key , (comma). Right glove in orthodox, left in southpaw. 8/3/13 = 24 ticks = 0.40 s. Tuning range: startup 7 to 9, reachM 0.85 to 1.00. Cancels: like every rear-hand punch.",
+      "startupFrames": 8,
+      "activeFrames": 3,
+      "recoveryFrames": 13,
+      "reachM": 0.95,
+      "cancelInto": ["jab", "leadHook", "leadUppercut", "slipLeft", "slipRight"]
     },
     "slipLeft": {
-      "_comment": "Slip to the boxer's own left (away from the side-on camera for the player), in either stance. Key Q. 3/15/12 ticks = 0.05 s / 0.25 s / 0.20 s, total 0.50 s. Evading only during active. Recovery can be cancelled into a jab or a cross (counter) but not into another slip. No source gives real slip durations: tuning values. Same as slipRight on purpose; separate entry so the two sides can be tuned apart later.",
+      "_comment": "Slip to the boxer's own left (away from the side-on camera for the player), in either stance. Key Q. #27: 3/12/9 ticks = 0.05 s / 0.20 s / 0.15 s, total 24 ticks = 0.40 s (was 3/15/12 = 30). Evading only during Active. punchCancelFromActiveFrame (#27, slip-then-punch): a punch may cancel the slip from this Active frame on (frame 7 of 12 = tick 10 of the slip) and through all of Recovery; evading stops on the tick the punch starts. With input.bufferFrames 8, a punch pressed on any tick from tick 2 of the slip fires (at tick 10 at the earliest). Must be 1 to activeFrames; tuning range 5 to activeFrames. No slip-to-slip. No source gives real slip durations: tuning values. Same as slipRight on purpose; separate entry so the two sides can be tuned apart later. Steps 2 and 3 append the hooks and uppercuts to cancelInto.",
       "startupFrames": 3,
-      "activeFrames": 15,
-      "recoveryFrames": 12,
+      "activeFrames": 12,
+      "recoveryFrames": 9,
+      "punchCancelFromActiveFrame": 7,
       "cancelInto": ["jab", "cross"]
     },
     "slipRight": {
-      "_comment": "Slip to the boxer's own right (toward the side-on camera for the player), in either stance. Key E. Same timings and cancels as slipLeft (see there).",
+      "_comment": "Slip to the boxer's own right (toward the side-on camera for the player), in either stance. Key E. Same timings, counter window and cancels as slipLeft (see there).",
       "startupFrames": 3,
-      "activeFrames": 15,
-      "recoveryFrames": 12,
+      "activeFrames": 12,
+      "recoveryFrames": 9,
+      "punchCancelFromActiveFrame": 7,
       "cancelInto": ["jab", "cross"]
     }
   },
   "guard": {
-    "_comment": "Hold to guard. 4 ticks = 0.07 s before blocking counts. Walking speed is multiplied while guard is raising or up.",
-    "raiseFrames": 4,
-    "moveSpeedMultiplier": 0.6
+    "_comment": "Hold to guard. #27: raiseFrames 3 ticks = 0.05 s before blocking counts (was 4). Walking speed is multiplied while guard is raising or up. punchFromGuard (#27): true = a punch press while GuardRaising or Guarding starts the punch (blocking stops for the punch; if the guard key is still held when the punch ends, the guard raises again over raiseFrames); false = the old rule (punches ignored while guard is held; a buffered press then waits, see the spec).",
+    "raiseFrames": 3,
+    "moveSpeedMultiplier": 0.6,
+    "punchFromGuard": true
   },
   "movement": {
-    "_comment": "Walk speed in m/s. minX is the furthest the player can back up (must be <= fighters.json ring.playerX and on the visible floor). minSeparationM is the closest the player's root may get to the opponent's root.",
-    "walkSpeedMps": 1.6,
+    "_comment": "Walk speed in m/s. #27: 2.0 (was 1.6). minX is the furthest the player can back up (must be <= fighters.json ring.playerX and on the visible floor). minSeparationM is the closest the player's root may get to the opponent's root.",
+    "walkSpeedMps": 2.0,
     "minX": -2.8,
     "minSeparationM": 0.75
   },
   "feedback": {
-    "_comment": "On-screen 'Contact: Jab' / 'Contact: Cross' text duration. 45 ticks = 0.75 s.",
+    "_comment": "On-screen 'Contact: <punch>' text duration. 45 ticks = 0.75 s.",
     "contactTextFrames": 45
   },
   "visual": {
-    "_comment": "Pose offsets for the code-driven move animation, fractions of fighter height (H) or width (W) as in fighters.json body. Developer may tune within about 30 percent so the move reads well; tune so a punch at gap == its reach visibly reaches the opponent. Values are written for the orthodox stance; a southpaw uses the same numbers mirrored (lead/rear glove roles swap between GloveL and GloveR, and the sign of every boxer-sideways offset and every stance turn flips). punchExtendH = forward glove travel for the jab and the cross. crossTorsoTurnDeg = torso/shoulder/head turn for the cross, rear shoulder forward (right shoulder in orthodox, left in southpaw). The jab has no turn. GUARD POSE (issue #12 playtest fix; the old raise of 0.04 H was barely visible): at full guard each glove moves, from the Idle stance guard, UP by guardGloveRaiseH x H (Idle glove centre is 0.84 H, just under the chin at about 0.86 H; +0.11 H puts it at about 0.95 H, eye level, inside the head's height span 0.86 to 1.015 H), INWARD toward the centre line by guardGloveInwardW x W (side-on this is hidden; it closes the gap between the gloves seen from the front), and BACK toward the face (opposite to the facing direction) by guardGloveBackH x H, so the gloves sit just in front of the face instead of an arm's length out (Idle glove centre is about 0.22 H ahead of the root, head front surface is 0.065 H; after the 0.06 pull-back the glove is about 0.16 H ahead of the root). Shipped values: raise 0.11, inward 0.14 (0.22 crossed the centre line), back 0.06, elbow raise share 0.25, elbow inward share 0.9. The elbow follows by shares of those moves: guardElbowRaiseShare of the raise (kept low so the elbows stay tucked at the ribs instead of flaring up), guardElbowInwardShare of the inward move; the elbow does not move back. The elbow is actually placed by a two-bone arm solver with fixed limb lengths (stretch at most 15 percent), so the two share values are hints, not exact offsets. All three new keys (guardGloveBackH, guardElbowRaiseShare, guardElbowInwardShare) are non-negative and replace the 0.5 elbow-share constant now in the animator; the developer may tune all guard values by about 30 percent so the gloves cover the face and no limb visibly stretches or pokes through the torso or head, in both stances. Values are for orthodox; a southpaw mirrors the sideways offsets as for every other pose. Slip (both sides, both stances, NOT mirrored by stance because the side is the boxer's own left or right): slipHeadDropH = upper-body dip; slipLeanDeg = roll toward the chosen side about the facing axis; slipTurnDeg = shoulder turn about the vertical axis, opposite sign for the two sides.",
+    "_comment": "Pose offsets for the code-driven move animation, fractions of fighter height (H) or width (W) as in fighters.json body. Developer may tune within about 30 percent so the move reads well; tune so a punch at gap == its reach visibly reaches the opponent. Values are written for the orthodox stance; a southpaw uses the same numbers mirrored (lead/rear glove roles swap between GloveL and GloveR, and the sign of every boxer-sideways offset and every stance turn flips). punchExtendH = forward glove travel for the jab and the cross. crossTorsoTurnDeg = torso/shoulder/head turn for the cross, rear shoulder forward (right shoulder in orthodox, left in southpaw). The jab has no turn. GUARD POSE (issue #12 playtest fix; the old raise of 0.04 H was barely visible): at full guard each glove moves, from the Idle stance guard, UP by guardGloveRaiseH x H (Idle glove centre is 0.84 H, just under the chin at about 0.86 H; +0.11 H puts it at about 0.95 H, eye level, inside the head's height span 0.86 to 1.015 H), INWARD toward the centre line by guardGloveInwardW x W (side-on this is hidden; it closes the gap between the gloves seen from the front), and BACK toward the face (opposite to the facing direction) by guardGloveBackH x H, so the gloves sit just in front of the face instead of an arm's length out (Idle glove centre is about 0.22 H ahead of the root, head front surface is 0.065 H; after the 0.06 pull-back the glove is about 0.16 H ahead of the root). Shipped values: raise 0.11, inward 0.14 (0.22 crossed the centre line), back 0.06, elbow raise share 0.25, elbow inward share 0.9. The elbow follows by shares of those moves: guardElbowRaiseShare of the raise (kept low so the elbows stay tucked at the ribs instead of flaring up), guardElbowInwardShare of the inward move; the elbow does not move back. The elbow is actually placed by a two-bone arm solver with fixed limb lengths (stretch at most 15 percent), so the two share values are hints, not exact offsets. All three new keys (guardGloveBackH, guardElbowRaiseShare, guardElbowInwardShare) are non-negative and replace the 0.5 elbow-share constant now in the animator; the developer may tune all guard values by about 30 percent so the gloves cover the face and no limb visibly stretches or pokes through the torso or head, in both stances. Values are for orthodox; a southpaw mirrors the sideways offsets as for every other pose. Slip (both sides, both stances, NOT mirrored by stance because the side is the boxer's own left or right): slipHeadDropH = upper-body dip; slipLeanDeg = roll toward the chosen side about the facing axis; slipTurnDeg = shoulder turn about the vertical axis, opposite sign for the two sides. HOOKS AND UPPERCUTS (#27, read from step 2 / step 3; spec docs/specs/punch-variety-and-pace.md Design H and U): leadHookTorsoTurnDeg = torso turn of the lead hook, lead shoulder coming across, i.e. the OPPOSITE direction to the cross turn; rearHookTorsoTurnDeg = torso turn of the rear hook, the SAME direction as the cross turn and larger; leadUppercutTorsoTurnDeg (opposite to the cross) and rearUppercutTorsoTurnDeg (same as the cross) are smaller. hookArcW = how far the hook glove swings OUT to its own side (away from the body centre line) at the middle of its approach, fraction of the attacker's W; it is 0 at rest and at the contact tick. hookElbowLiftH = the hook's elbow hint is raised by this fraction of H toward the glove's height (the elbow comes up and out). uppercutDipH = the uppercut glove first sinks by this fraction of H below its rest height; uppercutDipShare = the share of the startup blend spent sinking before it rises to the target. bentArmMinElbowDeg = hooks and uppercuts never open the elbow further than 180 minus this (degrees between upper arm and forearm direction), so the arm always reads bent; the reach tiers then go on to lean and stretch. Tuning ranges: torso turns 5 to 35; hookArcW 0.2 to 0.5; hookElbowLiftH 0.05 to 0.15; uppercutDipH 0.03 to 0.08; uppercutDipShare 0.3 to 0.5; bentArmMinElbowDeg 25 to 50.",
     "punchExtendH": 0.24,
     "crossTorsoTurnDeg": 25,
     "guardGloveRaiseH": 0.11,
@@ -63,6 +126,15 @@
     "guardElbowInwardShare": 0.9,
     "slipHeadDropH": 0.07,
     "slipLeanDeg": 18,
-    "slipTurnDeg": 20
+    "slipTurnDeg": 20,
+    "leadHookTorsoTurnDeg": 20,
+    "rearHookTorsoTurnDeg": 30,
+    "leadUppercutTorsoTurnDeg": 10,
+    "rearUppercutTorsoTurnDeg": 20,
+    "hookArcW": 0.35,
+    "hookElbowLiftH": 0.10,
+    "uppercutDipH": 0.05,
+    "uppercutDipShare": 0.4,
+    "bentArmMinElbowDeg": 35
   }
 }
