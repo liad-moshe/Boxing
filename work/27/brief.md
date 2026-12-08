@@ -25,3 +25,6 @@ game-designer · opus · rule (a) · 2026-12-08
 
 ## Constraints
 Milestone 1 scope; no external assets (all code-generated); builds on #24 head/body punches and #12 left/right punches. Files likely touched: data/balance/player-moves.json, footwork.json, src/Core (combo/punch logic + tests), game/ input and animation adapters, docs/specs/. Watch the ~400-line / >3-systems re-classify trigger.
+
+## Amendment 2026-12-08 (after G2)
+Client approved the spec and the 3-PR split (G2 yes; punch-from-guard stays on as the spec recommends; keys U/I/M/comma as in the spec). This branch/PR (#27) delivers STEP 1 ONLY: pace, slip-then-punch, chains and jab/cross combos (spec "Size and order of work"). Steps 2 (hooks) and 3 (uppercuts) get their own issues, branches and G3 playtests after step 1 ships; the approved spec covers all three, so they skip a new G2. Steps 2/3 data entries already in data/balance stay inert until their step. Size re-classification (G1 re-ask) is resolved by this split: step 1 is estimated at 200-280 prod lines, 3 systems or fewer.
