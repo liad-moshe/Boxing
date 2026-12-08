@@ -202,7 +202,7 @@ public class StanceTests
         Assert.Equal(FighterState.Cross, f.State);
         Assert.Equal(MovePhase.Startup, f.Phase);
         var cross = Moves.Get(FighterState.Cross);
-        for (var i = 1; i < cross.TotalFrames; i++)
+        for (var i = 1; i < cross.TotalFrames - Moves.FlowSkipFrames; i++) // issue #27: a one-two is a named combination, so the cross starts one startup frame in
         {
             f.Tick(default);
             Assert.Equal(FighterState.Cross, f.State);

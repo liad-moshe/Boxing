@@ -391,6 +391,9 @@ public partial class Smoke
         await NextFrame();
         ExpectPoseAtRest(root, rest, $"after the {stance} one-two");
 
+        // The opponent's reaction to the one-two must be over (issue #27 pace: the script now gets here sooner), or the landing lean-in below measures it.
+        await Frames(70);
+
         // AC27: slips, then a punch out of slip Recovery uses the stance's correct glove; guard raises both gloves.
         foreach (var (action, state, side) in new[]
         {
@@ -439,6 +442,31 @@ public partial class Smoke
         await WaitUntil(() => fight.ContactLabel.Visible, 14, "contact text for the cross");
         Expect(fight.ContactLabel.Text == "Contact: Cross", $"{stance}: unexpected contact text '{fight.ContactLabel.Text}'");
         await WaitUntil(() => fighter.State == FighterState.Idle && !fight.ContactLabel.Visible, 120, "idle after the contact cross");
+        // Issue #27 AC17: J then K a few frames apart name the combination; the label clears after combo.labelFrames.
+        await Tap(InputActions.FightJab);
+        await Frames(3);
+        await Tap(InputActions.FightCross);
+        await WaitUntil(() => fight.ComboLabel.Visible, 30, "combo label");
+        Expect(fight.ComboLabel.Text == "Combo: One-Two", $"{stance}: unexpected combo text '{fight.ComboLabel.Text}'");
+        await WaitUntil(() => !fight.ComboLabel.Visible && fighter.State == FighterState.Idle, moves.ComboLabelFrames + 30, "combo label to clear");
+        Expect(fight.ComboLabel.Text == string.Empty, $"{stance}: combo text not empty after it cleared");
+
+        // AC18: a punch pressed while the slip is still starting fires as the slip comes out; a punch fires out of the held guard.
+        await Tap(InputActions.FightSlipLeft);
+        await Frames(2);
+        await Tap(InputActions.FightJab);
+        await WaitUntil(() => fighter.State == FighterState.Jab, 20, "jab buffered during the slip");
+        Expect(!fighter.IsEvading, $"{stance}: still evading after the slip counter");
+        await WaitUntil(() => fighter.State == FighterState.Idle, 60, "idle after the buffered counter");
+        Input.ActionPress(InputActions.FightGuard);
+        await WaitUntil(() => fighter.State == FighterState.Guarding, 12, "guarding before the punch");
+        await Tap(InputActions.FightJab);
+        await WaitUntil(() => fighter.State == FighterState.Jab, 3, "jab out of the guard");
+        Expect(!fighter.IsBlocking, $"{stance}: blocking during a punch out of the guard");
+        await WaitUntil(() => fighter.State == FighterState.Guarding, 40, "guard back up while S is held");
+        Input.ActionRelease(InputActions.FightGuard);
+        await WaitUntil(() => fighter.State == FighterState.Idle && !fight.ContactLabel.Visible, 120, "idle after the guard jab");
+
         GD.Print($"SMOKE: {stance} player ok (cross torso turn {_turnSize[stance]:0.0000} m of eye span)");
     }
 

@@ -33,17 +33,7 @@ public class MoveSetTests
         Assert.True(moves.ContactTextFrames >= 1);
     }
 
-    [Fact]
-    public void Shipped_CancelTargets_AreTheSpecTable()
-    {
-        var moves = TestData.Moves();
-
-        Assert.Equal(new[] { FighterState.Cross }, moves.Get(FighterState.Jab).CancelInto);
-        Assert.Empty(moves.Get(FighterState.Cross).CancelInto);
-        Assert.Equal(new[] { FighterState.Jab, FighterState.Cross }, moves.Get(FighterState.SlipLeft).CancelInto);
-        Assert.Equal(new[] { FighterState.Jab, FighterState.Cross }, moves.Get(FighterState.SlipRight).CancelInto);
-    }
-
+    // The cancel lists are the #27 matrix (C1), pinned in Step1DataTests.
     [Theory]
     [InlineData("jab", "startupFrames", 0)]
     [InlineData("cross", "activeFrames", -2)]

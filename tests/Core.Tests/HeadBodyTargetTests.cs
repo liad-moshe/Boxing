@@ -97,8 +97,7 @@ public class HeadBodyTargetTests
             Assert.Null(f.Target);
         }
 
-        // Punches are ignored while guarding; L does nothing then.
-        f.Tick(new FighterInput(GuardHeld: true, JabPressed: true, BodyHeld: true));
+        // (A punch pressed out of the guard now starts (issue #27), so it has a target: covered by PunchFromGuardTests.)
         Assert.Equal(FighterState.Guarding, f.State);
         Assert.Null(f.Target);
 

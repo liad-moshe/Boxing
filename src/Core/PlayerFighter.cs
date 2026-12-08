@@ -1,11 +1,12 @@
 using System;
+using System.Collections.Generic;
 
 namespace Boxing.Core;
 
 /// <summary>
 /// One tick of player input. The four <c>Pressed</c> flags are true only on the tick of a fresh press
 /// (never on key repeat or while held). <c>MoveAxis</c> is -1 (back), 0 or +1 (forward).
-/// <c>BodyHeld</c> is the level of the body key (issue #24): read on the tick a punch starts, it aims that punch at the body; false means head.
+/// <c>BodyHeld</c> is the level of the body key (issues #24, #27): read on the tick a punch is pressed (also when the press waits in the input buffer), it aims that punch at the body; false means head.
 /// </summary>
 public readonly record struct FighterInput(
     int MoveAxis = 0,
@@ -18,9 +19,11 @@ public readonly record struct FighterInput(
 
 /// <summary>
 /// The player's move state machine, advanced in whole ticks (60 per second from the data file).
-/// A move started on tick N occupies ticks N to N + startup + active + recovery - 1; on the next tick the
-/// fighter is free and that tick's input is processed normally. Order inside one tick: (1) move timer and
-/// move end, (2) guard held or released, (3) fresh presses, (4) walking, (5) contact check.
+/// A move started on tick N occupies ticks N to N + startup + active + recovery - 1 (a flow punch, see below, is shorter by the flow skip);
+/// on the next tick the fighter is free and that tick's input is processed normally. Order inside one tick (issue #27, spec
+/// docs/specs/punch-variety-and-pace.md Part S): (1) move timer and move end, (2) guard held or released, (3a) buffer expiry, (3b) the highest-priority
+/// fresh press starts if legal now, else is stored in the one-slot buffer (the other presses of the tick are dropped), (3c) otherwise a buffered
+/// press that is legal now starts, (4) walking, (5) contact check and combo name.
 /// The opponent is idle: only its fixed X is known here.
 /// </summary>
 public sealed class PlayerFighter
@@ -29,10 +32,17 @@ public sealed class PlayerFighter
 
     private readonly MoveSet _moves;
     private readonly double _maxX;
+    private readonly List<ChainPunch> _chain = new();
     private int _moveTick;
+    private int _tickNumber;
     private bool _contactReported;
     private PunchTarget _target;
     private bool _headReachable = true;
+
+    // The one-slot input buffer: the latest press that could not start on its own tick.
+    private FighterState? _bufferedMove;
+    private int _bufferedTick;
+    private bool _bufferedBody;
 
     public PlayerFighter(MoveSet moves, double startX, double opponentX)
     {
@@ -126,9 +136,19 @@ public sealed class PlayerFighter
     /// </summary>
     public PunchTarget? Target => State is FighterState.Jab or FighterState.Cross ? _target : null;
 
+    /// <summary>The number of punches in the current chain (a run of punches each started by cancelling the one before); 0 when no punch is being thrown.</summary>
+    public int ChainLength => State is FighterState.Jab or FighterState.Cross ? _chain.Count : 0;
+
+    /// <summary>
+    /// The name of the combination the chain completed, on the first Active tick of the punch that completed it (landed or not); null on every
+    /// other tick.
+    /// </summary>
+    public string? ComboName { get; private set; }
+
     public void Tick(FighterInput input)
     {
         Contact = ContactKind.None;
+        ComboName = null;
 
         // (1) Move timer and move end.
         if (MoveSet.IsTimedMove(State))
@@ -147,22 +167,35 @@ public sealed class PlayerFighter
             UpdateGuard(input.GuardHeld);
         }
 
-        // (3) Fresh presses. Priority: SlipLeft, SlipRight, Jab, Cross. The first press that is legal now wins.
-        if (input.SlipLeftPressed && CanStart(FighterState.SlipLeft))
+        // (3a) A buffered press older than input.bufferFrames is dropped.
+        _tickNumber++;
+        if (_bufferedMove is not null && _tickNumber - _bufferedTick > _moves.InputBufferFrames)
         {
-            Start(FighterState.SlipLeft);
+            _bufferedMove = null;
         }
-        else if (input.SlipRightPressed && CanStart(FighterState.SlipRight))
+
+        // (3b) Only the highest-priority fresh press of this tick counts (SlipLeft, SlipRight, Jab, Cross): it starts if legal now, else it
+        // replaces the buffer slot. Every other press of this tick is dropped.
+        var started = false;
+        if (FreshPress(input) is { } pressed)
         {
-            Start(FighterState.SlipRight);
+            if (CanStart(pressed))
+            {
+                Begin(pressed, input.BodyHeld);
+                started = true;
+            }
+            else
+            {
+                _bufferedMove = pressed;
+                _bufferedTick = _tickNumber;
+                _bufferedBody = input.BodyHeld;
+            }
         }
-        else if (input.JabPressed && CanStart(FighterState.Jab))
+
+        // (3c) Nothing started: a buffered press that is legal now starts, with the body level of its press tick.
+        if (!started && _bufferedMove is { } waiting && CanStart(waiting))
         {
-            StartPunch(FighterState.Jab, input.BodyHeld);
-        }
-        else if (input.CrossPressed && CanStart(FighterState.Cross))
-        {
-            StartPunch(FighterState.Cross, input.BodyHeld);
+            Begin(waiting, _bufferedBody);
         }
 
         // (4) Walking, then the bounds every tick.
@@ -179,14 +212,28 @@ public sealed class PlayerFighter
 
         X = Math.Min(Math.Max(X, _moves.MinX), _maxX);
 
-        // (5) Contact: first Active tick of a punch whose reach covers the gap.
-        if (State is FighterState.Jab or FighterState.Cross && Phase == MovePhase.Active && !_contactReported
-            && PunchWillLand)
+        // (5) Contact: first Active tick of a punch whose reach covers the gap. The combo name comes on that same tick, landed or not.
+        if (State is FighterState.Jab or FighterState.Cross && Phase == MovePhase.Active)
         {
-            _contactReported = true;
-            Contact = State == FighterState.Jab ? ContactKind.Jab : ContactKind.Cross;
+            if (PhaseFrame == 1)
+            {
+                ComboName = _moves.Combos.Match(_chain)?.Name;
+            }
+
+            if (!_contactReported && PunchWillLand)
+            {
+                _contactReported = true;
+                Contact = State == FighterState.Jab ? ContactKind.Jab : ContactKind.Cross;
+            }
         }
     }
+
+    private static FighterState? FreshPress(FighterInput input) =>
+        input.SlipLeftPressed ? FighterState.SlipLeft
+        : input.SlipRightPressed ? FighterState.SlipRight
+        : input.JabPressed ? FighterState.Jab
+        : input.CrossPressed ? FighterState.Cross
+        : null;
 
     private bool InReach(FighterState punch) => OpponentX - X <= _moves.Get(punch).ReachM + ReachEpsilon;
 
@@ -218,6 +265,7 @@ public sealed class PlayerFighter
         }
     }
 
+    /// <summary>Whether a press of <paramref name="move"/> could start on this very tick (the legality of a fresh press, including the chain limit).</summary>
     private bool CanStart(FighterState move)
     {
         switch (State)
@@ -226,15 +274,24 @@ public sealed class PlayerFighter
                 return true;
             case FighterState.GuardRaising:
             case FighterState.Guarding:
-                return IsSlip(move);
+                return IsSlip(move) || _moves.PunchFromGuard;
             default:
-                // A timed move: only its Recovery can be cancelled, and only into the data file's targets.
-                if (Phase != MovePhase.Recovery)
+                var def = _moves.Get(State);
+                var open = IsSlip(State)
+                    ? Phase == MovePhase.Recovery || (Phase == MovePhase.Active && PhaseFrame >= def.PunchCancelFromActiveFrame)
+                    : Phase == MovePhase.Recovery;
+                if (!open)
                 {
                     return false;
                 }
 
-                foreach (var target in _moves.Get(State).CancelInto)
+                // A punch that has reached the chain cap can still be cancelled into a slip, but not into another punch.
+                if (!IsSlip(move) && !IsSlip(State) && _chain.Count >= _moves.MaxChainLength)
+                {
+                    return false;
+                }
+
+                foreach (var target in def.CancelInto)
                 {
                     if (target == move)
                     {
@@ -246,19 +303,38 @@ public sealed class PlayerFighter
         }
     }
 
-    private void StartPunch(FighterState move, bool bodyHeld)
+    /// <summary>Starts a press that is legal now: a slip, or a punch aimed by the body level of its press tick.</summary>
+    private void Begin(FighterState move, bool bodyHeld)
     {
-        Start(move);
+        _bufferedMove = null;
+        if (IsSlip(move))
+        {
+            _chain.Clear();
+            Start(move, 0);
+            return;
+        }
+
+        // A punch started by cancelling a punch's Recovery joins that punch's chain; from anything else it starts a new one.
+        if (State is not (FighterState.Jab or FighterState.Cross))
+        {
+            _chain.Clear();
+        }
+
         _target = bodyHeld ? PunchTarget.Body : PunchTarget.Head;
+        _chain.Add(new ChainPunch(move, _target));
+
+        // Flow punch: a chained punch whose chain so far starts a named combination begins part-way through its startup.
+        var skip = _chain.Count >= 2 && _moves.Combos.IsPrefix(_chain) ? _moves.FlowSkipFrames : 0;
+        Start(move, skip);
 
         // The head-reach check is asked once, here, for a Head punch only; a Body punch always reaches.
         _headReachable = _target == PunchTarget.Body || HeadReach is null || !InReach(move) || HeadReach(move, OpponentX - X);
     }
 
-    private void Start(FighterState move)
+    private void Start(FighterState move, int skippedStartupFrames)
     {
         State = move;
-        _moveTick = 1;
+        _moveTick = 1 + skippedStartupFrames;
         GuardFrame = 0;
         _contactReported = false;
     }

@@ -31,10 +31,19 @@ public class QaPlaytestFixTests
 
     private static FighterInput Press(ContactKind kind) => kind == ContactKind.Jab ? new FighterInput(JabPressed: true) : new FighterInput(CrossPressed: true);
 
+    /// <summary>The last tick (zero-based, from the first punch's press) on which the second punch can still cancel the first one's Recovery: its last Recovery tick.</summary>
+    private static int MaxDelay(ContactKind first) => Moves.Get(first == ContactKind.Jab ? FighterState.Jab : FighterState.Cross).RecoveryFrames - 1;
+
+    /// <summary>The flow skip the second punch gets after the first (issue #27): only a cross cancelled out of a jab is a named combination (One-Two).</summary>
+    private static int Skip(ContactKind first) => first == ContactKind.Jab ? Moves.FlowSkipFrames : 0;
+
     /// <summary>Runs a fresh fighter: kind1 pressed on tick 0, then kind2 pressed on the first tick at or after (earliest accepted + extra). Returns the contact ticks.</summary>
-    private static (int Press2, int Contact1, int Contact2) Combo(ContactKind first, ContactKind second, int extraDelay, bool earliestOnly = false)
+    private static (int Press2, int Contact1, int Contact2) Combo(ContactKind first, ContactKind second, int extraDelay, bool earliestOnly = false) =>
+        ComboAt(first, second, Earliest(first, second) + (earliestOnly ? 0 : extraDelay));
+
+    /// <summary>The earliest tick (zero-based) on which the second press starts the second punch (the first punch's first Recovery tick; buffering does not change it).</summary>
+    private static int Earliest(ContactKind first, ContactKind second)
     {
-        // Pass 1: find the earliest tick the second punch is accepted (the press is ignored during startup/active, and the cross has no cancel).
         var earliest = -1;
         for (var t = 1; t < 200 && earliest < 0; t++)
         {
@@ -44,14 +53,19 @@ public class QaPlaytestFixTests
                 f.Tick(i == 0 ? Press(first) : i == t ? Press(second) : default);
             }
 
-            if (f.State == (second == ContactKind.Jab ? FighterState.Jab : FighterState.Cross) && f.PhaseFrame == 1)
+            if (f.State == (second == ContactKind.Jab ? FighterState.Jab : FighterState.Cross))
             {
                 earliest = t;
             }
         }
 
         Assert.True(earliest > 0, "the second punch is never accepted");
-        var press2 = earliestOnly ? earliest : earliest + extraDelay;
+        return earliest;
+    }
+
+    /// <summary>Runs a fresh fighter: kind1 pressed on tick 0, kind2 pressed on tick <paramref name="press2"/>. Returns the contact ticks.</summary>
+    private static (int Press2, int Contact1, int Contact2) ComboAt(ContactKind first, ContactKind second, int press2)
+    {
         var g = new PlayerFighter(Moves, Roster.OpponentX - Gap, Roster.OpponentX);
         var contacts = new List<int>();
         for (var i = 0; i < press2 + 60; i++)
@@ -92,12 +106,12 @@ public class QaPlaytestFixTests
     }
 
     // AC18 cases (a) to (d): the first reaction is still at least 20 percent of its peak on the tick before the second contact, with the gaps
-    // measured from a real PlayerFighter at the earliest accepted second press and at every whole delay after it (0 to 9 ticks after a jab, 0 to 18 after a cross).
+    // measured from a real PlayerFighter at the earliest accepted second press and at every whole delay after it while the first punch is still in Recovery (issue #27: 0 to recovery - 1).
     [Theory]
     [MemberData(nameof(Scenarios))]
     public void The_gap_measured_from_real_key_presses_leaves_the_first_reaction_at_20_percent_or_more(ContactKind first, ContactKind second, BodySide side)
     {
-        var maxDelay = first == ContactKind.Jab ? 9 : 18;
+        var maxDelay = MaxDelay(first);
         var peaks = PeakChannels(Peaks(first));
         var gaps = new List<int>();
         for (var d = 0; d <= maxDelay; d++)
@@ -116,7 +130,10 @@ public class QaPlaytestFixTests
 
         // (a) / (c): the earliest accepted press; (b) / (d): natural pace is the later gaps.
         _output.WriteLine($"{first} then {second} ({side}): contact gaps {gaps[0]} (earliest) to {gaps[^1]} ticks = {gaps[0] / 60.0:0.00} to {gaps[^1] / 60.0:0.00} s");
-        Assert.Equal(first == ContactKind.Jab ? (11, 20) : (24, 42), (gaps[0], gaps[^1]));
+        var firstMove = Moves.Get(first == ContactKind.Jab ? FighterState.Jab : FighterState.Cross);
+        var secondMove = Moves.Get(second == ContactKind.Jab ? FighterState.Jab : FighterState.Cross);
+        var lowest = firstMove.ActiveFrames + secondMove.StartupFrames - Skip(first);
+        Assert.Equal((lowest, lowest + firstMove.RecoveryFrames - 1), (gaps[0], gaps[^1]));
     }
 
     // The measured gaps must equal what the spec formula says (an independent check of the formula, not only of the thresholds).
@@ -125,16 +142,16 @@ public class QaPlaytestFixTests
     {
         var jab = Moves.Get(FighterState.Jab);
         var cross = Moves.Get(FighterState.Cross);
-        for (var d = 0; d <= 9; d++)
+        for (var d = 0; d <= MaxDelay(ContactKind.Jab); d++)
         {
             var (_, c1, c2) = Combo(ContactKind.Jab, ContactKind.Cross, d);
-            Assert.Equal(jab.ActiveFrames + cross.StartupFrames + d, c2 - c1);
+            Assert.Equal(jab.ActiveFrames + cross.StartupFrames - Moves.FlowSkipFrames + d, c2 - c1);
         }
 
-        for (var d = 0; d <= 18; d++)
+        for (var d = 0; d <= MaxDelay(ContactKind.Cross); d++)
         {
             var (_, c1, c2) = Combo(ContactKind.Cross, ContactKind.Jab, d);
-            Assert.Equal(cross.TotalFrames + jab.StartupFrames - cross.StartupFrames + d, c2 - c1);
+            Assert.Equal(cross.ActiveFrames + jab.StartupFrames + d, c2 - c1);
         }
     }
 
@@ -142,8 +159,8 @@ public class QaPlaytestFixTests
     [Fact]
     public void The_reworded_playtest_item_3_presses_land_on_a_running_reaction()
     {
-        // 3a: K pressed 15 ticks (0.25 s) after J.
-        var (p2a, a1, a2) = Combo(ContactKind.Jab, ContactKind.Cross, 15 - 9);
+        // 3a: K pressed 15 ticks (0.25 s) after J (the jab is over by then at the #27 pace, so the cross is a plain, unchained one).
+        var (p2a, a1, a2) = ComboAt(ContactKind.Jab, ContactKind.Cross, 15);
         Assert.Equal(15, p2a);
         var gapA = a2 - a1;
         var jabLeft = ResidualBeforeSecondContact(ContactKind.Jab, BodySide.Left, gapA, 1);
@@ -154,7 +171,7 @@ public class QaPlaytestFixTests
 
         // 3b: K, wait for the arm to return (K is over after TotalFrames ticks = first free tick), then J 15 ticks later => press J at TotalFrames + 15.
         var cross = Moves.Get(FighterState.Cross);
-        var (p2b, b1, b2) = Combo(ContactKind.Cross, ContactKind.Jab, 15);
+        var (p2b, b1, b2) = ComboAt(ContactKind.Cross, ContactKind.Jab, cross.TotalFrames + 15);
         Assert.Equal(cross.TotalFrames + 15, p2b);
         var gapB = b2 - b1;
         var crossLeft = ResidualBeforeSecondContact(ContactKind.Cross, BodySide.Right, gapB, 1);
@@ -169,7 +186,7 @@ public class QaPlaytestFixTests
     [MemberData(nameof(Scenarios))]
     public void The_second_hit_adds_to_the_running_reaction_without_a_dip_and_stays_under_the_cap(ContactKind first, ContactKind second, BodySide side)
     {
-        var maxDelay = first == ContactKind.Jab ? 9 : 18;
+        var maxDelay = MaxDelay(first);
         var cross = Tuning.Reaction.Cross;
         var caps = new[] { Tuning.Reaction.StackCapShare * cross.HeadPitchDeg, Tuning.Reaction.StackCapShare * cross.HeadYawDeg, Tuning.Reaction.StackCapShare * cross.TorsoPitchDeg, Tuning.Reaction.StackCapShare * cross.RockBackH };
         for (var d = 0; d <= maxDelay; d++)
@@ -268,7 +285,8 @@ public class QaPlaytestFixTests
     {
         var firstMove = Moves.Get(first == ContactKind.Jab ? FighterState.Jab : FighterState.Cross);
         var secondMove = Moves.Get(second == ContactKind.Jab ? FighterState.Jab : FighterState.Cross);
-        var maxDelay = first == ContactKind.Jab ? 9 : 18;
+        var maxDelay = MaxDelay(first);
+        var skip = Skip(first);
         var checkedTicks = 0;
         var capped = 0;
         var worstInside = double.NegativeInfinity;
@@ -288,18 +306,14 @@ public class QaPlaytestFixTests
                     var upper = new UpperState(second == ContactKind.Cross ? Moves.Visual.CrossTorsoTurnDeg * StanceRules.MirrorSign(stance) : 0, default);
                     for (var d = 0; d <= maxDelay; d += 3)
                     {
-                        var g = firstMove.ActiveFrames + (first == ContactKind.Jab ? secondMove.StartupFrames + d : 0);
-                        if (first == ContactKind.Cross)
-                        {
-                            g = firstMove.TotalFrames + secondMove.StartupFrames - firstMove.StartupFrames + d;
-                        }
+                        var g = firstMove.ActiveFrames + secondMove.StartupFrames - skip + d;
 
                         // Struck-pose timeline: first contact at tick 0, second at tick g. pose[T] is the pose the attacker reads on global tick T.
                         var reaction = new HitReaction(Tuning.Reaction);
                         reaction.Register(first, StruckPart.Head, BodySide.Left, 1);
-                        var press2 = g - secondMove.StartupFrames;
+                        var press2 = g - (secondMove.StartupFrames - skip);
                         var poses = new List<StruckPose>();
-                        for (var t = 0; t < g + secondMove.TotalFrames; t++)
+                        for (var t = 0; t < g + secondMove.TotalFrames + 1; t++)
                         {
                             if (t == g)
                             {
@@ -322,8 +336,8 @@ public class QaPlaytestFixTests
                                     continue;
                                 }
 
-                                var blends = Blends(second, stance, gap);
-                                for (var m = 1; m <= secondMove.TotalFrames; m++)
+                                var blends = Blends(second, stance, gap).Skip(skip).ToList(); // a flow punch starts part-way through its startup
+                                for (var m = 1; m <= blends.Count; m++)
                                 {
                                     var pose = poses[Math.Max(0, press2 + m - 1)];
                                     var plan = contact.Plan(arm, gap, pose, upper, target);

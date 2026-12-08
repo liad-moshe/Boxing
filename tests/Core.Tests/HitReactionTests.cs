@@ -233,36 +233,41 @@ public class HitReactionTests
 
     private static double[] PeakChannels(PunchReaction p) => new[] { p.HeadPitchDeg, p.HeadYawDeg, p.TorsoPitchDeg, p.RockBackH };
 
-    /// <summary>AC18 (playtest fix, PR #23): at normal combo pace the next punch lands while the first reaction is still clearly visible.</summary>
-    [Theory]
-    [InlineData(ContactKind.Jab, BodySide.Left)]
-    [InlineData(ContactKind.Jab, BodySide.Right)]
-    [InlineData(ContactKind.Cross, BodySide.Left)]
-    [InlineData(ContactKind.Cross, BodySide.Right)]
-    public void The_first_reaction_is_still_at_least_20_percent_when_the_next_punch_of_a_combo_lands(ContactKind first, BodySide side)
+    private static FighterState StateOf(ContactKind kind) => kind == ContactKind.Jab ? FighterState.Jab : FighterState.Cross;
+
+    private static ContactKind KindOf(FighterState state) => state == FighterState.Jab ? ContactKind.Jab : ContactKind.Cross;
+
+    public static IEnumerable<object[]> ChainedPairs()
     {
         var moves = TestData.Moves();
-        var jab = moves.Get(FighterState.Jab);
-        var cross = moves.Get(FighterState.Cross);
-        var gaps = new List<int>();
-        if (first == ContactKind.Jab)
+        foreach (var first in new[] { FighterState.Jab, FighterState.Cross })
         {
-            for (var d = 0; d <= 9; d++)
+            foreach (var second in moves.Get(first).CancelInto.Where(m => m is FighterState.Jab or FighterState.Cross))
             {
-                gaps.Add(jab.ActiveFrames + cross.StartupFrames + d);
+                foreach (var side in new[] { BodySide.Left, BodySide.Right })
+                {
+                    yield return new object[] { KindOf(first), KindOf(second), side };
+                }
             }
         }
-        else
-        {
-            for (var d = 0; d <= 18; d++)
-            {
-                gaps.Add(cross.TotalFrames + jab.StartupFrames - cross.StartupFrames + d);
-            }
-        }
+    }
 
-        Assert.Equal(first == ContactKind.Jab ? (11, 20) : (24, 42), (gaps[0], gaps[^1]));
+    /// <summary>
+    /// AC15 of docs/specs/punch-variety-and-pace.md (replaces the two g-ranges of punch-contact AC18): a second punch B that A's cancel list allows
+    /// has its contact g ticks after A's, for every g from A.active + B.startup - flowSkip (B cancelled on A's first Recovery tick, flow punch) to
+    /// A.active + A.recovery - 1 + B.startup (its last Recovery tick, no skip); A's reaction is still at least 20 percent of its peak on the tick before.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ChainedPairs))]
+    public void The_first_reaction_is_still_at_least_20_percent_when_the_next_punch_of_a_chain_lands(ContactKind first, ContactKind second, BodySide side)
+    {
+        var moves = TestData.Moves();
+        var a = moves.Get(StateOf(first));
+        var b = moves.Get(StateOf(second));
+        var lowest = a.ActiveFrames + b.StartupFrames - moves.FlowSkipFrames;
+        var highest = a.ActiveFrames + a.RecoveryFrames - 1 + b.StartupFrames;
         var peaks = PeakChannels(Peaks(first));
-        foreach (var g in gaps)
+        for (var g = lowest; g <= highest; g++)
         {
             var r = new HitReaction(Tuning.Reaction);
             r.Register(first, StruckPart.Head, side, 1);
@@ -275,8 +280,39 @@ public class HitReactionTests
             var now = Channels(before);
             for (var i = 0; i < 4; i++)
             {
-                Assert.True(now[i] >= 0.2 * peaks[i], $"{first} then a contact {g} ticks later: channel {i} is {now[i]} of peak {peaks[i]}");
+                Assert.True(now[i] >= 0.2 * peaks[i], $"{first} then {second} contact {g} ticks later: channel {i} is {now[i]} of peak {peaks[i]}");
             }
+        }
+    }
+
+    /// <summary>The gaps a real fighter produces (every cancel tick of A's Recovery, the data's flow skip included) all lie inside the AC15 range.</summary>
+    [Theory]
+    [MemberData(nameof(ChainedPairs))]
+    public void Gaps_measured_from_a_real_chain_lie_inside_the_range_of_the_check(ContactKind first, ContactKind second, BodySide side)
+    {
+        _ = side;
+        var moves = TestData.Moves();
+        var roster = TestData.Roster();
+        var a = moves.Get(StateOf(first));
+        var b = moves.Get(StateOf(second));
+        var lowest = a.ActiveFrames + b.StartupFrames - moves.FlowSkipFrames;
+        var highest = a.ActiveFrames + a.RecoveryFrames - 1 + b.StartupFrames;
+        var firstRecovery = a.StartupFrames + a.ActiveFrames; // zero-based index of A's first Recovery tick
+        for (var press2 = firstRecovery; press2 < firstRecovery + a.RecoveryFrames; press2++)
+        {
+            var f = new PlayerFighter(moves, roster.OpponentX - 0.9, roster.OpponentX);
+            var contacts = new List<int>();
+            for (var i = 0; i < press2 + 60; i++)
+            {
+                f.Tick(i == 0 ? Sim.Press(StateOf(first)) : i == press2 ? Sim.Press(StateOf(second)) : default);
+                if (f.Contact != ContactKind.None)
+                {
+                    contacts.Add(i);
+                }
+            }
+
+            Assert.Equal(2, contacts.Count);
+            Assert.InRange(contacts[1] - contacts[0], lowest, highest);
         }
     }
 

@@ -179,6 +179,9 @@ public class GoldenFollowTraceTests
         -1.0062796883582474,
     };
 
+    /// <summary>The walk speed the golden traces were recorded at. Pinned here, not read from the data: this test guards the camera, not the walk speed (issue #27 raised it to 2.0).</summary>
+    private const double RecordedWalkSpeedMps = 1.6;
+
     [Theory]
     [InlineData(16.0 / 9.0)]
     [InlineData(21.0 / 9.0)]
@@ -194,7 +197,7 @@ public class GoldenFollowTraceTests
     {
             while (Math.Abs(x - target) > 1e-12)
             {
-                x = RigKit.Step(x, target);
+                x = RigKit.Step(x, target, RigKit.Dt, RecordedWalkSpeedMps);
                 var pose = rig.Tick(RigKit.Dt, x, o, aspect);
                 Assert.True(n < golden.Length, "the walk is longer than the golden trace");
                 Assert.True(Math.Abs(pose.X - golden[n]) <= 1e-12, $"tick {n}: X {pose.X:R} differs from golden {golden[n]:R} at aspect {aspect:0.00}");

@@ -5,3 +5,4 @@
 - 2026-12-08 boxing-consultant: DONE — work/27/boxing-review.md (12 confirmed, 5 correct-as, 3 change, 9 abstraction); drop/relabel 3 invented combos, rename Cross Upstairs; sources S17,S18 added; PDFs read via r.jina.ai text proxy
 - 2026-12-08 game-designer(opus): NEEDS-CLIENT — spec revised with boxing review (15 sourced combos, 3 steps); questions: keys U/I/M/comma, punch out of guard, 3-PR split. G1 re-ask (size) + G2 pending
 - 2026-12-08 G2: client approved spec + 3-PR split; this PR = step 1 only; developer next (sonnet, no override)
+- 2026-12-08 developer: DONE — step 1 built; build 0 warnings, 787 tests passed, smoke PASS; ~330-360 prod lines, 3 systems; plan.md fully ticked

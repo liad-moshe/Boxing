@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json.Nodes;
 
 namespace Boxing.Core.Tests;
@@ -55,6 +56,23 @@ internal static class TestData
     {
         var roster = Roster();
         return MoveSet.Parse(MovesText(), roster.PlayerX, roster.OpponentX);
+    }
+
+    /// <summary>The shipped moves with <c>combos.list</c> replaced by exactly these entries (name, punches).</summary>
+    public static MoveSet MovesWithCombos(params (string Name, string[] Punches)[] entries)
+    {
+        var text = Edited(r => r["combos"]!["list"] = new JsonArray(entries
+            .Select(e => (JsonNode)new JsonObject { ["name"] = e.Name, ["punches"] = new JsonArray(e.Punches.Select(p => (JsonNode)JsonValue.Create(p)!).ToArray()) })
+            .ToArray()));
+        var roster = Roster();
+        return MoveSet.Parse(text, roster.PlayerX, roster.OpponentX);
+    }
+
+    /// <summary>The shipped moves with one edit applied.</summary>
+    public static MoveSet MovesEdited(Action<JsonNode> edit)
+    {
+        var roster = Roster();
+        return MoveSet.Parse(Edited(edit), roster.PlayerX, roster.OpponentX);
     }
 
     /// <summary>The shipped moves text with one edit applied to the parsed tree (path of keys, new value or null to remove).</summary>
