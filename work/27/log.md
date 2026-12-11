@@ -1,8 +1,0 @@
-- 2026-12-11 playtest-feedback: PR #28 items 2-4 (double cross too fast, unnamed quick sequences, anti-mash); client approved fixing on this branch
-- 2026-12-11 game-designer(sonnet): DONE — 'named or wait' rule C7 (namedCancelsOnly, unnamedResetFrames=10), AC40-47; K,K gap 20->30 ticks; questions on feel (0.5s) and triple jab. boxing-review.md restored from 07ca262 for the consultant
-- 2026-12-11 boxing-consultant: DONE — work/27/boxing-review-fix1.md (1 confirmed, 4 correct-as, 4 abstraction, 0 change; 5 wording fixes: 'double cross 0.50 s' claim holds for the cross only; reset 0.17 s and same-hand repeats are abstraction)
-- 2026-12-11 game-designer(sonnet): DONE — boxing wording applied; G2 for the fix pending (feel Qs: 0.5 s double cross; triple jab unnamed)
-- 2026-12-11 G2: client approved anti-mash rule (reset 10 ticks = 0.5 s double cross; triple jab stays unnamed); developer next (sonnet)
-- 2026-12-11 developer: DONE — named-or-wait rule built; build 0 warnings, 840 tests passed, smoke PASS (~7 min; 3 earlier runs failed camera timing checks while stray godot/dotnet processes ran); ~90 prod lines, 1 system
-- 2026-12-11 qa: PASS — fix 1, 0 defects; 856 passed/1 skipped incl. 16 QA tests; smoke PASS first time on idle machine (no flakiness seen); notes: 2 whitespace nits in MoveSet/PlayerFighter, AC47 wording 'items 1 and 4' should be 'item 1'; kb lacks namedCancelsOnly/unnamedResetFrames
-- 2026-12-11 kb-keeper: DONE — feature-map (5 rows changed), input-map (fight_jab, fight_cross)
