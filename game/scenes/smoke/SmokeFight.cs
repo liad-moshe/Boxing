@@ -55,6 +55,10 @@ public partial class Smoke
             await ContactScript();
             GameSession.Clear();
 
+            // Issue #27 step 2: the hooks (AC29, AC30).
+            await HooksScript();
+            GameSession.Clear();
+
             Expect(_turnSize.ContainsKey(Stance.Orthodox) && _turnSize.ContainsKey(Stance.Southpaw), "cross torso turn was not measured for both stances");
             Expect(
                 Math.Abs(_turnSize[Stance.Orthodox] - _turnSize[Stance.Southpaw]) <= 0.05f * _turnSize[Stance.Orthodox],
@@ -84,6 +88,7 @@ public partial class Smoke
         // AC17 / AC24: controls are live at the ring's start, the hint is on screen, the player is Idle at ring.playerX.
         Expect(fight.HintLabel.Visible && fight.HintLabel.Text == FightController.HintText, "controls hint is not shown");
         Expect(fight.HintLabel.Text.Contains("J  jab", StringComparison.Ordinal), "hint does not list the jab key");
+        Expect(fight.HintLabel.Text == "A / D  move    J  jab    K  cross    U / I  hook    L  body (hold)    S  guard (hold)    Q / E  slip left / right    Esc  menu", "the controls hint is not the step 2 text");
         Expect(fighter.State == FighterState.Idle && Math.Abs(fighter.X - roster.PlayerX) < 1e-9, "player does not start Idle at ring.playerX");
         CheckInputMap();
 
@@ -564,6 +569,7 @@ public partial class Smoke
             (InputActions.FightForward, Key.D), (InputActions.FightBack, Key.A), (InputActions.FightJab, Key.J),
             (InputActions.FightCross, Key.K), (InputActions.FightGuard, Key.S), (InputActions.FightSlipLeft, Key.Q),
             (InputActions.FightSlipRight, Key.E), (InputActions.FightBody, Key.L),
+            (InputActions.FightLeadHook, Key.U), (InputActions.FightRearHook, Key.I),
         };
         var forbidden = new[] { Key.Escape, Key.Enter, Key.KpEnter, Key.Left, Key.Right, Key.Up, Key.Down, Key.Space };
         foreach (var (action, key) in expected)
@@ -579,6 +585,8 @@ public partial class Smoke
         foreach (var action in InputMap.GetActions())
         {
             Expect(action == InputActions.FightBody || !PhysicalKeys(action).Contains(Key.L), $"{action} also uses L");
+            Expect(action == InputActions.FightLeadHook || !PhysicalKeys(action).Contains(Key.U), $"{action} also uses U");
+            Expect(action == InputActions.FightRearHook || !PhysicalKeys(action).Contains(Key.I), $"{action} also uses I");
         }
 
         Expect(PhysicalKeys("ui_back").SetEquals(new[] { Key.Escape }), "ui_back changed");

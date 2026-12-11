@@ -152,7 +152,11 @@ public partial class Smoke
 
         // Far gaps first (the player only walks forward).
         var runs = new List<(StringName Action, FighterState State, ContactKind Kind, double Gap)>();
-        foreach (var (action, state, kind) in new[] { (InputActions.FightJab, FighterState.Jab, ContactKind.Jab), (InputActions.FightCross, FighterState.Cross, ContactKind.Cross) })
+        foreach (var (action, state, kind) in new[]
+        {
+            (InputActions.FightJab, FighterState.Jab, ContactKind.Jab), (InputActions.FightCross, FighterState.Cross, ContactKind.Cross),
+            (InputActions.FightLeadHook, FighterState.LeadHook, ContactKind.LeadHook), (InputActions.FightRearHook, FighterState.RearHook, ContactKind.RearHook),
+        })
         {
             var reach = moves.Get(state).ReachM;
             var end = body ? reach : Math.Min(reach, fight.HeadReachLimit(state));
@@ -170,7 +174,7 @@ public partial class Smoke
             var side = StanceRules.PunchSide(state, stance) == BodySide.Left ? "GloveL" : "GloveR";
             var glove = player.GetNode<MeshInstance3D>(side);
             var gloveRest = playerRest[side].Basis.Y.Length();
-            var peak = kind == ContactKind.Jab ? tuning.Reaction.Jab : tuning.Reaction.Cross;
+            var peak = kind == ContactKind.Jab ? tuning.Reaction.Jab : kind == ContactKind.Cross ? tuning.Reaction.Cross : tuning.Reaction.Hook;
             if (body)
             {
                 Input.ActionPress(InputActions.FightBody);

@@ -16,6 +16,10 @@ public static class InputActions
     public static readonly StringName FightBack = "fight_back";
     public static readonly StringName FightJab = "fight_jab";
     public static readonly StringName FightCross = "fight_cross";
+
+    // Hooks (issue #27 step 2): physical U (lead hook) and I (rear hook).
+    public static readonly StringName FightLeadHook = "fight_lead_hook";
+    public static readonly StringName FightRearHook = "fight_rear_hook";
     public static readonly StringName FightGuard = "fight_guard";
     public static readonly StringName FightSlipLeft = "fight_slip_left";
     public static readonly StringName FightSlipRight = "fight_slip_right";
