@@ -49,7 +49,7 @@ public sealed class FightCameraRig
     }
 
     /// <summary>
-    /// A landed player punch. Only Jab and Cross count, and only once the rig is in Follow: contacts during the intro
+    /// A landed player punch (a hook pushes in like the cross). Only landed punches count, and only once the rig is in Follow: contacts during the intro
     /// are ignored. Latched until the next <see cref="Tick"/>; never lost and never applied twice.
     /// </summary>
     public void RegisterContact(ContactKind kind)
@@ -65,6 +65,8 @@ public sealed class FightCameraRig
                 _pendingJabs++;
                 break;
             case ContactKind.Cross:
+            case ContactKind.LeadHook:
+            case ContactKind.RearHook:
                 _pendingCrosses++;
                 break;
         }

@@ -27,7 +27,13 @@ public sealed class ContactBanner
             return;
         }
 
-        ShowText(kind == ContactKind.Jab ? "Contact: Jab" : "Contact: Cross");
+        ShowText(kind switch
+        {
+            ContactKind.Jab => "Contact: Jab",
+            ContactKind.LeadHook => "Contact: Lead Hook",
+            ContactKind.RearHook => "Contact: Rear Hook",
+            _ => "Contact: Cross",
+        });
     }
 
     /// <summary>Shows any text for the configured ticks (the "Combo: ..." label of issue #27 reuses this class); a newer text replaces it and restarts the timer.</summary>
