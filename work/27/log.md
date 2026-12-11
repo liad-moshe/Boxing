@@ -1,1 +1,2 @@
 - 2026-12-11 intake: step 2 (hooks) of issue #27, route table (new combat mechanic), designer/boxing skipped (spec approved), developer/qa/kb-keeper; no G1/G2
+- 2026-12-11 developer: PARTIAL (60-turn limit) — plan items 1-2 done (data/types, move rules, combos live); item 3 (hook geometry) in progress; resuming same agent
