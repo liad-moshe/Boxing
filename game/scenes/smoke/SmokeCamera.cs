@@ -120,7 +120,7 @@ public partial class Smoke
         }
         else
         {
-            await Frames(Engine.PhysicsTicksPerSecond * 2);
+            await Frames(10); // no intro to wait for; the idle check below and the identical scripted frames after it are what the trace comparison needs
         }
 
         await WaitUntil(() => fighter.State == FighterState.Idle, 60, "idle before the camera script");
