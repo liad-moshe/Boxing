@@ -1,0 +1,1 @@
+- 2026-12-11 CI fix intake: PR #29 build-test failed, smoke killed by 300 s timeout; developer to shorten smoke
