@@ -5,3 +5,4 @@
 - 2026-12-11 game-designer: DONE — AC22/Design H/AC33 reworded: elbow HINT never above wrist, solved elbow printed not asserted; hook reach values noted; no developer change. G2 pending (wording only)
 - 2026-12-11 G2: client approved the AC22 elbow-hint wording; qa next (sonnet)
 - 2026-12-11 qa: PASS — 0 defects, 3 notes; 1037 tests passed (22 added by QA)/1 skipped, build 0 warnings, build-solutions 0, smoke PASS; kb-keeper next (input-map needs U/I)
+- 2026-12-11 kb-keeper: DONE — feature-map, input-map (U/I rows), ui-map updated; kb-check logic run locally: pass
