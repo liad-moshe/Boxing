@@ -1,3 +1,4 @@
 - 2026-12-11 intake: step 2 (hooks) of issue #27, route table (new combat mechanic), designer/boxing skipped (spec approved), developer/qa/kb-keeper; no G1/G2
 - 2026-12-11 developer: PARTIAL (60-turn limit) — plan items 1-2 done (data/types, move rules, combos live); item 3 (hook geometry) in progress; resuming same agent
 - 2026-12-11 developer step 2: items 1-8 done; build 0 warn, tests 1015 pass, build-solutions exit 0, smoke PASS (22535 frames)
+- 2026-12-11 developer: DONE — hooks built (items 1-8); build 0 warnings, 1015 tests passed/1 skipped, smoke PASS; ~370 prod / ~1205 test lines, 6 systems; ESCALATE game-designer: AC22 elbow-above-glove wording cannot hold for body hooks (see plan.md Spec notes)
