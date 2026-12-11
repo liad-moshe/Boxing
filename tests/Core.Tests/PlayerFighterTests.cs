@@ -117,10 +117,10 @@ public class PlayerFighterTests
         }
     }
 
-    // ---- AC5, AC7: ignored presses, no buffering ----
+    // ---- Presses during a move (issue #27: they are buffered, not dropped; see InputBufferTests) ----
 
     [Fact]
-    public void Jab_StartupAndActive_IgnoreEveryPress_AndNothingIsBuffered()
+    public void Jab_StartupAndActive_KeepTheJab_AndAMashedPressStartsOnTheFirstRecoveryTick()
     {
         var f = NewFighter();
         var def = Moves.Get(FighterState.Jab);
@@ -133,24 +133,30 @@ public class PlayerFighterTests
             Assert.Equal(tick <= def.StartupFrames ? MovePhase.Startup : MovePhase.Active, f.Phase);
         }
 
-        // Recovery with no input, then Idle: nothing fires later.
-        TickN(f, def.RecoveryFrames + 1, None);
-        AssertAt(f, FighterState.Idle, MovePhase.None, 0);
-        TickN(f, 5, None);
+        // The slip press (highest priority of the mash) starts on the first Recovery tick, then the fighter is idle after it and nothing else fires.
+        f.Tick(mash);
+        AssertAt(f, FighterState.SlipLeft, MovePhase.Startup, 1);
+        TickN(f, Moves.Get(FighterState.SlipLeft).TotalFrames + 5, None);
         AssertAt(f, FighterState.Idle, MovePhase.None, 0);
     }
 
     [Fact]
-    public void Cross_IgnoresEveryPressInEveryPhase_AndRunsToItsEnd()
+    public void Cross_StartupAndActive_KeepTheCross_AndItNeverCancelsIntoItself()
     {
         var f = NewFighter();
         var def = Moves.Get(FighterState.Cross);
         f.Tick(PressCross);
-        var mash = new FighterInput(JabPressed: true, CrossPressed: true, SlipLeftPressed: true, SlipRightPressed: true);
-        for (var tick = 2; tick <= def.TotalFrames; tick++)
+        for (var tick = 2; tick <= def.StartupFrames + def.ActiveFrames; tick++)
         {
-            f.Tick(mash);
+            f.Tick(new FighterInput(CrossPressed: true));
             Assert.Equal(FighterState.Cross, f.State);
+        }
+
+        // Recovery: a cross press is never legal (the rear hand never follows itself); it expires and the cross runs to its end.
+        for (var tick = def.StartupFrames + def.ActiveFrames + 1; tick <= def.TotalFrames; tick++)
+        {
+            f.Tick(new FighterInput(CrossPressed: tick == def.StartupFrames + def.ActiveFrames + 1));
+            AssertAt(f, FighterState.Cross, MovePhase.Recovery, tick - def.StartupFrames - def.ActiveFrames);
         }
 
         f.Tick(None);
@@ -170,11 +176,12 @@ public class PlayerFighterTests
 
         f.Tick(PressCross);
 
-        AssertAt(f, FighterState.Cross, MovePhase.Startup, 1);
+        // A one-two is a named combination: the cross starts flowSkipFrames in.
+        AssertAt(f, FighterState.Cross, MovePhase.Startup, 1 + Moves.FlowSkipFrames);
     }
 
     [Fact]
-    public void OneTwo_EndsExactlyCrossTotalTicksAfterTheCancel()
+    public void OneTwo_EndsExactlyCrossTotalTicksMinusTheFlowSkipAfterTheCancel()
     {
         var f = NewFighter();
         var jab = Moves.Get(FighterState.Jab);
@@ -182,9 +189,9 @@ public class PlayerFighterTests
         f.Tick(PressJab);
         TickN(f, jab.StartupFrames + jab.ActiveFrames - 1, None);
         f.Tick(PressCross); // first Recovery tick
-        AssertAt(f, FighterState.Cross, MovePhase.Startup, 1);
+        AssertAt(f, FighterState.Cross, MovePhase.Startup, 1 + Moves.FlowSkipFrames);
 
-        TickN(f, cross.TotalFrames - 1, None);
+        TickN(f, cross.TotalFrames - Moves.FlowSkipFrames - 1, None);
         Assert.Equal(FighterState.Cross, f.State);
         f.Tick(None);
 
@@ -195,7 +202,7 @@ public class PlayerFighterTests
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(2)]
-    public void JabRecovery_JabAndSlipPresses_AreIgnored(int which)
+    public void JabRecovery_JabAndSlipPresses_NowStart(int which)
     {
         var f = NewFighter();
         var jab = Moves.Get(FighterState.Jab);
@@ -205,7 +212,19 @@ public class PlayerFighterTests
 
         f.Tick(press);
 
-        AssertAt(f, FighterState.Jab, MovePhase.Recovery, 1);
+        // Double jab (a named combination, so one startup frame in), and every punch cancels into either slip.
+        switch (which)
+        {
+            case 0:
+                AssertAt(f, FighterState.Jab, MovePhase.Startup, 1 + Moves.FlowSkipFrames);
+                break;
+            case 1:
+                AssertAt(f, FighterState.SlipLeft, MovePhase.Startup, 1);
+                break;
+            default:
+                AssertAt(f, FighterState.SlipRight, MovePhase.Startup, 1);
+                break;
+        }
     }
 
     [Fact]
@@ -261,7 +280,7 @@ public class PlayerFighterTests
     [Theory]
     [InlineData(FighterState.SlipLeft)]
     [InlineData(FighterState.SlipRight)]
-    public void Slip_StartupAndActive_IgnoreEveryPress_AndKeepTheirSide(FighterState slip)
+    public void Slip_StartupAndActive_KeepTheSlip_WhenASlipPressIsMashedOnEveryTick(FighterState slip)
     {
         var f = NewFighter();
         var def = Moves.Get(slip);
@@ -314,15 +333,19 @@ public class PlayerFighterTests
     }
 
     [Fact]
-    public void Guarding_IgnoresJabAndCross()
+    public void Guarding_JabAndCross_StartAtOnce_BecausePunchFromGuardIsOn()
     {
-        var f = NewFighter();
-        TickN(f, Moves.GuardRaiseFrames + 2, HoldGuard);
+        foreach (var (press, expected) in new[] { (new FighterInput(GuardHeld: true, JabPressed: true), FighterState.Jab), (new FighterInput(GuardHeld: true, CrossPressed: true), FighterState.Cross) })
+        {
+            var f = NewFighter();
+            TickN(f, Moves.GuardRaiseFrames + 2, HoldGuard);
+            Assert.Equal(FighterState.Guarding, f.State);
 
-        f.Tick(new FighterInput(GuardHeld: true, JabPressed: true));
-        Assert.Equal(FighterState.Guarding, f.State);
-        f.Tick(new FighterInput(GuardHeld: true, CrossPressed: true));
-        Assert.Equal(FighterState.Guarding, f.State);
+            f.Tick(press);
+
+            AssertAt(f, expected, MovePhase.Startup, 1);
+            Assert.False(f.IsBlocking);
+        }
     }
 
     [Theory]
@@ -394,27 +417,39 @@ public class PlayerFighterTests
     }
 
     [Fact]
-    public void SameTick_GuardWinsOverAPunch_FromIdle()
+    public void SameTick_APunchWinsOverTheGuard_FromIdle()
     {
         var f = NewFighter();
 
         f.Tick(new FighterInput(GuardHeld: true, JabPressed: true));
 
-        AssertAt(f, FighterState.GuardRaising, MovePhase.None, 0);
+        AssertAt(f, FighterState.Jab, MovePhase.Startup, 1);
+        Assert.False(f.IsBlocking);
     }
 
     [Fact]
-    public void SameTick_IllegalWinnerIsSkipped_SoALegalCancelStillFires()
+    public void SameTick_OnlyTheHighestPriorityPressCounts_EvenWhenItIsTheOneThatCannotStart()
     {
-        // In jab Recovery a slip press is illegal but Cross is a legal cancel: the cross must not be thrown away.
+        // Jab outranks Cross: on a jab's first Recovery tick a jab and a cross press arrive together; both are named follow-ups (double jab, one-two),
+        // so the jab (the higher priority) starts, as a flow punch (playtest fix 1: after a cross from Idle neither would be legal).
         var f = NewFighter();
-        var jab = Moves.Get(FighterState.Jab);
+        var jabDef = Moves.Get(FighterState.Jab);
         f.Tick(PressJab);
-        TickN(f, jab.StartupFrames + jab.ActiveFrames - 1, None);
+        TickN(f, jabDef.StartupFrames + jabDef.ActiveFrames - 1, None);
 
-        f.Tick(new FighterInput(CrossPressed: true, SlipLeftPressed: true));
+        f.Tick(new FighterInput(CrossPressed: true, JabPressed: true));
+        AssertAt(f, FighterState.Jab, MovePhase.Startup, 1 + Moves.FlowSkipFrames);
 
-        AssertAt(f, FighterState.Cross, MovePhase.Startup, 1);
+
+        // In the jab's Startup, the slip (highest priority) is the only press kept; it starts on the first Recovery tick, the cross of the same tick is dropped.
+        var g = NewFighter();
+        g.Tick(PressJab);
+        g.Tick(new FighterInput(CrossPressed: true, SlipLeftPressed: true));
+        var jab = Moves.Get(FighterState.Jab);
+        TickN(g, jab.StartupFrames + jab.ActiveFrames - 2, None);
+        Assert.Equal(FighterState.Jab, g.State);
+        g.Tick(None);
+        AssertAt(g, FighterState.SlipLeft, MovePhase.Startup, 1);
     }
 
     // ---- AC11, AC12, AC13: movement ----

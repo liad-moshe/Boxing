@@ -233,36 +233,40 @@ public class HitReactionTests
 
     private static double[] PeakChannels(PunchReaction p) => new[] { p.HeadPitchDeg, p.HeadYawDeg, p.TorsoPitchDeg, p.RockBackH };
 
-    /// <summary>AC18 (playtest fix, PR #23): at normal combo pace the next punch lands while the first reaction is still clearly visible.</summary>
+    private static FighterState StateOf(ContactKind kind) => kind == ContactKind.Jab ? FighterState.Jab : FighterState.Cross;
+
+    private static ContactKind KindOf(FighterState state) => state == FighterState.Jab ? ContactKind.Jab : ContactKind.Cross;
+
+    /// <summary>
+    /// The pairs that cancel from A's Recovery since playtest fix 1 (only named follow-ups): jab then jab, jab then cross, and, as the third punch of a
+    /// jab, cross, jab chain, cross then jab. A cross thrown from Idle no longer cancels into anything.
+    /// </summary>
+    public static IEnumerable<object[]> ChainedPairs()
+    {
+        foreach (var side in new[] { BodySide.Left, BodySide.Right })
+        {
+            yield return new object[] { ContactKind.Jab, ContactKind.Jab, side };
+            yield return new object[] { ContactKind.Jab, ContactKind.Cross, side };
+            yield return new object[] { ContactKind.Cross, ContactKind.Jab, side };
+        }
+    }
+
+    /// <summary>
+    /// AC15 of docs/specs/punch-variety-and-pace.md (replaces the two g-ranges of punch-contact AC18): a second punch B that A's cancel list allows
+    /// has its contact g ticks after A's, for every g from A.active + B.startup - flowSkip (B cancelled on A's first Recovery tick, flow punch) to
+    /// A.active + A.recovery - 1 + B.startup (its last Recovery tick, no skip); A's reaction is still at least 20 percent of its peak on the tick before.
+    /// </summary>
     [Theory]
-    [InlineData(ContactKind.Jab, BodySide.Left)]
-    [InlineData(ContactKind.Jab, BodySide.Right)]
-    [InlineData(ContactKind.Cross, BodySide.Left)]
-    [InlineData(ContactKind.Cross, BodySide.Right)]
-    public void The_first_reaction_is_still_at_least_20_percent_when_the_next_punch_of_a_combo_lands(ContactKind first, BodySide side)
+    [MemberData(nameof(ChainedPairs))]
+    public void The_first_reaction_is_still_at_least_20_percent_when_the_next_punch_of_a_chain_lands(ContactKind first, ContactKind second, BodySide side)
     {
         var moves = TestData.Moves();
-        var jab = moves.Get(FighterState.Jab);
-        var cross = moves.Get(FighterState.Cross);
-        var gaps = new List<int>();
-        if (first == ContactKind.Jab)
-        {
-            for (var d = 0; d <= 9; d++)
-            {
-                gaps.Add(jab.ActiveFrames + cross.StartupFrames + d);
-            }
-        }
-        else
-        {
-            for (var d = 0; d <= 18; d++)
-            {
-                gaps.Add(cross.TotalFrames + jab.StartupFrames - cross.StartupFrames + d);
-            }
-        }
-
-        Assert.Equal(first == ContactKind.Jab ? (11, 20) : (24, 42), (gaps[0], gaps[^1]));
+        var a = moves.Get(StateOf(first));
+        var b = moves.Get(StateOf(second));
+        var lowest = a.ActiveFrames + b.StartupFrames - moves.FlowSkipFrames;
+        var highest = a.ActiveFrames + a.RecoveryFrames - 1 + b.StartupFrames;
         var peaks = PeakChannels(Peaks(first));
-        foreach (var g in gaps)
+        for (var g = lowest; g <= highest; g++)
         {
             var r = new HitReaction(Tuning.Reaction);
             r.Register(first, StruckPart.Head, side, 1);
@@ -275,8 +279,48 @@ public class HitReactionTests
             var now = Channels(before);
             for (var i = 0; i < 4; i++)
             {
-                Assert.True(now[i] >= 0.2 * peaks[i], $"{first} then a contact {g} ticks later: channel {i} is {now[i]} of peak {peaks[i]}");
+                Assert.True(now[i] >= 0.2 * peaks[i], $"{first} then {second} contact {g} ticks later: channel {i} is {now[i]} of peak {peaks[i]}");
             }
+        }
+    }
+
+    /// <summary>The gaps a real fighter produces (every cancel tick of A's Recovery, the data's flow skip included) all lie inside the AC15 range.</summary>
+    [Theory]
+    [MemberData(nameof(ChainedPairs))]
+    public void Gaps_measured_from_a_real_chain_lie_inside_the_range_of_the_check(ContactKind first, ContactKind second, BodySide side)
+    {
+        _ = side;
+        var moves = TestData.Moves();
+        var roster = TestData.Roster();
+        var a = moves.Get(StateOf(first));
+        var b = moves.Get(StateOf(second));
+        var lowest = a.ActiveFrames + b.StartupFrames - moves.FlowSkipFrames;
+        var highest = a.ActiveFrames + a.RecoveryFrames - 1 + b.StartupFrames;
+
+        // A cross can only be followed by a jab as the second punch of a jab, cross chain (One-Two-Jab): throw that jab first, as fast as allowed.
+        var jabDef = moves.Get(FighterState.Jab);
+        var crossStart = first == ContactKind.Cross ? jabDef.StartupFrames + jabDef.ActiveFrames : 0; // zero-based start of A
+        var skip = first == ContactKind.Cross ? moves.FlowSkipFrames : 0;
+        var firstRecovery = crossStart + a.StartupFrames - skip + a.ActiveFrames; // zero-based index of A's first Recovery tick
+        for (var press2 = firstRecovery; press2 < firstRecovery + a.RecoveryFrames; press2++)
+        {
+            var f = new PlayerFighter(moves, roster.OpponentX - 0.9, roster.OpponentX);
+            var contacts = new List<int>();
+            for (var i = 0; i < press2 + 60; i++)
+            {
+                var input = i == 0 ? Sim.Press(first == ContactKind.Cross ? FighterState.Jab : StateOf(first))
+                    : i == crossStart && first == ContactKind.Cross ? Sim.Press(FighterState.Cross)
+                    : i == press2 ? Sim.Press(StateOf(second))
+                    : default;
+                f.Tick(input);
+                if (f.Contact != ContactKind.None)
+                {
+                    contacts.Add(i);
+                }
+            }
+
+            Assert.Equal(first == ContactKind.Cross ? 3 : 2, contacts.Count);
+            Assert.InRange(contacts[^1] - contacts[^2], lowest, highest);
         }
     }
 

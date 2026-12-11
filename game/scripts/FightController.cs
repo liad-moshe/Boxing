@@ -35,6 +35,8 @@ public partial class FightController : Node
     private BodySide _squashSide;
     private ContactBanner _banner = null!;
     private Label _contactLabel = null!;
+    private ContactBanner _comboBanner = null!;
+    private Label _comboLabel = null!;
     private Label _hintLabel = null!;
     private Label _aimLabel = null!;
     private double _attackerHeight;
@@ -58,6 +60,9 @@ public partial class FightController : Node
     /// <summary>The "Contact: ..." label, visible while the banner is.</summary>
     public Label ContactLabel => _contactLabel;
 
+    /// <summary>The "Combo: &lt;name&gt;" label (issue #27), directly under the Contact text, visible while the combo banner is.</summary>
+    public Label ComboLabel => _comboLabel;
+
     /// <summary>The controls hint label at the bottom of the screen.</summary>
     public Label HintLabel => _hintLabel;
 
@@ -77,6 +82,7 @@ public partial class FightController : Node
         Fighter = new PlayerFighter(moves, roster.PlayerX, roster.OpponentX);
         _lastX = Fighter.X;
         _banner = new ContactBanner(moves.ContactTextFrames);
+        _comboBanner = new ContactBanner(moves.ComboLabelFrames);
         _animator = new FighterAnimator(playerRoot, player, roster, moves, 1f, stance);
         _hit = hit;
         Fighter.HeadReach = CanReachHead;
@@ -99,6 +105,12 @@ public partial class FightController : Node
         _contactLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 24);
         _contactLabel.Visible = false;
         hud.AddChild(_contactLabel);
+
+        // Directly under the Contact text: a little smaller, the same outlined white style (issue #27).
+        _comboLabel = MakeLabel("ComboLabel", string.Empty, 32);
+        _comboLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 78);
+        _comboLabel.Visible = false;
+        hud.AddChild(_comboLabel);
 
         _hintLabel = MakeLabel("ControlsHint", HintText, 20);
         _hintLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide, Control.LayoutPresetMode.Minsize, 16);
@@ -129,7 +141,13 @@ public partial class FightController : Node
         _aimLabel.AddThemeColorOverride("font_color", input.BodyHeld ? AimBodyColor : AimHeadColor);
 
         _banner.Tick();
+        _comboBanner.Tick();
         Fighter.Tick(input);
+        if (Fighter.ComboName is { } comboName)
+        {
+            _comboBanner.ShowText($"Combo: {comboName}");
+        }
+
         if (Fighter.Contact != ContactKind.None)
         {
             _banner.Show(Fighter.Contact);
@@ -169,6 +187,8 @@ public partial class FightController : Node
 
         _contactLabel.Text = _banner.Text;
         _contactLabel.Visible = _banner.IsVisible;
+        _comboLabel.Text = _comboBanner.Text;
+        _comboLabel.Visible = _comboBanner.IsVisible;
     }
 
     /// <summary>

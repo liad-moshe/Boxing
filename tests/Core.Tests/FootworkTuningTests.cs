@@ -31,7 +31,7 @@ public class FootworkTuningTests
         Assert.Equal(0.15, t.Slip.HipShiftSideW);
         Assert.Equal(0.04, t.Slip.HipDropH);
         Assert.Equal(12, t.Smoothing.TransitionFrames);
-        Assert.Equal(5, t.Smoothing.UpperBodyFrames);
+        Assert.Equal(4, t.Smoothing.UpperBodyFrames); // issue #27: was 5 (see Step1DataTests for the startup rule)
     }
 
     public static IEnumerable<object[]> BadCases()

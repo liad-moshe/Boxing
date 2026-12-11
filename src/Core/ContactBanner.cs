@@ -27,7 +27,13 @@ public sealed class ContactBanner
             return;
         }
 
-        _text = kind == ContactKind.Jab ? "Contact: Jab" : "Contact: Cross";
+        ShowText(kind == ContactKind.Jab ? "Contact: Jab" : "Contact: Cross");
+    }
+
+    /// <summary>Shows any text for the configured ticks (the "Combo: ..." label of issue #27 reuses this class); a newer text replaces it and restarts the timer.</summary>
+    public void ShowText(string text)
+    {
+        _text = text;
         _remaining = _duration;
     }
 

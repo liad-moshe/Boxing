@@ -187,7 +187,8 @@ public class FootworkTests
     [MemberData(nameof(Stances))]
     public void Planted_foot_does_not_slide(Stance stance)
     {
-        foreach (var (direction, speed) in new[] { (1, 1.6 / 60), (-1, 1.6 / 60), (1, 0.4 * 1.6 / 60), (-1, 0.7 * 1.6 / 60) })
+        var walk = TestData.Moves().WalkSpeedMps / 60; // the shipped per-tick walk step (issue #27: read from the data, not typed)
+        foreach (var (direction, speed) in new[] { (1, walk), (-1, walk), (1, 0.4 * walk), (-1, 0.7 * walk) })
         {
             var fw = Make(stance);
             var prevU = 0.0;

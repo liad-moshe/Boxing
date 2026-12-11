@@ -34,6 +34,35 @@ public class ContactBannerTests
         Assert.Equal(string.Empty, banner.Text);
     }
 
+    // Issue #27: the combo label reuses the banner (same timer behaviour as the Contact text).
+    [Fact]
+    public void ShowText_DisplaysAComboNameForExactlyTheConfiguredTicks_AndANewerNameReplacesItAndRestartsTheCount()
+    {
+        var banner = new ContactBanner(60);
+
+        banner.ShowText("Combo: One-Two");
+        for (var tick = 1; tick < 60; tick++)
+        {
+            Assert.Equal("Combo: One-Two", banner.Text);
+            banner.Tick();
+            if (tick == 30)
+            {
+                banner.ShowText("Combo: Double Jab");
+                Assert.Equal("Combo: Double Jab", banner.Text);
+                for (var k = 1; k < 60; k++)
+                {
+                    banner.Tick();
+                }
+
+                Assert.True(banner.IsVisible);
+                banner.Tick();
+                Assert.False(banner.IsVisible);
+                Assert.Equal(string.Empty, banner.Text);
+                return;
+            }
+        }
+    }
+
     [Fact]
     public void NewerContact_ReplacesTheTextAndRestartsTheTimer()
     {

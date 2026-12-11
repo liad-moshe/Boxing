@@ -382,7 +382,9 @@ public partial class Smoke
         await NextFrame();
         ExpectPoseAtRest(root, rest, $"after the {stance} cross");
 
-        // AC26: the one-two. The cross starts on the first jab Recovery tick; the jab glove is the lead glove.
+        // AC26: the one-two. The cross starts on the first jab Recovery tick; the jab glove is the lead glove. Playtest fix 1: wait out the reset first, or
+        // a jab straight after the previous chain would be its named follow-up (One-Two-Jab) and the cross would then be the unnamed fourth punch.
+        await Frames(moves.UnnamedResetFrames + 2);
         await Tap(InputActions.FightJab);
         await WaitUntil(() => fighter.State == FighterState.Jab && fighter.Phase == MovePhase.Recovery, 20, "jab recovery");
         await Tap(InputActions.FightCross);
@@ -390,6 +392,9 @@ public partial class Smoke
         await WaitUntil(() => fighter.State == FighterState.Idle, 60, "idle after the one-two");
         await NextFrame();
         ExpectPoseAtRest(root, rest, $"after the {stance} one-two");
+
+        // The opponent's reaction to the one-two must be over (issue #27 pace: the script now gets here sooner), or the landing lean-in below measures it.
+        await Frames(70);
 
         // AC27: slips, then a punch out of slip Recovery uses the stance's correct glove; guard raises both gloves.
         foreach (var (action, state, side) in new[]
@@ -439,6 +444,116 @@ public partial class Smoke
         await WaitUntil(() => fight.ContactLabel.Visible, 14, "contact text for the cross");
         Expect(fight.ContactLabel.Text == "Contact: Cross", $"{stance}: unexpected contact text '{fight.ContactLabel.Text}'");
         await WaitUntil(() => fighter.State == FighterState.Idle && !fight.ContactLabel.Visible, 120, "idle after the contact cross");
+        // Issue #27 AC17: J then K a few frames apart name the combination; the label clears after combo.labelFrames.
+        await Tap(InputActions.FightJab);
+        await Frames(3);
+        await Tap(InputActions.FightCross);
+        await WaitUntil(() => fight.ComboLabel.Visible, 30, "combo label");
+        Expect(fight.ComboLabel.Text == "Combo: One-Two", $"{stance}: unexpected combo text '{fight.ComboLabel.Text}'");
+        await WaitUntil(() => !fight.ComboLabel.Visible && fighter.State == FighterState.Idle, moves.ComboLabelFrames + 30, "combo label to clear");
+        Expect(fight.ComboLabel.Text == string.Empty, $"{stance}: combo text not empty after it cleared");
+
+        // Issue #27 playtest fix 1 (AC47): mashing the cross key for 3 seconds throws a cross at most every cross total + combo.unnamedResetFrames frames.
+        var crossPeriod = moves.Get(FighterState.Cross).TotalFrames + moves.UnnamedResetFrames;
+        var crossStarts = new List<int>();
+        var wasCross = false;
+        for (var frame = 0; frame < 180; frame++)
+        {
+            if (frame % 2 == 0)
+            {
+                Input.ActionPress(InputActions.FightCross);
+            }
+            else
+            {
+                Input.ActionRelease(InputActions.FightCross);
+            }
+
+            await NextFrame();
+            var isCross = fighter.State == FighterState.Cross;
+            if (isCross && !wasCross)
+            {
+                crossStarts.Add(frame);
+            }
+
+            wasCross = isCross;
+        }
+
+        Input.ActionRelease(InputActions.FightCross);
+        Expect(crossStarts.Count >= 2, $"{stance}: the mashed cross key threw only {crossStarts.Count} crosses");
+        Expect(crossStarts.Count <= 180 / crossPeriod + 1, $"{stance}: {crossStarts.Count} crosses in 3 s, at most {180 / crossPeriod + 1} allowed");
+        for (var i = 1; i < crossStarts.Count; i++)
+        {
+            Expect(crossStarts[i] - crossStarts[i - 1] >= crossPeriod, $"{stance}: two crosses only {crossStarts[i] - crossStarts[i - 1]} frames apart, needs {crossPeriod}");
+        }
+
+        await Frames(crossPeriod + moves.InputBufferFrames + 2); // a press still waiting in the buffer may start one last cross
+        await WaitUntil(() => fighter.State == FighterState.Idle, 60, "idle after the mashed crosses");
+        await Frames(moves.UnnamedResetFrames + 2);
+
+        // J, K, J four frames apart name One-Two then One-Two-Jab; a fourth J straight after is not a named follow-up and starts nothing.
+        var labels = new List<string>();
+        var jabStarts = 0;
+        var wasJab = false;
+        for (var frame = 0; frame < 140; frame++)
+        {
+            if (frame is 0 or 8)
+            {
+                Input.ActionPress(InputActions.FightJab);
+            }
+            else if (frame == 4)
+            {
+                Input.ActionPress(InputActions.FightCross);
+            }
+            else if (frame is 1 or 5 or 9)
+            {
+                Input.ActionRelease(InputActions.FightJab);
+                Input.ActionRelease(InputActions.FightCross);
+            }
+            else if (frame == 24)
+            {
+                Input.ActionPress(InputActions.FightJab); // the fourth press, while the third punch is still being thrown
+            }
+            else if (frame == 25)
+            {
+                Input.ActionRelease(InputActions.FightJab);
+            }
+
+            await NextFrame();
+            if (fight.ComboLabel.Visible && (labels.Count == 0 || labels[^1] != fight.ComboLabel.Text))
+            {
+                labels.Add(fight.ComboLabel.Text);
+            }
+
+            var isJab = fighter.State == FighterState.Jab;
+            if (isJab && !wasJab)
+            {
+                jabStarts++;
+            }
+
+            wasJab = isJab;
+        }
+
+        Expect(labels.Count >= 2 && labels[0] == "Combo: One-Two" && labels[1] == "Combo: One-Two-Jab", $"{stance}: combo labels were [{string.Join(" | ", labels)}]");
+        Expect(jabStarts == 2, $"{stance}: {jabStarts} jabs started in J, K, J, J (the last J must wait or expire)");
+        await WaitUntil(() => fighter.State == FighterState.Idle && !fight.ContactLabel.Visible && !fight.ComboLabel.Visible, 200, "idle after the J, K, J string");
+        await Frames(moves.UnnamedResetFrames + 2);
+
+        // AC18: a punch pressed while the slip is still starting fires as the slip comes out; a punch fires out of the held guard.
+        await Tap(InputActions.FightSlipLeft);
+        await Frames(2);
+        await Tap(InputActions.FightJab);
+        await WaitUntil(() => fighter.State == FighterState.Jab, 20, "jab buffered during the slip");
+        Expect(!fighter.IsEvading, $"{stance}: still evading after the slip counter");
+        await WaitUntil(() => fighter.State == FighterState.Idle, 60, "idle after the buffered counter");
+        Input.ActionPress(InputActions.FightGuard);
+        await WaitUntil(() => fighter.State == FighterState.Guarding, 12, "guarding before the punch");
+        await Tap(InputActions.FightJab);
+        await WaitUntil(() => fighter.State == FighterState.Jab, 3, "jab out of the guard");
+        Expect(!fighter.IsBlocking, $"{stance}: blocking during a punch out of the guard");
+        await WaitUntil(() => fighter.State == FighterState.Guarding, 40, "guard back up while S is held");
+        Input.ActionRelease(InputActions.FightGuard);
+        await WaitUntil(() => fighter.State == FighterState.Idle && !fight.ContactLabel.Visible, 120, "idle after the guard jab");
+
         GD.Print($"SMOKE: {stance} player ok (cross torso turn {_turnSize[stance]:0.0000} m of eye span)");
     }
 

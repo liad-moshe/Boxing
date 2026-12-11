@@ -41,13 +41,17 @@ public enum ContactKind
     Cross,
 }
 
-/// <summary>One timed move from the data file. All durations are whole ticks.</summary>
+/// <summary>
+/// One timed move from the data file. All durations are whole ticks. <paramref name="PunchCancelFromActiveFrame"/> is the Active frame (1-based) from which a
+/// slip can already be cancelled into a punch (issue #27); 0 for the punches, which have no such window.
+/// </summary>
 public sealed record MoveDef(
     int StartupFrames,
     int ActiveFrames,
     int RecoveryFrames,
     double ReachM,
-    IReadOnlyList<FighterState> CancelInto)
+    IReadOnlyList<FighterState> CancelInto,
+    int PunchCancelFromActiveFrame = 0)
 {
     public int TotalFrames => StartupFrames + ActiveFrames + RecoveryFrames;
 }
@@ -85,6 +89,9 @@ public sealed class MoveSet
     /// <summary>Smallest guard glove raise (fraction of height) that still reads as a guard.</summary>
     public const double MinGuardGloveRaiseH = 0.08;
 
+    /// <summary>Largest allowed combo.unnamedResetFrames (half a second).</summary>
+    public const int MaxUnnamedResetFrames = 30;
+
     private readonly Dictionary<FighterState, MoveDef> _moves;
 
     private MoveSet(
@@ -97,7 +104,15 @@ public sealed class MoveSet
         double minSeparationM,
         int contactTextFrames,
         VisualTuning visual,
-        Stance defaultStance)
+        Stance defaultStance,
+        int inputBufferFrames,
+        int maxChainLength,
+        int flowSkipFrames,
+        int comboLabelFrames,
+        bool punchFromGuard,
+        bool namedCancelsOnly,
+        int unnamedResetFrames,
+        ComboTable combos)
     {
         TickRate = tickRate;
         _moves = moves;
@@ -109,6 +124,14 @@ public sealed class MoveSet
         ContactTextFrames = contactTextFrames;
         Visual = visual;
         DefaultStance = defaultStance;
+        InputBufferFrames = inputBufferFrames;
+        MaxChainLength = maxChainLength;
+        FlowSkipFrames = flowSkipFrames;
+        ComboLabelFrames = comboLabelFrames;
+        PunchFromGuard = punchFromGuard;
+        NamedCancelsOnly = namedCancelsOnly;
+        UnnamedResetFrames = unnamedResetFrames;
+        Combos = combos;
     }
 
     public int TickRate { get; }
@@ -129,6 +152,36 @@ public sealed class MoveSet
 
     /// <summary>The stance each Character Select step starts on, and both fighters' stance on a direct ring launch (stance.default).</summary>
     public Stance DefaultStance { get; }
+
+    /// <summary>input.bufferFrames: how long a press that cannot start yet is remembered (one slot).</summary>
+    public int InputBufferFrames { get; }
+
+    /// <summary>combo.maxChainLength: the most punches one chain may hold.</summary>
+    public int MaxChainLength { get; }
+
+    /// <summary>combo.flowSkipFrames: startup frames skipped by a chained punch that follows a named combination.</summary>
+    public int FlowSkipFrames { get; }
+
+    /// <summary>combo.labelFrames: how long the combo name stays on screen.</summary>
+    public int ComboLabelFrames { get; }
+
+    /// <summary>guard.punchFromGuard: true lets a punch start out of GuardRaising or Guarding.</summary>
+    public bool PunchFromGuard { get; }
+
+    /// <summary>
+    /// combo.namedCancelsOnly (playtest fix 1, rule C7): true = a punch cancels a punch's Recovery only when the chain with the new punch starts a combo entry;
+    /// false = every cancelInto target cancels (the pre-fix rule, for tests).
+    /// </summary>
+    public bool NamedCancelsOnly { get; }
+
+    /// <summary>
+    /// combo.unnamedResetFrames (rule C7): after a punch plays through its last tick uncancelled, this many ticks accept only a named follow-up of it;
+    /// any other punch press waits until they are over. 0 = no reset.
+    /// </summary>
+    public int UnnamedResetFrames { get; }
+
+    /// <summary>combos.list: the named combinations.</summary>
+    public ComboTable Combos { get; }
 
     /// <summary>True for Jab, Cross, SlipLeft and SlipRight.</summary>
     public static bool IsTimedMove(FighterState state) =>
@@ -170,6 +223,36 @@ public sealed class MoveSet
             var guard = Require(root, "guard", "root");
             var raise = WholeNumber(guard, "raiseFrames", "guard", 1);
             var multiplier = Positive(guard, "moveSpeedMultiplier", "guard");
+            var punchFromGuardEl = Require(guard, "punchFromGuard", "guard");
+            if (punchFromGuardEl.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                throw new MoveDataException($"guard.punchFromGuard must be true or false, got {punchFromGuardEl}");
+            }
+
+            var inputBuffer = WholeNumber(Require(root, "input", "root"), "bufferFrames", "input", 1);
+            var comboEl = Require(root, "combo", "root");
+            var maxChain = WholeNumber(comboEl, "maxChainLength", "combo", 2);
+            var flowSkip = WholeNumber(comboEl, "flowSkipFrames", "combo", 0);
+            var labelFrames = WholeNumber(comboEl, "labelFrames", "combo", 1);
+            var namedCancelsOnlyEl = Require(comboEl, "namedCancelsOnly", "combo");
+            if (namedCancelsOnlyEl.ValueKind is not (JsonValueKind.True or JsonValueKind.False))
+            {
+                throw new MoveDataException($"combo.namedCancelsOnly must be true or false, got {namedCancelsOnlyEl}");
+            }
+
+            var resetFrames = WholeNumber(comboEl, "unnamedResetFrames", "combo", 0);
+            if (resetFrames > MaxUnnamedResetFrames)
+            {
+                throw new MoveDataException($"combo.unnamedResetFrames must be a whole number of 0 to {MaxUnnamedResetFrames}, got {resetFrames}");
+            }
+
+            var smallestStartup =Math.Min(moves[FighterState.Jab].StartupFrames, moves[FighterState.Cross].StartupFrames);
+            if (flowSkip >= smallestStartup)
+            {
+                throw new MoveDataException($"combo.flowSkipFrames must be less than the smallest punch startupFrames ({smallestStartup}), got {flowSkip}");
+            }
+
+            var combos = ComboTable.Parse(Require(root, "combos", "root"), maxChain);
 
             var movement = Require(root, "movement", "root");
             var walk = Positive(movement, "walkSpeedMps", "movement");
@@ -203,7 +286,9 @@ public sealed class MoveSet
                     $"ring.playerX ({playerX}) is closer than movement.minSeparationM ({minSeparation}) to ring.opponentX ({opponentX})");
             }
 
-            return new MoveSet(tickRate, moves, raise, multiplier, walk, minX, minSeparation, textFrames, visual, defaultStance);
+            return new MoveSet(
+                tickRate, moves, raise, multiplier, walk, minX, minSeparation, textFrames, visual, defaultStance,
+                inputBuffer, maxChain, flowSkip, labelFrames, punchFromGuardEl.GetBoolean(), namedCancelsOnlyEl.GetBoolean(), resetFrames, combos);
         }
     }
 
@@ -248,7 +333,17 @@ public sealed class MoveSet
             }
         }
 
-        return new MoveDef(startup, active, recovery, reach, cancels);
+        var counterFrom = 0;
+        if (state is FighterState.SlipLeft or FighterState.SlipRight)
+        {
+            counterFrom = WholeNumber(el, "punchCancelFromActiveFrame", where, 1);
+            if (counterFrom > active)
+            {
+                throw new MoveDataException($"{where}.punchCancelFromActiveFrame must be 1 to activeFrames ({active}), got {counterFrom}");
+            }
+        }
+
+        return new MoveDef(startup, active, recovery, reach, cancels, counterFrom);
     }
 
     private static JsonElement Require(JsonElement parent, string name, string where)

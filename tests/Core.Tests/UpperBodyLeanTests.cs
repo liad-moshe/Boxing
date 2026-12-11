@@ -59,7 +59,7 @@ public class UpperBodyLeanTests
     }
 
     /// <summary>Runs the real state machine: slip, then the punch pressed on the first recovery tick. Returns every tick's blend.</summary>
-    private static List<(PoseBlend Blend, FighterState State, MovePhase Phase)> SlipCancelledIntoPunch(Stance stance, FighterState slip, FighterState punch)
+    private static List<(PoseBlend Blend, FighterState State, MovePhase Phase)> SlipCancelledIntoPunch(Stance stance, FighterState slip, FighterState punch, bool onFirstCounterTick = false)
     {
         var roster = TestData.Roster();
         var f = new PlayerFighter(Moves, roster.PlayerX, roster.OpponentX);
@@ -69,7 +69,10 @@ public class UpperBodyLeanTests
         var pressed = false;
         for (var i = 0; i < 80; i++)
         {
-            var press = !pressed && f.State == slip && f.Phase == MovePhase.Recovery;
+            // Issue #27: a punch may also cancel the slip from its Active frame punchCancelFromActiveFrame on; the press tick is the one after the state seen here.
+            var press = !pressed && f.State == slip && (onFirstCounterTick
+                ? f.Phase == MovePhase.Active && f.PhaseFrame == Moves.Get(slip).PunchCancelFromActiveFrame - 1
+                : f.Phase == MovePhase.Recovery);
             pressed |= press;
             f.Tick(new FighterInput(JabPressed: press && punch == FighterState.Jab, CrossPressed: press && punch == FighterState.Cross));
             run.Add((PoseBlend.From(f, Moves, stance), f.State, f.Phase));
@@ -103,6 +106,75 @@ public class UpperBodyLeanTests
 
         Assert.True(sawPunchContact, "the punch never became active");
         AssertSame(default, before);
+    }
+
+    // ---- AC14 (issue #27): the same on the slip's first counter tick, and for a flow punch ----
+
+    [Theory]
+    [MemberData(nameof(Cases))]
+    public void Slip_cancelled_into_a_punch_on_its_first_counter_tick_never_jumps_and_reaches_the_punch_pose_by_contact(Stance stance, FighterState slip, FighterState punch)
+    {
+        var lean = Make();
+        var before = default(UpperBodyPose);
+        var sawPunchContact = false;
+        var run = SlipCancelledIntoPunch(stance, slip, punch, onFirstCounterTick: true);
+        var firstPunchTick = run.FindIndex(r => r.State == punch);
+        Assert.Equal(Moves.Get(slip).StartupFrames + Moves.Get(slip).PunchCancelFromActiveFrame, firstPunchTick + 1); // the counter tick (tick 10 of the slip)
+        foreach (var (blend, state, phase) in run)
+        {
+            var after = lean.Step(blend);
+            AssertStepAndNoOvershoot(before, after, UpperBodyLean.Raw(blend, V, T.Slip.HipDropH));
+            if (state == punch && phase == MovePhase.Active && !sawPunchContact)
+            {
+                sawPunchContact = true;
+                AssertSame(UpperBodyLean.Raw(blend, V, T.Slip.HipDropH), after);
+            }
+
+            before = after;
+        }
+
+        Assert.True(sawPunchContact, "the punch never became active");
+        AssertSame(default, before);
+    }
+
+    [Theory]
+    [InlineData(Stance.Orthodox)]
+    [InlineData(Stance.Southpaw)]
+    public void A_flow_punch_with_its_shortened_startup_reaches_its_lean_by_its_first_active_tick(Stance stance)
+    {
+        foreach (var chain in new[] { new[] { FighterState.Jab, FighterState.Cross }, new[] { FighterState.Jab, FighterState.Jab }, new[] { FighterState.Jab, FighterState.Cross, FighterState.Jab } })
+        {
+            var sim = new Sim(Moves);
+            var lean = Make();
+            var before = default(UpperBodyPose);
+            var index = 0;
+            var press = Sim.Press(chain[0]);
+            var checkedContact = 0;
+            for (var tick = 0; tick < 200 && !(index + 1 >= chain.Length && sim.Fighter.State == FighterState.Idle && tick > 1); tick++)
+            {
+                sim.Step(press);
+                press = default;
+                var f = sim.Fighter;
+                var blend = PoseBlend.From(f, Moves, stance);
+                var raw = UpperBodyLean.Raw(blend, V, T.Slip.HipDropH);
+                var after = lean.Step(blend);
+                AssertStepAndNoOvershoot(before, after, raw);
+                if (Sim.IsPunch(f.State) && f.Phase == MovePhase.Active && f.PhaseFrame == 1)
+                {
+                    AssertSame(raw, after);
+                    checkedContact++;
+                }
+
+                before = after;
+                if (index + 1 < chain.Length && f.State == chain[index] && f.Phase == MovePhase.Active && f.PhaseFrame == Moves.Get(f.State).ActiveFrames)
+                {
+                    index++;
+                    press = Sim.Press(chain[index]);
+                }
+            }
+
+            Assert.Equal(chain.Length, checkedContact);
+        }
     }
 
     // ---- AC26: steady state ----
@@ -213,6 +285,6 @@ public class UpperBodyLeanTests
     [Fact]
     public void Upper_body_frames_do_not_exceed_the_shortest_punch_startup()
     {
-        Assert.True(Frames <= Math.Min(Moves.Get(FighterState.Jab).StartupFrames, Moves.Get(FighterState.Cross).StartupFrames));
+        Assert.True(Frames <= Math.Min(Moves.Get(FighterState.Jab).StartupFrames, Moves.Get(FighterState.Cross).StartupFrames) - Moves.FlowSkipFrames); // issue #27: boxer-footwork AC31 became AC14
     }
 }

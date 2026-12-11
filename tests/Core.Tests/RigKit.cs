@@ -43,10 +43,10 @@ internal static class RigKit
         return rig;
     }
 
-    /// <summary>The player X per tick for a walk from <paramref name="from"/> to <paramref name="to"/> at the shipped walk speed.</summary>
-    public static double Step(double current, double target, double dt = Dt)
+    /// <summary>The player X per tick for a walk from <paramref name="current"/> to <paramref name="target"/> at the shipped walk speed (or at <paramref name="speedMps"/> when given).</summary>
+    public static double Step(double current, double target, double dt = Dt, double? speedMps = null)
     {
-        var speed = TestData.Moves().WalkSpeedMps * dt;
+        var speed = (speedMps ?? TestData.Moves().WalkSpeedMps) * dt;
         return Math.Abs(target - current) <= speed ? target : current + (Math.Sign(target - current) * speed);
     }
 
