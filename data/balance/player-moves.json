@@ -44,7 +44,7 @@
       "activeFrames": 2,
       "recoveryFrames": 7,
       "reachM": 1.10,
-      "cancelInto": ["jab", "cross", "slipLeft", "slipRight"]
+      "cancelInto": ["jab", "cross", "leadHook", "rearHook", "slipLeft", "slipRight"]
     },
     "cross": {
       "_comment": "Rear-hand straight. Key K. Right glove in orthodox, left glove in southpaw. #27: 7/3/10 ticks = 0.12 s / 0.05 s / 0.17 s, total 20 ticks = 0.33 s (was 8/4/14 = 26), 1.43 x the jab total. A bit slower and heavier than the jab, slightly longer reach; keep the cross total > the jab total and <= 1.5 x the jab total so the one-two stays usable (AC3 of player-controls.md). Recovery can be cancelled into the lead hand (step 1: jab; steps 2 and 3 add leadHook, leadUppercut) or a slip; never into another rear-hand punch. PLAYTEST FIX 1: cancel into the jab only when the chain is a named follow-up, i.e. the cross is the second punch of a jab, cross chain (One-Two-Jab); a cross thrown from Idle, then a jab is NOT named, so the jab waits for the whole cross plus combo.unnamedResetFrames (two crosses are 30 ticks = 0.50 s apart).",
@@ -52,7 +52,7 @@
       "activeFrames": 3,
       "recoveryFrames": 10,
       "reachM": 1.25,
-      "cancelInto": ["jab", "slipLeft", "slipRight"]
+      "cancelInto": ["jab", "leadHook", "slipLeft", "slipRight"]
     },
     "leadHook": {
       "_comment": "STEP 2 (not read before step 2). Lead-hand hook. Key U. Left glove in orthodox, right in southpaw. 7/3/11 = 21 ticks = 0.35 s: slower than the straights (hooks are delivered slower than jab and cross), shorter reach (a bent arm). Tuning range: startup 6 to 8, reachM 0.85 to 1.00 (lower it first if the hook sweeps of the spec fail). Cancels: like every lead-hand punch (jab, cross, leadHook, rearHook, rearUppercut, slips).",
@@ -92,7 +92,7 @@
       "activeFrames": 12,
       "recoveryFrames": 9,
       "punchCancelFromActiveFrame": 7,
-      "cancelInto": ["jab", "cross"]
+      "cancelInto": ["jab", "cross", "leadHook", "rearHook"]
     },
     "slipRight": {
       "_comment": "Slip to the boxer's own right (toward the side-on camera for the player), in either stance. Key E. Same timings, counter window and cancels as slipLeft (see there).",
@@ -100,7 +100,7 @@
       "activeFrames": 12,
       "recoveryFrames": 9,
       "punchCancelFromActiveFrame": 7,
-      "cancelInto": ["jab", "cross"]
+      "cancelInto": ["jab", "cross", "leadHook", "rearHook"]
     }
   },
   "guard": {

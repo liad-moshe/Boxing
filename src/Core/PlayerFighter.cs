@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Boxing.Core;
 
 /// <summary>
-/// One tick of player input. The four <c>Pressed</c> flags are true only on the tick of a fresh press
+/// One tick of player input. The six <c>Pressed</c> flags (the two hook flags are step 2 of issue #27 and optional) are true only on the tick of a fresh press
 /// (never on key repeat or while held). <c>MoveAxis</c> is -1 (back), 0 or +1 (forward).
 /// <c>BodyHeld</c> is the level of the body key (issues #24, #27): read on the tick a punch is pressed (also when the press waits in the input buffer), it aims that punch at the body; false means head.
 /// </summary>
@@ -15,7 +15,9 @@ public readonly record struct FighterInput(
     bool CrossPressed = false,
     bool SlipLeftPressed = false,
     bool SlipRightPressed = false,
-    bool BodyHeld = false);
+    bool BodyHeld = false,
+    bool LeadHookPressed = false,
+    bool RearHookPressed = false);
 
 /// <summary>
 /// The player's move state machine, advanced in whole ticks (60 per second from the data file).

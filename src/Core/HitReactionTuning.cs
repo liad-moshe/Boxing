@@ -18,7 +18,7 @@ public sealed record ContactTuning(
 public sealed record PunchReaction(double HeadPitchDeg, double HeadYawDeg, double TorsoPitchDeg, double RockBackH, int AttackFrames, int HoldFrames, int ReturnFrames);
 
 /// <summary>Struck boxer side: jab and cross peaks, the head share of a torso hit, the stack cap (share of the cross peak) and a test ceiling.</summary>
-public sealed record ReactionTuning(PunchReaction Jab, PunchReaction Cross, double BodyHitHeadShare, double StackCapShare, double MaxHeadDisplacementM);
+public sealed record ReactionTuning(PunchReaction Jab, PunchReaction Cross, PunchReaction Hook, double BodyHitHeadShare, double StackCapShare, double MaxHeadDisplacementM);
 
 /// <summary>
 /// Player-chosen target aim (issue #24): where on the head and on the torso the glove centre aims (shares of the part's height span), the test
@@ -87,11 +87,19 @@ public sealed record HitReactionTuning(ContactTuning Contact, ReactionTuning Rea
             AtLeastJab("holdFrames", cross.HoldFrames, jab.HoldFrames);
             AtLeastJab("returnFrames", cross.ReturnFrames, jab.ReturnFrames);
 
+            // Issue #27 step 2: a hook never reacts harder than the cross in any amount, so the stack cap (a share of the cross's peak) stays valid.
+            var hook = ParsePunch(r, "hook");
+            AtMostCross("headPitchDeg", hook.HeadPitchDeg, cross.HeadPitchDeg);
+            AtMostCross("headYawDeg", hook.HeadYawDeg, cross.HeadYawDeg);
+            AtMostCross("torsoPitchDeg", hook.TorsoPitchDeg, cross.TorsoPitchDeg);
+            AtMostCross("rockBackH", hook.RockBackH, cross.RockBackH);
+
             return new HitReactionTuning(
                 contact,
                 new ReactionTuning(
                     jab,
                     cross,
+                    hook,
                     Range(r, "bodyHitHeadShare", "reaction", 0, 1),
                     AtLeast(r, "stackCapShare", "reaction", 1),
                     Positive(r, "maxHeadDisplacementM", "reaction")),
@@ -135,6 +143,14 @@ public sealed record HitReactionTuning(ContactTuning Contact, ReactionTuning Rea
         if (cross < jab)
         {
             throw new HitReactionDataException($"reaction.cross.{key} ({cross}) must be at least reaction.jab.{key} ({jab}): the cross is the harder punch");
+        }
+    }
+
+    private static void AtMostCross(string key, double hook, double cross)
+    {
+        if (hook > cross)
+        {
+            throw new HitReactionDataException($"reaction.hook.{key} ({hook}) must be at most reaction.cross.{key} ({cross}): a hook is never harder than the cross");
         }
     }
 
