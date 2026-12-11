@@ -4,3 +4,4 @@
 - 2026-12-11 game-designer(sonnet): DONE — boxing wording applied; G2 for the fix pending (feel Qs: 0.5 s double cross; triple jab unnamed)
 - 2026-12-11 G2: client approved anti-mash rule (reset 10 ticks = 0.5 s double cross; triple jab stays unnamed); developer next (sonnet)
 - 2026-12-11 developer: DONE — named-or-wait rule built; build 0 warnings, 840 tests passed, smoke PASS (~7 min; 3 earlier runs failed camera timing checks while stray godot/dotnet processes ran); ~90 prod lines, 1 system
+- 2026-12-11 qa: PASS — fix 1, 0 defects; 856 passed/1 skipped incl. 16 QA tests; smoke PASS first time on idle machine (no flakiness seen); notes: 2 whitespace nits in MoveSet/PlayerFighter, AC47 wording 'items 1 and 4' should be 'item 1'; kb lacks namedCancelsOnly/unnamedResetFrames
