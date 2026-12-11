@@ -1,1 +1,2 @@
 - 2026-12-11 playtest-feedback: PR #28 items 2-4 (double cross too fast, unnamed quick sequences, anti-mash); client approved fixing on this branch
+- 2026-12-11 game-designer(sonnet): DONE — 'named or wait' rule C7 (namedCancelsOnly, unnamedResetFrames=10), AC40-47; K,K gap 20->30 ticks; questions on feel (0.5s) and triple jab. boxing-review.md restored from 07ca262 for the consultant
