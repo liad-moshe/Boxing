@@ -9,6 +9,14 @@ namespace Boxing.Core.Tests;
 public class ChainAndComboTests
 {
     private static readonly MoveSet Moves = TestData.Moves();
+
+    /// <summary>The pre-fix step-1 rules (every cancelInto target cancels, no reset): the cap tests of AC11 and AC10 run on this copy.</summary>
+    private static readonly MoveSet Old = TestData.MovesEdited(r =>
+    {
+        r["combo"]!["namedCancelsOnly"] = false;
+        r["combo"]!["unnamedResetFrames"] = 0;
+    });
+
     private static readonly FighterState Jab = FighterState.Jab;
     private static readonly FighterState Cross = FighterState.Cross;
 
@@ -16,17 +24,22 @@ public class ChainAndComboTests
 
     private static readonly FighterState[] AllMoves = { FighterState.Jab, FighterState.Cross, FighterState.SlipLeft, FighterState.SlipRight };
 
-    private static IEnumerable<FighterState> Allowed(FighterState from) => from switch
+    /// <summary>
+    /// What may start from <paramref name="from"/> (thrown from Idle, so the chain is one punch long) on its cancel ticks. With <c>namedCancelsOnly</c> the
+    /// hand rule is cut down to the named follow-ups (playtest fix 1): after a lone jab the jab and the cross, after a lone cross no punch at all.
+    /// </summary>
+    private static IEnumerable<FighterState> Allowed(FighterState from, bool named) => from switch
     {
         FighterState.Jab => new[] { FighterState.Jab, FighterState.Cross, FighterState.SlipLeft, FighterState.SlipRight },
+        FighterState.Cross when named => new[] { FighterState.SlipLeft, FighterState.SlipRight },
         FighterState.Cross => new[] { FighterState.Jab, FighterState.SlipLeft, FighterState.SlipRight },
         _ => new[] { FighterState.Jab, FighterState.Cross },
     };
 
     /// <summary>Starts <paramref name="from"/> on tick 1 and presses <paramref name="press"/> on <paramref name="tick"/>; returns the state on that tick and its phase.</summary>
-    private static (FighterState State, MovePhase Phase, int Frame) PressOnTick(FighterState from, FighterState press, int tick)
+    private static (FighterState State, MovePhase Phase, int Frame) PressOnTick(MoveSet moves, FighterState from, FighterState press, int tick)
     {
-        var sim = new Sim(Moves);
+        var sim = new Sim(moves);
         sim.Step(Sim.Press(from));
         sim.RunTo(tick - 1);
         sim.Step(Sim.Press(press));
@@ -34,26 +47,31 @@ public class ChainAndComboTests
     }
 
     [Theory]
-    [InlineData(FighterState.Jab)]
-    [InlineData(FighterState.Cross)]
-    [InlineData(FighterState.SlipLeft)]
-    [InlineData(FighterState.SlipRight)]
-    public void Exactly_the_matrix_moves_start_on_every_cancel_tick(FighterState from)
+    [InlineData(FighterState.Jab, true)]
+    [InlineData(FighterState.Cross, true)]
+    [InlineData(FighterState.SlipLeft, true)]
+    [InlineData(FighterState.SlipRight, true)]
+    [InlineData(FighterState.Jab, false)]
+    [InlineData(FighterState.Cross, false)]
+    [InlineData(FighterState.SlipLeft, false)]
+    [InlineData(FighterState.SlipRight, false)]
+    public void Exactly_the_named_matrix_moves_start_on_every_cancel_tick(FighterState from, bool named)
     {
-        var def = Moves.Get(from);
+        var moves = named ? Moves : Old;
+        var def = moves.Get(from);
         var isSlip = from is FighterState.SlipLeft or FighterState.SlipRight;
         var firstOpen = 1 + def.StartupFrames + (isSlip ? def.PunchCancelFromActiveFrame - 1 : def.ActiveFrames);
-        var allowed = Allowed(from).ToHashSet();
+        var allowed = Allowed(from, named).ToHashSet();
         for (var tick = 2; tick <= def.TotalFrames; tick++)
         {
             foreach (var press in AllMoves)
             {
-                var (state, _, frame) = PressOnTick(from, press, tick);
+                var (state, _, frame) = PressOnTick(moves, from, press, tick);
                 var starts = tick >= firstOpen && allowed.Contains(press);
                 if (starts)
                 {
                     Assert.Equal(press, state);
-                    Assert.True(frame >= 1 && frame <= 1 + Moves.FlowSkipFrames, $"{from} -> {press} on tick {tick}: first tick must be startup frame 1 or the flow-skip frame");
+                    Assert.True(frame >= 1 && frame <= 1 + moves.FlowSkipFrames, $"{from} -> {press} on tick {tick}: first tick must be startup frame 1 or the flow-skip frame");
                 }
                 else
                 {
@@ -64,15 +82,19 @@ public class ChainAndComboTests
     }
 
     [Fact]
-    public void Jab_into_jab_and_cross_into_jab_start_but_cross_into_cross_does_not()
+    public void After_a_jab_from_idle_the_jab_and_cross_cancel_after_a_cross_from_idle_neither_does()
     {
         var jab = Moves.Get(Jab);
         var cross = Moves.Get(Cross);
 
-        Assert.Equal(Jab, PressOnTick(Jab, Jab, 1 + jab.StartupFrames + jab.ActiveFrames).State);
-        Assert.Equal(Jab, PressOnTick(Cross, Jab, 1 + cross.StartupFrames + cross.ActiveFrames).State);
-        Assert.Equal(Cross, PressOnTick(Cross, Cross, 1 + cross.StartupFrames + cross.ActiveFrames).State);
-        Assert.Equal(MovePhase.Recovery, PressOnTick(Cross, Cross, 1 + cross.StartupFrames + cross.ActiveFrames).Phase);
+        Assert.Equal(Jab, PressOnTick(Moves, Jab, Jab, 1 + jab.StartupFrames + jab.ActiveFrames).State);
+        Assert.Equal(Cross, PressOnTick(Moves, Jab, Cross, 1 + jab.StartupFrames + jab.ActiveFrames).State);
+        Assert.Equal(Cross, PressOnTick(Moves, Cross, Jab, 1 + cross.StartupFrames + cross.ActiveFrames).State);
+        Assert.Equal(MovePhase.Recovery, PressOnTick(Moves, Cross, Cross, 1 + cross.StartupFrames + cross.ActiveFrames).Phase);
+
+        // The pre-fix rule: cross into jab did cancel, cross into cross never did.
+        Assert.Equal(Jab, PressOnTick(Old, Cross, Jab, 1 + cross.StartupFrames + cross.ActiveFrames).State);
+        Assert.Equal(Cross, PressOnTick(Old, Cross, Cross, 1 + cross.StartupFrames + cross.ActiveFrames).State);
     }
 
     // ---- AC11: chains and the cap ----
@@ -98,14 +120,14 @@ public class ChainAndComboTests
     [Fact]
     public void Chain_length_counts_cancelled_punches_up_to_the_cap()
     {
-        var sim = new Sim(Moves);
+        var sim = new Sim(Old);
         sim.Step(Sim.Press(Jab));
         Assert.Equal(1, sim.Fighter.ChainLength);
 
         var punches = new[] { Jab, Cross, Jab, Cross };
-        for (var length = 2; length <= Moves.MaxChainLength; length++)
+        for (var length = 2; length <= Old.MaxChainLength; length++)
         {
-            sim = ChainTo(Moves, punches.Take(length).ToArray());
+            sim = ChainTo(Old, punches.Take(length).ToArray());
             Assert.Equal(punches[length - 1], sim.Fighter.State);
             Assert.Equal(length, sim.Fighter.ChainLength);
         }
@@ -118,9 +140,9 @@ public class ChainAndComboTests
     {
         var punches = jabsOnly ? new[] { Jab, Jab, Jab, Jab } : new[] { Jab, Cross, Jab, Cross };
         var last = punches[^1];
-        var def = Moves.Get(last);
-        var sim = ChainTo(Moves, punches);
-        Assert.Equal(Moves.MaxChainLength, sim.Fighter.ChainLength);
+        var def = Old.Get(last);
+        var sim = ChainTo(Old, punches);
+        Assert.Equal(Old.MaxChainLength, sim.Fighter.ChainLength);
         while (!(sim.Fighter.Phase == MovePhase.Active && sim.Fighter.PhaseFrame == def.ActiveFrames))
         {
             sim.Step();
@@ -140,7 +162,7 @@ public class ChainAndComboTests
         }
 
         sim.Step();
-        if (freeTick - pressTick <= Moves.InputBufferFrames)
+        if (freeTick - pressTick <= Old.InputBufferFrames)
         {
             Assert.Equal(Jab, sim.Fighter.State);
             Assert.Equal(1, sim.Fighter.PhaseFrame); // the first punch of a new chain: no flow skip
@@ -156,22 +178,22 @@ public class ChainAndComboTests
     public void The_shipped_data_lets_a_fifth_press_after_four_jabs_fire_but_not_after_a_four_punch_one_two()
     {
         // Jab recovery <= buffer: a press on its first Recovery tick starts on the free tick. Cross recovery > buffer: the same press expires.
-        Assert.True(Moves.Get(Jab).RecoveryFrames <= Moves.InputBufferFrames);
-        Assert.True(Moves.Get(Cross).RecoveryFrames > Moves.InputBufferFrames);
+        Assert.True(Old.Get(Jab).RecoveryFrames <= Old.InputBufferFrames);
+        Assert.True(Old.Get(Cross).RecoveryFrames > Old.InputBufferFrames);
     }
 
     [Fact]
     public void A_press_in_the_last_ticks_of_the_capped_punch_starts_on_the_free_tick_as_chain_one()
     {
-        var def = Moves.Get(Cross);
-        var sim = ChainTo(Moves, Jab, Cross, Jab, Cross);
-        while (!(sim.Fighter.Phase == MovePhase.Recovery && sim.Fighter.PhaseFrame == def.RecoveryFrames - Moves.InputBufferFrames))
+        var def = Old.Get(Cross);
+        var sim = ChainTo(Old, Jab, Cross, Jab, Cross);
+        while (!(sim.Fighter.Phase == MovePhase.Recovery && sim.Fighter.PhaseFrame == def.RecoveryFrames - Old.InputBufferFrames))
         {
             sim.Step();
         }
 
         sim.Step(Sim.Press(Jab)); // exactly bufferFrames ticks before the free tick: the oldest press that still fires
-        for (var i = 0; i < Moves.InputBufferFrames - 1; i++)
+        for (var i = 0; i < Old.InputBufferFrames - 1; i++)
         {
             Assert.Equal(Cross, sim.Fighter.State);
             sim.Step();
@@ -187,8 +209,8 @@ public class ChainAndComboTests
     [Fact]
     public void A_slip_press_in_the_capped_punchs_recovery_still_starts_the_slip_and_ends_the_chain()
     {
-        var sim = ChainTo(Moves, Jab, Cross, Jab, Cross);
-        while (!(sim.Fighter.Phase == MovePhase.Active && sim.Fighter.PhaseFrame == Moves.Get(Cross).ActiveFrames))
+        var sim = ChainTo(Old, Jab, Cross, Jab, Cross);
+        while (!(sim.Fighter.Phase == MovePhase.Active && sim.Fighter.PhaseFrame == Old.Get(Cross).ActiveFrames))
         {
             sim.Step();
         }
@@ -288,7 +310,16 @@ public class ChainAndComboTests
     [Fact]
     public void The_skip_only_applies_when_the_chain_so_far_starts_a_combo_entry_with_its_targets()
     {
-        var headOnly = TestData.MovesWithCombos(("Head Jab, Cross", new[] { "jab:head", "cross" }));
+        // The cancel rule is switched off here so that every pair cancels: only the flow skip is under test (the named-cancel rule is in NamedOrWaitTests).
+        var headOnly = TestData.MovesEdited(r =>
+        {
+            r["combos"]!["list"] = new System.Text.Json.Nodes.JsonArray(new System.Text.Json.Nodes.JsonObject
+            {
+                ["name"] = "Head Jab, Cross",
+                ["punches"] = new System.Text.Json.Nodes.JsonArray("jab:head", "cross"),
+            });
+            r["combo"]!["namedCancelsOnly"] = false;
+        });
 
         Assert.Equal(1, FirstFrameOfSecondPunch(headOnly, firstBody: true, Jab, Cross)); // jab to the body: no entry
         Assert.Equal(1 + headOnly.FlowSkipFrames, FirstFrameOfSecondPunch(headOnly, firstBody: false, Jab, Cross));
@@ -299,7 +330,7 @@ public class ChainAndComboTests
     public void A_chain_that_matches_no_entry_and_the_first_punch_of_any_chain_never_skip()
     {
         // Cross then jab is no entry in the step-1 list.
-        Assert.Equal(1, FirstFrameOfSecondPunch(Moves, false, Cross, Jab));
+        Assert.Equal(1, FirstFrameOfSecondPunch(Old, false, Cross, Jab));
 
         // The first punch: from idle, from a slip, after a chain ended.
         var idle = new Sim(Moves);
@@ -417,7 +448,7 @@ public class ChainAndComboTests
         // jab, idle, cross: no combo, even though the cross follows a jab in time.
         var idle = new Sim(Moves);
         idle.Step(Sim.Press(Jab));
-        idle.RunTo(Moves.Get(Jab).TotalFrames + 3);
+        idle.RunTo(Moves.Get(Jab).TotalFrames + Moves.UnnamedResetFrames + 3); // past the reset: a late cross inside it would still be a One-Two
         Assert.Equal(FighterState.Idle, idle.Fighter.State);
         idle.Step(Sim.Press(Cross));
         for (var i = 0; i < 40; i++)

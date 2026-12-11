@@ -53,7 +53,7 @@ public class QaPlaytestFixTests
                 f.Tick(i == 0 ? Press(first) : i == t ? Press(second) : default);
             }
 
-            if (f.State == (second == ContactKind.Jab ? FighterState.Jab : FighterState.Cross))
+            if (f.ChainLength >= 2 && f.State == (second == ContactKind.Jab ? FighterState.Jab : FighterState.Cross))
             {
                 earliest = t;
             }
@@ -101,7 +101,7 @@ public class QaPlaytestFixTests
         foreach (var side in new[] { BodySide.Left, BodySide.Right })
         {
             yield return new object[] { ContactKind.Jab, ContactKind.Cross, side };
-            yield return new object[] { ContactKind.Cross, ContactKind.Jab, side };
+            yield return new object[] { ContactKind.Jab, ContactKind.Jab, side }; // playtest fix 1: a cross is no longer followed by a jab (C7); the named pairs are One-Two and Double Jab
         }
     }
 
@@ -148,10 +148,10 @@ public class QaPlaytestFixTests
             Assert.Equal(jab.ActiveFrames + cross.StartupFrames - Moves.FlowSkipFrames + d, c2 - c1);
         }
 
-        for (var d = 0; d <= MaxDelay(ContactKind.Cross); d++)
+        for (var d = 0; d <= MaxDelay(ContactKind.Jab); d++)
         {
-            var (_, c1, c2) = Combo(ContactKind.Cross, ContactKind.Jab, d);
-            Assert.Equal(cross.ActiveFrames + jab.StartupFrames + d, c2 - c1);
+            var (_, c1, c2) = Combo(ContactKind.Jab, ContactKind.Jab, d);
+            Assert.Equal(jab.ActiveFrames + jab.StartupFrames - Moves.FlowSkipFrames + d, c2 - c1);
         }
     }
 

@@ -237,18 +237,17 @@ public class HitReactionTests
 
     private static ContactKind KindOf(FighterState state) => state == FighterState.Jab ? ContactKind.Jab : ContactKind.Cross;
 
+    /// <summary>
+    /// The pairs that cancel from A's Recovery since playtest fix 1 (only named follow-ups): jab then jab, jab then cross, and, as the third punch of a
+    /// jab, cross, jab chain, cross then jab. A cross thrown from Idle no longer cancels into anything.
+    /// </summary>
     public static IEnumerable<object[]> ChainedPairs()
     {
-        var moves = TestData.Moves();
-        foreach (var first in new[] { FighterState.Jab, FighterState.Cross })
+        foreach (var side in new[] { BodySide.Left, BodySide.Right })
         {
-            foreach (var second in moves.Get(first).CancelInto.Where(m => m is FighterState.Jab or FighterState.Cross))
-            {
-                foreach (var side in new[] { BodySide.Left, BodySide.Right })
-                {
-                    yield return new object[] { KindOf(first), KindOf(second), side };
-                }
-            }
+            yield return new object[] { ContactKind.Jab, ContactKind.Jab, side };
+            yield return new object[] { ContactKind.Jab, ContactKind.Cross, side };
+            yield return new object[] { ContactKind.Cross, ContactKind.Jab, side };
         }
     }
 
@@ -297,22 +296,31 @@ public class HitReactionTests
         var b = moves.Get(StateOf(second));
         var lowest = a.ActiveFrames + b.StartupFrames - moves.FlowSkipFrames;
         var highest = a.ActiveFrames + a.RecoveryFrames - 1 + b.StartupFrames;
-        var firstRecovery = a.StartupFrames + a.ActiveFrames; // zero-based index of A's first Recovery tick
+
+        // A cross can only be followed by a jab as the second punch of a jab, cross chain (One-Two-Jab): throw that jab first, as fast as allowed.
+        var jabDef = moves.Get(FighterState.Jab);
+        var crossStart = first == ContactKind.Cross ? jabDef.StartupFrames + jabDef.ActiveFrames : 0; // zero-based start of A
+        var skip = first == ContactKind.Cross ? moves.FlowSkipFrames : 0;
+        var firstRecovery = crossStart + a.StartupFrames - skip + a.ActiveFrames; // zero-based index of A's first Recovery tick
         for (var press2 = firstRecovery; press2 < firstRecovery + a.RecoveryFrames; press2++)
         {
             var f = new PlayerFighter(moves, roster.OpponentX - 0.9, roster.OpponentX);
             var contacts = new List<int>();
             for (var i = 0; i < press2 + 60; i++)
             {
-                f.Tick(i == 0 ? Sim.Press(StateOf(first)) : i == press2 ? Sim.Press(StateOf(second)) : default);
+                var input = i == 0 ? Sim.Press(first == ContactKind.Cross ? FighterState.Jab : StateOf(first))
+                    : i == crossStart && first == ContactKind.Cross ? Sim.Press(FighterState.Cross)
+                    : i == press2 ? Sim.Press(StateOf(second))
+                    : default;
+                f.Tick(input);
                 if (f.Contact != ContactKind.None)
                 {
                     contacts.Add(i);
                 }
             }
 
-            Assert.Equal(2, contacts.Count);
-            Assert.InRange(contacts[1] - contacts[0], lowest, highest);
+            Assert.Equal(first == ContactKind.Cross ? 3 : 2, contacts.Count);
+            Assert.InRange(contacts[^1] - contacts[^2], lowest, highest);
         }
     }
 

@@ -430,15 +430,16 @@ public class PlayerFighterTests
     [Fact]
     public void SameTick_OnlyTheHighestPriorityPressCounts_EvenWhenItIsTheOneThatCannotStart()
     {
-        // Jab outranks Cross: on the cross's first Recovery tick a jab and a cross press arrive together and the jab (legal there) starts.
+        // Jab outranks Cross: on a jab's first Recovery tick a jab and a cross press arrive together; both are named follow-ups (double jab, one-two),
+        // so the jab (the higher priority) starts, as a flow punch (playtest fix 1: after a cross from Idle neither would be legal).
         var f = NewFighter();
-        var cross = Moves.Get(FighterState.Cross);
-        f.Tick(PressCross);
-        TickN(f, cross.StartupFrames + cross.ActiveFrames - 1, None);
+        var jabDef = Moves.Get(FighterState.Jab);
+        f.Tick(PressJab);
+        TickN(f, jabDef.StartupFrames + jabDef.ActiveFrames - 1, None);
 
         f.Tick(new FighterInput(CrossPressed: true, JabPressed: true));
+        AssertAt(f, FighterState.Jab, MovePhase.Startup, 1 + Moves.FlowSkipFrames);
 
-        AssertAt(f, FighterState.Jab, MovePhase.Startup, 1);
 
         // In the jab's Startup, the slip (highest priority) is the only press kept; it starts on the first Recovery tick, the cross of the same tick is dropped.
         var g = NewFighter();

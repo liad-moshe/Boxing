@@ -49,19 +49,25 @@ public class InputBufferTests
         }
     }
 
-    // AC3 (b): a jab pressed during a cross fires only when it is no more than bufferFrames old when Recovery starts.
+    // AC3 (b), amended by playtest fix 1: the Cross of a One-Two chain (a flow punch) then a Jab (One-Two-Jab, a named follow-up): the jab fires on the cross's
+    // first Recovery tick exactly when it is no more than bufferFrames old then; otherwise it waits for nothing but the reset and expires.
     [Fact]
-    public void A_jab_pressed_during_a_cross_starts_on_the_first_recovery_tick_exactly_when_it_is_young_enough()
+    public void A_jab_pressed_during_a_one_two_cross_starts_on_the_first_recovery_tick_exactly_when_it_is_young_enough()
     {
         var cross = Moves.Get(FighterState.Cross);
-        var firstRecovery = cross.StartupFrames + cross.ActiveFrames + 1;
+        var jab = Moves.Get(FighterState.Jab);
+        var crossStart = 1 + jab.StartupFrames + jab.ActiveFrames; // the cross cancels the jab on its first Recovery tick
+        var skip = Moves.FlowSkipFrames;
+        var firstRecovery = crossStart + cross.StartupFrames - skip + cross.ActiveFrames;
+        var free = crossStart + cross.TotalFrames - skip + Moves.UnnamedResetFrames; // first tick that a non-named press could start
         var fired = new List<int>();
-        for (var t = 2; t <= cross.StartupFrames + cross.ActiveFrames; t++)
+        for (var t = crossStart + 1; t <= firstRecovery - 1; t++)
         {
             var sim = new Sim(Moves);
-            var states = Run(sim, new Dictionary<int, FighterInput> { [1] = Cross, [t] = Jab }, cross.TotalFrames + 12);
+            var states = Run(sim, new Dictionary<int, FighterInput> { [1] = Jab, [crossStart] = Cross, [t] = Jab }, free + 12);
 
-            for (var tick = 1; tick < firstRecovery; tick++)
+            Assert.Equal(FighterState.Cross, states[crossStart]);
+            for (var tick = crossStart; tick < firstRecovery; tick++)
             {
                 Assert.Equal(FighterState.Cross, states[tick]); // never before the first Recovery tick
             }
@@ -74,21 +80,21 @@ public class InputBufferTests
             else
             {
                 // Expired: nothing starts, the cross runs to its end and the fighter is idle after it.
-                for (var tick = firstRecovery; tick <= cross.TotalFrames; tick++)
+                for (var tick = firstRecovery; tick < crossStart + cross.TotalFrames - skip; tick++)
                 {
                     Assert.Equal(FighterState.Cross, states[tick]);
                 }
 
-                for (var tick = cross.TotalFrames + 1; tick < states.Count; tick++)
+                for (var tick = crossStart + cross.TotalFrames - skip; tick < states.Count; tick++)
                 {
                     Assert.Equal(FighterState.Idle, states[tick]);
                 }
             }
         }
 
-        // With the shipped data: tick 2 has expired (11 - 2 = 9 > 8), tick 3 onward fires.
-        Assert.Equal(3, fired[0]);
-        Assert.Equal(cross.StartupFrames + cross.ActiveFrames, fired[^1]);
+        // With the shipped data (cross first Recovery tick is 9 ticks after its first tick) every press from its second tick on fires.
+        Assert.Equal(crossStart + 1, fired[0]);
+        Assert.Equal(firstRecovery - 1, fired[^1]);
     }
 
     // AC4: slip then punch.

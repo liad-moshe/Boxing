@@ -39,6 +39,10 @@ public sealed class PlayerFighter
     private PunchTarget _target;
     private bool _headReachable = true;
 
+    // The reset of rule C7: the last tick of the window after an uncancelled punch end (0 = none). While _tickNumber <= this, only a named follow-up of
+    // the chain's last punch may start; the chain is kept until something else starts.
+    private int _resetLastTick;
+
     // The one-slot input buffer: the latest press that could not start on its own tick.
     private FighterState? _bufferedMove;
     private int _bufferedTick;
@@ -150,12 +154,19 @@ public sealed class PlayerFighter
         Contact = ContactKind.None;
         ComboName = null;
 
-        // (1) Move timer and move end.
+        _tickNumber++;
+
+        // (1) Move timer and move end. A punch that plays through its last tick uncancelled starts the reset of rule C7 (this tick is its first).
         if (MoveSet.IsTimedMove(State))
         {
             _moveTick++;
             if (_moveTick > _moves.Get(State).TotalFrames)
             {
+                if (State is FighterState.Jab or FighterState.Cross && _moves.UnnamedResetFrames > 0)
+                {
+                    _resetLastTick = _tickNumber + _moves.UnnamedResetFrames - 1;
+                }
+
                 State = FighterState.Idle;
                 _moveTick = 0;
             }
@@ -168,7 +179,6 @@ public sealed class PlayerFighter
         }
 
         // (3a) A buffered press older than input.bufferFrames is dropped.
-        _tickNumber++;
         if (_bufferedMove is not null && _tickNumber - _bufferedTick > _moves.InputBufferFrames)
         {
             _bufferedMove = null;
@@ -179,7 +189,7 @@ public sealed class PlayerFighter
         var started = false;
         if (FreshPress(input) is { } pressed)
         {
-            if (CanStart(pressed))
+            if (CanStart(pressed, input.BodyHeld))
             {
                 Begin(pressed, input.BodyHeld);
                 started = true;
@@ -193,7 +203,7 @@ public sealed class PlayerFighter
         }
 
         // (3c) Nothing started: a buffered press that is legal now starts, with the body level of its press tick.
-        if (!started && _bufferedMove is { } waiting && CanStart(waiting))
+        if (!started && _bufferedMove is { } waiting && CanStart(waiting, _bufferedBody))
         {
             Begin(waiting, _bufferedBody);
         }
@@ -266,15 +276,25 @@ public sealed class PlayerFighter
     }
 
     /// <summary>Whether a press of <paramref name="move"/> could start on this very tick (the legality of a fresh press, including the chain limit).</summary>
-    private bool CanStart(FighterState move)
+    private bool CanStart(FighterState move, bool bodyHeld)
     {
         switch (State)
         {
             case FighterState.Idle:
-                return true;
             case FighterState.GuardRaising:
             case FighterState.Guarding:
-                return IsSlip(move) || _moves.PunchFromGuard;
+                if (IsSlip(move))
+                {
+                    return true;
+                }
+
+                if (State != FighterState.Idle && !_moves.PunchFromGuard)
+                {
+                    return false;
+                }
+
+                // Inside the reset of rule C7 only a named follow-up of the punch that just ended may start.
+                return !InReset || IsFollowUp(_chain[^1].Move, move, bodyHeld);
             default:
                 var def = _moves.Get(State);
                 var open = IsSlip(State)
@@ -285,28 +305,40 @@ public sealed class PlayerFighter
                     return false;
                 }
 
-                // A punch that has reached the chain cap can still be cancelled into a slip, but not into another punch.
-                if (!IsSlip(move) && !IsSlip(State) && _chain.Count >= _moves.MaxChainLength)
-                {
-                    return false;
-                }
-
-                foreach (var target in def.CancelInto)
-                {
-                    if (target == move)
-                    {
-                        return true;
-                    }
-                }
-
-                return false;
+                return IsSlip(move) || IsSlip(State) ? Cancels(State, move) : IsFollowUp(State, move, bodyHeld);
         }
     }
+
+    private bool InReset => _tickNumber <= _resetLastTick;
+
+    private bool Cancels(FighterState from, FighterState move)
+    {
+        foreach (var target in _moves.Get(from).CancelInto)
+        {
+            if (target == move)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether <paramref name="move"/> may follow the chain's last punch <paramref name="from"/> now (a cancel of its Recovery, or inside the reset): the hand
+    /// rule (cancelInto), the chain cap, and, with combo.namedCancelsOnly, the chain with the new punch (aimed by the press tick's body level) starting a combo entry.
+    /// </summary>
+    private bool IsFollowUp(FighterState from, FighterState move, bool bodyHeld) =>
+        _chain.Count < _moves.MaxChainLength
+        && Cancels(from, move)
+        && (!_moves.NamedCancelsOnly || _moves.Combos.IsPrefix(_chain, new ChainPunch(move, bodyHeld ? PunchTarget.Body : PunchTarget.Head)));
 
     /// <summary>Starts a press that is legal now: a slip, or a punch aimed by the body level of its press tick.</summary>
     private void Begin(FighterState move, bool bodyHeld)
     {
         _bufferedMove = null;
+        var inReset = InReset;
+        _resetLastTick = 0;
         if (IsSlip(move))
         {
             _chain.Clear();
@@ -314,12 +346,12 @@ public sealed class PlayerFighter
             return;
         }
 
-        // A punch started by cancelling a punch's Recovery joins that punch's chain; from anything else it starts a new one.
-        if (State is not (FighterState.Jab or FighterState.Cross))
+        // A punch started by cancelling a punch's Recovery, or by a named follow-up inside the reset, joins that punch's chain; from anything else it
+        // starts a new one.
+        if (State is not (FighterState.Jab or FighterState.Cross) && !inReset)
         {
             _chain.Clear();
         }
-
         _target = bodyHeld ? PunchTarget.Body : PunchTarget.Head;
         _chain.Add(new ChainPunch(move, _target));
 

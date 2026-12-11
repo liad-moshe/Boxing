@@ -3,3 +3,4 @@
 - 2026-12-11 boxing-consultant: DONE — work/27/boxing-review-fix1.md (1 confirmed, 4 correct-as, 4 abstraction, 0 change; 5 wording fixes: 'double cross 0.50 s' claim holds for the cross only; reset 0.17 s and same-hand repeats are abstraction)
 - 2026-12-11 game-designer(sonnet): DONE — boxing wording applied; G2 for the fix pending (feel Qs: 0.5 s double cross; triple jab unnamed)
 - 2026-12-11 G2: client approved anti-mash rule (reset 10 ticks = 0.5 s double cross; triple jab stays unnamed); developer next (sonnet)
+- 2026-12-11 developer: DONE — named-or-wait rule built; build 0 warnings, 840 tests passed, smoke PASS (~7 min; 3 earlier runs failed camera timing checks while stray godot/dotnet processes ran); ~90 prod lines, 1 system

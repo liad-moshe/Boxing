@@ -79,12 +79,28 @@ public sealed class ComboTable
         return false;
     }
 
+    /// <summary>True when the chain followed by <paramref name="next"/> is the start of at least one entry (the named-follow-up test of rule C7).</summary>
+    public bool IsPrefix(IReadOnlyList<ChainPunch> chain, ChainPunch next)
+    {
+        foreach (var entry in Entries)
+        {
+            if (entry.Steps.Count > chain.Count && StartsWith(entry, chain) && StepMatches(entry.Steps[chain.Count], next))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool StepMatches(ComboStep step, ChainPunch punch) =>
+        step.State == punch.Move && (step.Target is not { } target || target == punch.Target);
+
     private static bool StartsWith(ComboEntry entry, IReadOnlyList<ChainPunch> chain)
     {
         for (var i = 0; i < chain.Count; i++)
         {
-            var step = entry.Steps[i];
-            if (step.State != chain[i].Move || (step.Target is { } target && target != chain[i].Target))
+            if (!StepMatches(entry.Steps[i], chain[i]))
             {
                 return false;
             }

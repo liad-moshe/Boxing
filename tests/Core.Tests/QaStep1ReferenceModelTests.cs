@@ -27,18 +27,23 @@ public class QaStep1ReferenceModelTests
         private K _state = K.Idle;
         private int _moveTick;
         private int _guardFrame;
+        private readonly bool _namedOnly;
+        private readonly int _reset;
+        private int _resetLast;
         private int _tick;
         private K? _slot;
         private int _slotTick;
         private bool _slotBody;
 
-        public Reference(MoveSet moves, bool punchFromGuard, double startX, double opponentX)
+        public Reference(MoveSet moves, string movesText, bool punchFromGuard, double startX, double opponentX)
         {
             _m = moves;
             _punchFromGuard = punchFromGuard;
             X = startX;
             _maxX = opponentX - moves.MinSeparationM;
-            var root = JsonNode.Parse(TestData.MovesText())!;
+            var root = JsonNode.Parse(movesText)!;
+            _namedOnly = root["combo"]!["namedCancelsOnly"]!.GetValue<bool>();
+            _reset = root["combo"]!["unnamedResetFrames"]!.GetValue<int>();
             _combos = root["combos"]!["list"]!.AsArray()
                 .Select(e => (e!["name"]!.GetValue<string>(), e["punches"]!.AsArray().Select(p => p!.GetValue<string>()).ToArray()))
                 .ToList();
@@ -97,16 +102,17 @@ public class QaStep1ReferenceModelTests
 
         private static string Name(K k) => k == K.Jab ? "jab" : "cross";
 
-        private bool Legal(K press)
+        private bool Legal(K press, bool body)
         {
-            if (_state == K.Idle)
+            if (_state == K.Idle || _state is K.GuardRaising or K.Guarding)
             {
-                return true;
-            }
+                if (_state != K.Idle && !IsSlip(press) && !_punchFromGuard)
+                {
+                    return false;
+                }
 
-            if (_state is K.GuardRaising or K.Guarding)
-            {
-                return IsSlip(press) || _punchFromGuard;
+                // C7 rule 2: inside the reset only a named follow-up of the chain's last punch starts.
+                return IsSlip(press) || _tick > _resetLast || FollowUp(_chain[^1].Punch, press, body);
             }
 
             var (phase, frame) = PhaseInfo();
@@ -123,23 +129,37 @@ public class QaStep1ReferenceModelTests
                 return false;
             }
 
-            if (IsSlip(press))
-            {
-                return true;
-            }
+            return IsSlip(press) || FollowUp(Name(_state), press, body);
+        }
 
-            if (_chain.Count >= _m.MaxChainLength)
+        /// <summary>C1 hand rule (jab -> jab, cross; cross -> jab), the chain cap, and with namedCancelsOnly the C7 test: chain + press starts an entry.</summary>
+        private bool FollowUp(string from, K press, bool body)
+        {
+            if (_chain.Count >= _m.MaxChainLength || !(from == "jab" || press == K.Jab))
             {
                 return false;
             }
 
-            // jab -> jab, cross; cross -> jab only.
-            return _state == K.Jab || press == K.Jab;
+            if (!_namedOnly)
+            {
+                return true;
+            }
+
+            return _combos.Any(c => c.Punches.Length > _chain.Count && Matches(c.Punches, _chain, _chain.Count)
+                && StepMatches(c.Punches[_chain.Count], Name(press), body));
+        }
+
+        private static bool StepMatches(string step, string punch, bool body)
+        {
+            var parts = step.Split(':');
+            return parts[0] == punch && (parts.Length == 1 || (parts[1] == "body") == body);
         }
 
         private void Start(K press, bool body)
         {
             _slot = null;
+            var inReset = _tick <= _resetLast;
+            _resetLast = 0;
             if (IsSlip(press))
             {
                 _chain.Clear();
@@ -149,7 +169,7 @@ public class QaStep1ReferenceModelTests
                 return;
             }
 
-            if (!IsPunch(_state))
+            if (!IsPunch(_state) && !inReset)
             {
                 _chain.Clear();
             }
@@ -210,6 +230,7 @@ public class QaStep1ReferenceModelTests
         public void Tick(FighterInput input)
         {
             Combo = null;
+            _tick++;
 
             // (1)
             if (Timed(_state))
@@ -218,6 +239,11 @@ public class QaStep1ReferenceModelTests
                 var (s, a, r) = Frames(_state);
                 if (_moveTick > s + a + r)
                 {
+                    if (IsPunch(_state) && _reset > 0)
+                    {
+                        _resetLast = _tick + _reset - 1; // C7 rule 2: the reset starts on this tick
+                    }
+
                     _state = K.Idle;
                     _moveTick = 0;
                 }
@@ -248,7 +274,6 @@ public class QaStep1ReferenceModelTests
             }
 
             // (3a)
-            _tick++;
             if (_slot is not null && _tick - _slotTick > _m.InputBufferFrames)
             {
                 _slot = null;
@@ -263,7 +288,7 @@ public class QaStep1ReferenceModelTests
             var started = false;
             if (press is { } p)
             {
-                if (Legal(p))
+                if (Legal(p, input.BodyHeld))
                 {
                     Start(p, input.BodyHeld);
                     started = true;
@@ -277,7 +302,7 @@ public class QaStep1ReferenceModelTests
             }
 
             // (3c)
-            if (!started && _slot is { } w && Legal(w))
+            if (!started && _slot is { } w && Legal(w, _slotBody))
             {
                 Start(w, _slotBody);
             }
@@ -348,29 +373,44 @@ public class QaStep1ReferenceModelTests
         return new FighterInput(axis, guard, jab, cross, sl, sr, body);
     }
 
+    // shipped = the C7 rules as shipped (named cancels only, reset 10); false = the pre-fix step-1 rules (the switched-off copy), so both are pinned.
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void PlayerFighter_equals_an_independent_spec_model_on_random_scripts(bool punchFromGuard)
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(false, false)]
+    public void PlayerFighter_equals_an_independent_spec_model_on_random_scripts(bool punchFromGuard, bool shipped)
     {
-        var moves = punchFromGuard ? TestData.Moves() : TestData.MovesEdited(r => r["guard"]!["punchFromGuard"] = false);
+        var movesText = TestData.Edited(r =>
+        {
+            r["guard"]!["punchFromGuard"] = punchFromGuard;
+            if (!shipped)
+            {
+                r["combo"]!["namedCancelsOnly"] = false;
+                r["combo"]!["unnamedResetFrames"] = 0;
+            }
+        });
+        var roster0 = TestData.Roster();
+        var moves = MoveSet.Parse(movesText, roster0.PlayerX, roster0.OpponentX);
         var roster = TestData.Roster();
         var compared = 0;
         var chainsOfFour = 0;
         var combosSeen = new HashSet<string>();
         var flowStarts = 0;
+        var graceStarts = 0;
 
         for (var seed = 0; seed < 1500; seed++)
         {
             var rng = new Random(seed * 7919 + (punchFromGuard ? 1 : 2));
             var startX = roster.PlayerX + (seed % 5) * 0.1;
             var fighter = new PlayerFighter(moves, startX, roster.OpponentX);
-            var model = new Reference(moves, punchFromGuard, startX, roster.OpponentX);
+            var model = new Reference(moves, movesText, punchFromGuard, startX, roster.OpponentX);
             bool guard = false, body = false;
             var axis = 0;
             for (var t = 1; t <= 400; t++)
             {
                 var input = RandomInput(rng, ref guard, ref body, ref axis);
+                var wasFree = fighter.State is FighterState.Idle or FighterState.GuardRaising or FighterState.Guarding;
                 fighter.Tick(input);
                 model.Tick(input);
 
@@ -385,6 +425,11 @@ public class QaStep1ReferenceModelTests
                 Assert.True(Math.Abs(model.X - fighter.X) < 1e-9, $"{ctx}: X model {model.X} vs fighter {fighter.X}");
                 Assert.Equal(model.State == K.Guarding, fighter.IsBlocking);
                 Assert.Equal(model.State is K.SlipLeft or K.SlipRight && phase == "Active", fighter.IsEvading);
+                if (wasFree && fighter.State is FighterState.Jab or FighterState.Cross && fighter.ChainLength >= 2)
+                {
+                    graceStarts++;
+                }
+
                 if (fighter.ChainLength == 4)
                 {
                     chainsOfFour++;
@@ -405,7 +450,8 @@ public class QaStep1ReferenceModelTests
         }
 
         // The scripts must actually exercise the rules (otherwise "equal" proves nothing).
-        Assert.True(chainsOfFour > 100, $"only {chainsOfFour} ticks at chain length 4");
+        Assert.True(shipped ? chainsOfFour == 0 : chainsOfFour > 100, $"{chainsOfFour} ticks at chain length 4 (shipped rules: never, the longest entry is 3)");
+        Assert.True(shipped ? graceStarts > 20 : graceStarts == 0, $"{graceStarts} named follow-ups started inside the reset");
         Assert.True(flowStarts > 100, $"only {flowStarts} flow-punch start ticks");
         Assert.True(combosSeen.Count >= 6, $"only {combosSeen.Count} distinct combos seen: {string.Join(", ", combosSeen)}");
         Assert.Equal(600_000, compared);
