@@ -13,7 +13,7 @@ public class UpperBodyLeanTests
     private static readonly MoveSet Moves = TestData.Moves();
     private static readonly VisualTuning V = Moves.Visual;
     private static readonly int Frames = T.Smoothing.UpperBodyFrames;
-    private static readonly double YawLimit = (V.CrossTorsoTurnDeg + V.SlipTurnDeg) / Frames;
+    private static readonly double YawLimit = V.UpperYawRangeDeg / Frames;
     private static readonly double RollLimit = 2 * V.SlipLeanDeg / Frames;
     private static readonly double DipLimit = (V.SlipHeadDropH - T.Slip.HipDropH) / Frames;
 
@@ -258,7 +258,7 @@ public class UpperBodyLeanTests
     public void Head_never_dips_deeper_than_the_slip_pose_plus_bounce_and_settles_on_the_data_value(Stance stance, FighterState slip, FighterState punch)
     {
         var lean = Make();
-        var footwork = new Footwork(T, stance, V.CrossTorsoTurnDeg);
+        var footwork = new Footwork(T, stance, V.CrossTorsoTurnDeg, V.PunchTurnRangeDeg);
         var peakTick = T.Idle.BouncePeriodFrames / 2;
         var deepest = 0.0;
         foreach (var (blend, _, _) in SlipCancelledIntoPunch(stance, slip, punch))
@@ -270,7 +270,7 @@ public class UpperBodyLeanTests
 
         Assert.True(deepest > 0.5 * V.SlipHeadDropH, "the slip never dipped");
         var settled = Make();
-        var fw = new Footwork(T, stance, V.CrossTorsoTurnDeg);
+        var fw = new Footwork(T, stance, V.CrossTorsoTurnDeg, V.PunchTurnRangeDeg);
         var last = 0.0;
         for (var i = 0; i < 2 * T.Smoothing.TransitionFrames; i++)
         {

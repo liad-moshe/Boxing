@@ -59,7 +59,7 @@
       "startupFrames": 7,
       "activeFrames": 3,
       "recoveryFrames": 11,
-      "reachM": 0.95,
+      "reachM": 0.85,
       "cancelInto": ["jab", "cross", "leadHook", "rearHook", "rearUppercut", "slipLeft", "slipRight"]
     },
     "rearHook": {
@@ -67,7 +67,7 @@
       "startupFrames": 8,
       "activeFrames": 3,
       "recoveryFrames": 13,
-      "reachM": 1.00,
+      "reachM": 0.96,
       "cancelInto": ["jab", "leadHook", "leadUppercut", "slipLeft", "slipRight"]
     },
     "leadUppercut": {
