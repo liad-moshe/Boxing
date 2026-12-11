@@ -10,7 +10,7 @@ Rule: failing test first, then code, `dotnet test tests/Core.Tests` green, tick,
 - [x] 5. Reaction, camera, banner. `HitReaction.Register` uses `reaction.hook` for both hooks, `FightCameraRig` pushes `crossM` for hooks, `ContactBanner` texts `Contact: Lead Hook` / `Contact: Rear Hook`. Tests: AC25, AC27, AC15 hooks, banner text.
 - [x] 6. Game adapters and input. `InputActions.FightLeadHook/FightRearHook`, project.godot `[input]` U and I, `FightController` (input, yaw per punch, hook style, ContactImpact, HintText step 2), `FighterAnimator` (hook arc and bent arm on the miss pose, landing pose with the hook style). Tests: Core only; game checked by smoke.
 - [x] 7. Smoke. `CheckInputMap` (AC28), hint text, `SmokeHooks` (AC29 both stances, AC30). Existing smoke untouched except where "only jab/cross" is assumed.
-- [ ] 8. Four checks: build -warnaserror, tests, --build-solutions, headless smoke (background, ~7 min). Report counts.
+- [x] 8. Four checks: build -warnaserror, tests, --build-solutions, headless smoke (background, ~7 min). Report counts.
 
 ## Spec notes (for the Producer, no spec file edited)
 - (to fill in during the work)
