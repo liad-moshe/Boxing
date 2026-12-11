@@ -1,0 +1,1 @@
+- 2026-12-11 playtest-feedback: PR #28 items 2-4 (double cross too fast, unnamed quick sequences, anti-mash); client approved fixing on this branch
