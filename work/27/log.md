@@ -4,3 +4,4 @@
 - 2026-12-11 developer: DONE — hooks built (items 1-8); build 0 warnings, 1015 tests passed/1 skipped, smoke PASS; ~370 prod / ~1205 test lines, 6 systems; ESCALATE game-designer: AC22 elbow-above-glove wording cannot hold for body hooks (see plan.md Spec notes)
 - 2026-12-11 game-designer: DONE — AC22/Design H/AC33 reworded: elbow HINT never above wrist, solved elbow printed not asserted; hook reach values noted; no developer change. G2 pending (wording only)
 - 2026-12-11 G2: client approved the AC22 elbow-hint wording; qa next (sonnet)
+- 2026-12-11 qa: PASS — 0 defects, 3 notes; 1037 tests passed (22 added by QA)/1 skipped, build 0 warnings, build-solutions 0, smoke PASS; kb-keeper next (input-map needs U/I)
