@@ -31,6 +31,13 @@ public partial class FightCamera : Camera3D
     /// <summary>When true the camera holds the old fixed framing (baseline in camera.json) and ignores contacts. For the smoke comparison only.</summary>
     public bool Frozen { get; set; }
 
+    /// <summary>
+    /// Smoke only (issue #31). False in the game: the camera follows render-frame time. When true every camera ticks from the physics step with the
+    /// fixed physics delta and ignores render frames, so a headless run (render frames timed by the wall clock, with hitches) measures the same
+    /// camera every time. Set it before the cameras are created.
+    /// </summary>
+    public static bool PhysicsDriven { get; set; }
+
     /// <summary>Call before adding the node to the tree. <paramref name="fight"/> feeds contacts; it may be null.</summary>
     public void Setup(CameraTuning tuning, Node3D player, Node3D opponent, FightController? fight)
     {
@@ -65,6 +72,22 @@ public partial class FightCamera : Camera3D
     }
 
     public override void _Process(double delta)
+    {
+        if (!PhysicsDriven)
+        {
+            Step(delta);
+        }
+    }
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (PhysicsDriven)
+        {
+            Step(delta);
+        }
+    }
+
+    private void Step(double delta)
     {
         if (Frozen)
         {
