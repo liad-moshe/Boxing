@@ -5,3 +5,4 @@
 - 2026-12-12 G2: client approved spec; two PRs (#35 = step 1 only, step 2 in follow-up issue); Q2-Q4 accepted
 - 2026-12-12 developer: DONE — step 1 built; build/test (1441 pass)/smoke PASS; diff ~660 gross (~450 non-comment) lines over ~400 trigger, 3 systems as spec named; G1 re-ask pending
 - 2026-12-12 G1 re-check: client chose keep one PR (diff ~660 gross lines, 3 systems)
+- 2026-12-12 qa: FAIL (1st) — DEFECT-1 (AC23 regression): Contact reported on any Active tick in reach but Bout resolves outcome only on first Active tick; CPU walking into reach mid-punch gives null outcome, no push-in/reaction, empty label. QA test QaAiOpponentTests added
