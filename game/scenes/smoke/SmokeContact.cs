@@ -18,23 +18,21 @@ public partial class Smoke
     private async Task ContactScript()
     {
         var tuning = GameSession.HitReaction;
-        await NoRuleChange(tuning);
-        foreach (var playerId in new[] { "anvil", "ghost" })
+        await Timed("contact/no-rule-change", () => NoRuleChange(tuning));
+        // The sweep is the most expensive part of the smoke (every pass is 4 punches at 2 gaps, real time at 60 ticks a second), so it runs on two
+        // pairings that between them put each shipped build in the player's place and in the opponent's, in both stances and for both targets. The
+        // pairing arithmetic itself (BodySurface, ContactPlanner, hook geometry over every pair of the shipped builds) is asserted in xUnit
+        // (BodySurfaceTests, PunchContactTests, HookGeometryTests, QaPunchContactAcceptanceTests); the engine check here is that the built nodes obey it.
+        foreach (var (playerId, opponentId, stance) in new[] { ("anvil", "ghost", Stance.Orthodox), ("ghost", "anvil", Stance.Southpaw) })
         {
-            foreach (var opponentId in new[] { "anvil", "ghost" })
-            {
-                foreach (var stance in new[] { Stance.Orthodox, Stance.Southpaw })
-                {
-                    await LandedPunches(playerId, opponentId, stance, tuning, body: false);
-                    await LandedPunches(playerId, opponentId, stance, tuning, body: true);
-                }
-            }
+            await Timed($"contact/landed {playerId}-{opponentId} {stance} head", () => LandedPunches(playerId, opponentId, stance, tuning, body: false));
+            await Timed($"contact/landed {playerId}-{opponentId} {stance} body", () => LandedPunches(playerId, opponentId, stance, tuning, body: true));
         }
 
-        await MissedPunchUnchanged();
-        await BodyKeyNoRuleChange(tuning);
-        await ShortHeadMiss(tuning);
-        await MixedOneTwo(tuning);
+        await Timed("contact/missed", MissedPunchUnchanged);
+        await Timed("contact/body-key", () => BodyKeyNoRuleChange(tuning));
+        await Timed("contact/short-head-miss", () => ShortHeadMiss(tuning));
+        await Timed("contact/mixed-one-two", () => MixedOneTwo(tuning));
         GD.Print($"SMOKE: contact ok ({_contactChecks} checks)");
     }
 
@@ -152,7 +150,11 @@ public partial class Smoke
 
         // Far gaps first (the player only walks forward).
         var runs = new List<(StringName Action, FighterState State, ContactKind Kind, double Gap)>();
-        foreach (var (action, state, kind) in new[] { (InputActions.FightJab, FighterState.Jab, ContactKind.Jab), (InputActions.FightCross, FighterState.Cross, ContactKind.Cross) })
+        foreach (var (action, state, kind) in new[]
+        {
+            (InputActions.FightJab, FighterState.Jab, ContactKind.Jab), (InputActions.FightCross, FighterState.Cross, ContactKind.Cross),
+            (InputActions.FightLeadHook, FighterState.LeadHook, ContactKind.LeadHook), (InputActions.FightRearHook, FighterState.RearHook, ContactKind.RearHook),
+        })
         {
             var reach = moves.Get(state).ReachM;
             var end = body ? reach : Math.Min(reach, fight.HeadReachLimit(state));
@@ -170,7 +172,7 @@ public partial class Smoke
             var side = StanceRules.PunchSide(state, stance) == BodySide.Left ? "GloveL" : "GloveR";
             var glove = player.GetNode<MeshInstance3D>(side);
             var gloveRest = playerRest[side].Basis.Y.Length();
-            var peak = kind == ContactKind.Jab ? tuning.Reaction.Jab : tuning.Reaction.Cross;
+            var peak = kind == ContactKind.Jab ? tuning.Reaction.Jab : kind == ContactKind.Cross ? tuning.Reaction.Cross : tuning.Reaction.Hook;
             if (body)
             {
                 Input.ActionPress(InputActions.FightBody);
@@ -244,7 +246,8 @@ public partial class Smoke
 
             Expect(contactFrame >= 0, $"{who} {kind} gap {gap:0.00}: no contact");
             Input.ActionRelease(InputActions.FightBody);
-            await Frames(peak.AttackFrames + peak.HoldFrames + peak.ReturnFrames + 8);
+            // The whole reaction (attack, hold, return and a margin) must have run after the contact tick; the frames already spent since then count.
+            await Frames(Math.Max(0, peak.AttackFrames + peak.HoldFrames + peak.ReturnFrames + 8 - (frame - contactFrame)));
             var now = SnapshotParts(opponent);
             foreach (var (name, transform) in opponentRest)
             {

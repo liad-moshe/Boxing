@@ -11,7 +11,7 @@ namespace Boxing.Game;
 /// </summary>
 public partial class FightController : Node
 {
-    public const string HintText = "A / D  move    J  jab    K  cross    L  body (hold)    S  guard (hold)    Q / E  slip left / right    Esc  menu";
+    public const string HintText = "A / D  move    J  jab    K  cross    U / I  hook    L  body (hold)    S  guard (hold)    Q / E  slip left / right    Esc  menu";
 
     /// <summary>The aim label texts (issue #24): what the next punch would aim at, from the live state of the body key.</summary>
     public const string AimHeadText = "Target: HEAD";
@@ -40,6 +40,7 @@ public partial class FightController : Node
     private Label _hintLabel = null!;
     private Label _aimLabel = null!;
     private double _attackerHeight;
+    private double _attackerWidth;
     private Vector3 _upperOffset;
 
     /// <summary>The player's move state machine from Boxing.Core.</summary>
@@ -88,6 +89,7 @@ public partial class FightController : Node
         Fighter.HeadReach = CanReachHead;
         _opponent = opponentController;
         _attackerHeight = roster.BaseHeight * player.Look.HeightScale;
+        _attackerWidth = roster.BaseWidth * player.Look.WidthScale;
         _contact = new PunchContact(hit.Contact, hit.Aim, BodySurface.Build(roster.Body, opponent.Look, roster.BaseHeight, roster.BaseWidth), 1.0, _animator.PivotY);
     }
 
@@ -132,6 +134,8 @@ public partial class FightController : Node
             GuardHeld: Input.IsActionPressed(InputActions.FightGuard),
             JabPressed: Input.IsActionJustPressed(InputActions.FightJab),
             CrossPressed: Input.IsActionJustPressed(InputActions.FightCross),
+            LeadHookPressed: Input.IsActionJustPressed(InputActions.FightLeadHook),
+            RearHookPressed: Input.IsActionJustPressed(InputActions.FightRearHook),
             SlipLeftPressed: Input.IsActionJustPressed(InputActions.FightSlipLeft),
             SlipRightPressed: Input.IsActionJustPressed(InputActions.FightSlipRight),
             BodyHeld: Input.IsActionPressed(InputActions.FightBody));
@@ -180,8 +184,8 @@ public partial class FightController : Node
         }
 
         _upperOffset = offset;
-        var (landing, squash, missLift) = LandedPunchLook(offset);
-        _animator.Apply(blend, offset, lean, landing, null, squash, missLift);
+        var (landing, squash, missLift) = LandedPunchLook(offset, blend);
+        _animator.Apply(blend, offset, lean, landing, null, squash, missLift, Fighter.State);
 
         _tick++;
 
@@ -196,7 +200,7 @@ public partial class FightController : Node
     /// posed right now (its reaction included) at the player's chosen target (issue #24); from the contact tick, the glove squash. A punch that will
     /// not land only gets the vertical glove move toward the height it would have aimed at. Nothing when the look is off.
     /// </summary>
-    private (LandingPunch? Landing, GloveSquashState? Squash, double MissLift) LandedPunchLook(Vector3 offset)
+    private (LandingPunch? Landing, GloveSquashState? Squash, double MissLift) LandedPunchLook(Vector3 offset, PoseBlend blend)
     {
         if (!HitReactionSwitch.Enabled)
         {
@@ -216,9 +220,10 @@ public partial class FightController : Node
         if (Fighter.PunchInReach)
         {
             var side = StanceRules.PunchSide(Fighter.State, _stance);
-            var yaw = Fighter.State == FighterState.Cross ? _moves.Visual.CrossTorsoTurnDeg * StanceRules.MirrorSign(_stance) : 0.0;
-            var plan = _contact.Plan(_animator.RestArm(side), Fighter.OpponentX - Fighter.X, _opponent.Struck, new UpperState(yaw, new Vec3(offset.X, offset.Y, offset.Z)), Fighter.Target ?? PunchTarget.Head);
-            landing = new LandingPunch(_contact, plan, new Clearance(Fighter.OpponentX - Fighter.X, _opponent.Struck));
+            var yaw = PoseBlend.FullTurnDeg(Fighter.State, _moves.Visual, _stance);
+            var hook = HookStyleOf(Fighter.State, side, blend.HookArc);
+            var plan = _contact.Plan(_animator.RestArm(side), Fighter.OpponentX - Fighter.X, _opponent.Struck, new UpperState(yaw, new Vec3(offset.X, offset.Y, offset.Z)), Fighter.Target ?? PunchTarget.Head, hook);
+            landing = new LandingPunch(_contact, plan, new Clearance(Fighter.OpponentX - Fighter.X, _opponent.Struck), hook);
             LastPlan = plan;
             if (Fighter.Contact != ContactKind.None && Fighter.PunchWillLand)
             {
@@ -250,14 +255,22 @@ public partial class FightController : Node
     /// <summary>The root gap up to which a Head punch of this kind can touch the opponent's head right now (head-body-punches.md Design 3a; smoke and tests).</summary>
     public double HeadReachLimit(FighterState move)
     {
-        var yaw = move == FighterState.Cross ? _moves.Visual.CrossTorsoTurnDeg * StanceRules.MirrorSign(_stance) : 0.0;
+        var yaw = PoseBlend.FullTurnDeg(move, _moves.Visual, _stance);
+        var side = StanceRules.PunchSide(move, _stance);
         return _contact.HeadReachLimit(
-            _animator.RestArm(StanceRules.PunchSide(move, _stance)),
+            _animator.RestArm(side),
             _opponent.Struck,
             new UpperState(yaw, new Vec3(_upperOffset.X, _upperOffset.Y, _upperOffset.Z)),
             _moves.MinSeparationM,
-            _moves.Get(move).ReachM);
+            _moves.Get(move).ReachM,
+            HookStyleOf(move, side, 0.0));
     }
+
+    /// <summary>The hook shape of the punch for this tick (null for the straights): the bent-arm cap, the elbow hint and the outward arc of Design H.</summary>
+    private HookStyle? HookStyleOf(FighterState move, BodySide side, double arcShare) =>
+        move is FighterState.LeadHook or FighterState.RearHook
+            ? HookStyle.For(_moves.Visual, _attackerHeight, _attackerWidth, arcShare, _animator.RestArm(side).UpperLength)
+            : null;
 
     private static Label MakeLabel(string name, string text, int fontSize)
     {

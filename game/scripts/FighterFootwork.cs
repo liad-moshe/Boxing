@@ -32,7 +32,7 @@ public sealed class FighterFootwork
 
     public FighterFootwork(Node3D root, FighterDef fighter, FighterRoster roster, MoveSet moves, FootworkTuning tuning, Stance stance, float facing)
     {
-        _core = new Footwork(tuning, stance, moves.Visual.CrossTorsoTurnDeg);
+        _core = new Footwork(tuning, stance, moves.Visual.CrossTorsoTurnDeg, moves.Visual.PunchTurnRangeDeg);
         _lean = new UpperBodyLean(tuning, moves.Visual);
         _facing = facing;
         _height = (float)(roster.BaseHeight * fighter.Look.HeightScale);

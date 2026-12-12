@@ -20,16 +20,20 @@ public partial class Smoke
         "UpperArmL", "UpperArmR", "ForearmL", "ForearmR", "GloveL", "GloveR",
     };
 
+    // The engine hands out physics ticks at 60 per real second even headless (Engine.TimeScale only stretches the tick delta), so the smoke takes
+    // about frames / 60 seconds. CI kills it after 300 s: keep the total under about 13 000 frames (the timing lines show where the frames go).
+    private readonly ulong _smokeStartMs = Time.GetTicksMsec();
+
     private async void RunFightScript()
     {
         try
         {
             // AC19 / AC20: the Character Select stance line (before the ring runs, so keys cannot disturb the fight).
-            await SelectScript();
+            await Timed("select", SelectScript);
 
             // AC30 / AC24: the direct launch is orthodox for both fighters.
-            await FightScript();
-            await StanceScript(Stance.Orthodox, walkClose: false);
+            await Timed("fight", FightScript);
+            await Timed("stance-orthodox", () => StanceScript(Stance.Orthodox, walkClose: false));
 
             // AC21 / AC25 / AC27: a southpaw player against an orthodox opponent, as Character Select would hand off.
             var first = _main ?? throw new InvalidOperationException("no Main");
@@ -41,18 +45,22 @@ public partial class Smoke
             AddChild(southpawMain);
             _main = southpawMain;
             await Frames(3);
-            await StanceScript(Stance.Southpaw, walkClose: true);
+            await Timed("stance-southpaw", () => StanceScript(Stance.Southpaw, walkClose: true));
             GameSession.Clear();
 
             // Issue #14: footwork on (the checks above ran with it off).
-            await FootworkScript();
+            await Timed("footwork", FootworkScript);
 
             // Issue #16: the dynamic fight camera (AC15 to AC17 and AC24; AC14 runs when the ring first loads).
-            await CameraScript();
+            await Timed("camera", CameraScript);
             GameSession.Clear();
 
             // Issue #21: landed punches look like real contact (AC11 to AC16).
-            await ContactScript();
+            await Timed("contact", ContactScript);
+            GameSession.Clear();
+
+            // Issue #27 step 2: the hooks (AC29, AC30).
+            await Timed("hooks", HooksScript);
             GameSession.Clear();
 
             Expect(_turnSize.ContainsKey(Stance.Orthodox) && _turnSize.ContainsKey(Stance.Southpaw), "cross torso turn was not measured for both stances");
@@ -60,6 +68,7 @@ public partial class Smoke
                 Math.Abs(_turnSize[Stance.Orthodox] - _turnSize[Stance.Southpaw]) <= 0.05f * _turnSize[Stance.Orthodox],
                 $"the southpaw cross turn ({_turnSize[Stance.Southpaw]:0.0000}) is not the same size as the orthodox one ({_turnSize[Stance.Orthodox]:0.0000})");
             _finished = true;
+            GD.Print($"SMOKE: timing total {Time.GetTicksMsec() - _smokeStartMs} ms ({_frames} frames)");
             GD.Print($"SMOKE: PASS after {_frames} physics frames (fight script included)");
             GetTree().Quit(0);
         }
@@ -67,6 +76,15 @@ public partial class Smoke
         {
             Fail($"fight script: {ex.Message}");
         }
+    }
+
+    /// <summary>Runs one smoke section and prints how long it took (wall clock and physics frames), so a slow CI run can be diagnosed from its log.</summary>
+    private async Task Timed(string section, Func<Task> body)
+    {
+        var startMs = Time.GetTicksMsec();
+        var startFrames = _frames;
+        await body();
+        GD.Print($"SMOKE: timing {section} {Time.GetTicksMsec() - startMs} ms ({_frames - startFrames} frames)");
     }
 
     private async Task FightScript()
@@ -84,6 +102,7 @@ public partial class Smoke
         // AC17 / AC24: controls are live at the ring's start, the hint is on screen, the player is Idle at ring.playerX.
         Expect(fight.HintLabel.Visible && fight.HintLabel.Text == FightController.HintText, "controls hint is not shown");
         Expect(fight.HintLabel.Text.Contains("J  jab", StringComparison.Ordinal), "hint does not list the jab key");
+        Expect(fight.HintLabel.Text == "A / D  move    J  jab    K  cross    U / I  hook    L  body (hold)    S  guard (hold)    Q / E  slip left / right    Esc  menu", "the controls hint is not the step 2 text");
         Expect(fighter.State == FighterState.Idle && Math.Abs(fighter.X - roster.PlayerX) < 1e-9, "player does not start Idle at ring.playerX");
         CheckInputMap();
 
@@ -93,7 +112,7 @@ public partial class Smoke
         Input.ActionPress(InputActions.FightBody);
         await NextFrame();
         Expect(fight.AimLabel.Text == FightController.AimBodyText, "the aim label does not read Target: BODY while L is held");
-        await Frames(120);
+        await Frames(40); // far longer than the input buffer: a move would have started by now
         Expect(fighter.State == FighterState.Idle && Math.Abs(fighter.X - xBeforeL) < 1e-9, "holding L alone started a move or moved the boxer");
         Input.ActionRelease(InputActions.FightBody);
         await NextFrame();
@@ -564,6 +583,7 @@ public partial class Smoke
             (InputActions.FightForward, Key.D), (InputActions.FightBack, Key.A), (InputActions.FightJab, Key.J),
             (InputActions.FightCross, Key.K), (InputActions.FightGuard, Key.S), (InputActions.FightSlipLeft, Key.Q),
             (InputActions.FightSlipRight, Key.E), (InputActions.FightBody, Key.L),
+            (InputActions.FightLeadHook, Key.U), (InputActions.FightRearHook, Key.I),
         };
         var forbidden = new[] { Key.Escape, Key.Enter, Key.KpEnter, Key.Left, Key.Right, Key.Up, Key.Down, Key.Space };
         foreach (var (action, key) in expected)
@@ -579,6 +599,8 @@ public partial class Smoke
         foreach (var action in InputMap.GetActions())
         {
             Expect(action == InputActions.FightBody || !PhysicalKeys(action).Contains(Key.L), $"{action} also uses L");
+            Expect(action == InputActions.FightLeadHook || !PhysicalKeys(action).Contains(Key.U), $"{action} also uses U");
+            Expect(action == InputActions.FightRearHook || !PhysicalKeys(action).Contains(Key.I), $"{action} also uses I");
         }
 
         Expect(PhysicalKeys("ui_back").SetEquals(new[] { Key.Escape }), "ui_back changed");

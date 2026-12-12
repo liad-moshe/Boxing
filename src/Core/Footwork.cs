@@ -24,6 +24,7 @@ public sealed class Footwork
     private readonly FootworkTuning _t;
     private readonly Stance _stance;
     private readonly double _crossTorsoTurnDeg;
+    private readonly double _punchTurnRangeDeg;
     private readonly double _w;
 
     private double _u;
@@ -44,11 +45,14 @@ public sealed class Footwork
         return Math.Abs(delta) <= maxStep ? target : current + (Math.Sign(delta) * maxStep);
     }
 
-    public Footwork(FootworkTuning tuning, Stance stance, double crossTorsoTurnDeg)
+    /// <param name="crossTorsoTurnDeg">The cross turn: the unit of <see cref="PoseBlend.TorsoTurn"/>.</param>
+    /// <param name="punchTurnRangeDeg">The full-scale punch turn the pelvis smoothing is a share of (largest turn one way + largest the other, see <see cref="VisualTuning.PunchTurnRangeDeg"/>); null = the cross turn alone.</param>
+    public Footwork(FootworkTuning tuning, Stance stance, double crossTorsoTurnDeg, double? punchTurnRangeDeg = null)
     {
         _t = tuning;
         _stance = stance;
         _crossTorsoTurnDeg = crossTorsoTurnDeg;
+        _punchTurnRangeDeg = punchTurnRangeDeg ?? crossTorsoTurnDeg;
         _w = tuning.Step.CycleDistanceM / (tuning.Step.CycleDistanceM + tuning.Step.MaxGapWideningM);
     }
 
@@ -105,10 +109,10 @@ public sealed class Footwork
             + (_t.Cross.HipDropH * rearExtend)
             + (_t.Slip.HipDropH * slip)
             + bob;
-        var turnScale = _t.Cross.HipTurnShare * _crossTorsoTurnDeg;
+        var hipShare = _t.Cross.HipTurnShare;
         _shiftForward = Slew(_shiftForward, (_t.Jab.HipShiftForwardH * leadExtend) + (_t.Cross.HipShiftForwardH * rearExtend), Math.Max(_t.Jab.HipShiftForwardH, _t.Cross.HipShiftForwardH) / frames);
         _shiftSide = Slew(_shiftSide, _t.Slip.HipShiftSideW * slip * slipSign, _t.Slip.HipShiftSideW / frames);
-        _pelvisYaw = Slew(_pelvisYaw, turnScale * pose.TorsoTurn, Math.Abs(turnScale) / frames);
+        _pelvisYaw = Slew(_pelvisYaw, hipShare * ((_crossTorsoTurnDeg * pose.TorsoTurn) + pose.HookTurnDeg), Math.Abs(hipShare * _punchTurnRangeDeg) / frames);
         var shiftForward = _shiftForward;
         var shiftSide = _shiftSide;
         var pelvisYaw = _pelvisYaw;

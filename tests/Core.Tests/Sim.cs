@@ -46,9 +46,11 @@ internal sealed class Sim
         CrossPressed: move == FighterState.Cross,
         SlipLeftPressed: move == FighterState.SlipLeft,
         SlipRightPressed: move == FighterState.SlipRight,
-        BodyHeld: body);
+        BodyHeld: body,
+        LeadHookPressed: move == FighterState.LeadHook,
+        RearHookPressed: move == FighterState.RearHook);
 
-    public static bool IsPunch(FighterState state) => state is FighterState.Jab or FighterState.Cross;
+    public static bool IsPunch(FighterState state) => MoveSet.IsPunch(state);
 
     /// <summary>The first tick of a move started on tick <paramref name="start"/> that is in Recovery.</summary>
     public static int FirstRecoveryTick(MoveSet moves, FighterState move, int start, int skip = 0) =>

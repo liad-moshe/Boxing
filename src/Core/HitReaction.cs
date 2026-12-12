@@ -56,7 +56,12 @@ public sealed class HitReaction
     /// <param name="attackerFacing">+1 if the attacker faces +X, -1 if it faces -X.</param>
     public void Register(ContactKind kind, StruckPart part, BodySide gloveSide, int attackerFacing)
     {
-        var p = kind == ContactKind.Jab ? _t.Jab : _t.Cross;
+        var p = kind switch
+        {
+            ContactKind.Jab => _t.Jab,
+            ContactKind.LeadHook or ContactKind.RearHook => _t.Hook,
+            _ => _t.Cross,
+        };
         var share = part == StruckPart.Torso ? _t.BodyHitHeadShare : 1.0;
         var noseToPlusZ = (gloveSide == BodySide.Left) == (attackerFacing > 0);
         var punch = new double[5];

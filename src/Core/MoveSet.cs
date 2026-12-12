@@ -14,6 +14,8 @@ public enum FighterState
     Cross,
     SlipLeft,
     SlipRight,
+    LeadHook,
+    RearHook,
 }
 
 /// <summary>Where a timed move is in its timeline. None for Idle and the guard states.</summary>
@@ -39,6 +41,8 @@ public enum ContactKind
     None,
     Jab,
     Cross,
+    LeadHook,
+    RearHook,
 }
 
 /// <summary>
@@ -67,7 +71,22 @@ public sealed record VisualTuning(
     double GuardElbowInwardShare,
     double SlipHeadDropH,
     double SlipLeanDeg,
-    double SlipTurnDeg);
+    double SlipTurnDeg,
+    double LeadHookTorsoTurnDeg = 0,
+    double RearHookTorsoTurnDeg = 0,
+    double HookArcW = 0,
+    double HookElbowLiftH = 0,
+    double BentArmMinElbowDeg = 35)
+{
+    /// <summary>
+    /// The full-scale upper-body turn (degrees): the largest turn in one direction plus the largest in the other over every punch turn and the slip
+    /// turn (shipped: rear hook 30 + lead hook 20 = 50). The per-tick smoothing limit is a share of it (issue #27 step 2).
+    /// </summary>
+    public double UpperYawRangeDeg => Math.Max(Math.Max(CrossTorsoTurnDeg, RearHookTorsoTurnDeg), SlipTurnDeg) + Math.Max(LeadHookTorsoTurnDeg, SlipTurnDeg);
+
+    /// <summary>The same for the pelvis, which follows punch turns only (no slip turn): the largest turn one way plus the largest the other way.</summary>
+    public double PunchTurnRangeDeg => Math.Max(CrossTorsoTurnDeg, RearHookTorsoTurnDeg) + LeadHookTorsoTurnDeg;
+}
 
 /// <summary>Thrown when player-moves data is invalid; the message names the bad key.</summary>
 public sealed class MoveDataException : Exception
@@ -83,8 +102,11 @@ public sealed class MoveSet
 {
     private static readonly FighterState[] MoveStates =
     {
-        FighterState.Jab, FighterState.Cross, FighterState.SlipLeft, FighterState.SlipRight,
+        FighterState.Jab, FighterState.Cross, FighterState.SlipLeft, FighterState.SlipRight, FighterState.LeadHook, FighterState.RearHook,
     };
+
+    // Punches of step 3: a cancelInto list may already name them; they are accepted and skipped until the build can throw them.
+    private static readonly string[] UnbuiltPunches = { "leadUppercut", "rearUppercut" };
 
     /// <summary>Smallest guard glove raise (fraction of height) that still reads as a guard.</summary>
     public const double MinGuardGloveRaiseH = 0.08;
@@ -183,11 +205,15 @@ public sealed class MoveSet
     /// <summary>combos.list: the named combinations.</summary>
     public ComboTable Combos { get; }
 
-    /// <summary>True for Jab, Cross, SlipLeft and SlipRight.</summary>
-    public static bool IsTimedMove(FighterState state) =>
-        state is FighterState.Jab or FighterState.Cross or FighterState.SlipLeft or FighterState.SlipRight;
+    /// <summary>True for every punch (Jab, Cross, LeadHook, RearHook).</summary>
+    public static bool IsPunch(FighterState state) =>
+        state is FighterState.Jab or FighterState.Cross or FighterState.LeadHook or FighterState.RearHook;
 
-    /// <summary>The timed move for Jab, Cross, SlipLeft or SlipRight.</summary>
+    /// <summary>True for every punch and for SlipLeft and SlipRight.</summary>
+    public static bool IsTimedMove(FighterState state) =>
+        IsPunch(state) || state is FighterState.SlipLeft or FighterState.SlipRight;
+
+    /// <summary>The timed move for a punch, SlipLeft or SlipRight.</summary>
     public MoveDef Get(FighterState state) =>
         _moves.TryGetValue(state, out var def) ? def : throw new ArgumentException($"{state} is not a timed move", nameof(state));
 
@@ -246,7 +272,15 @@ public sealed class MoveSet
                 throw new MoveDataException($"combo.unnamedResetFrames must be a whole number of 0 to {MaxUnnamedResetFrames}, got {resetFrames}");
             }
 
-            var smallestStartup =Math.Min(moves[FighterState.Jab].StartupFrames, moves[FighterState.Cross].StartupFrames);
+            var smallestStartup = int.MaxValue;
+            foreach (var (state, def) in moves)
+            {
+                if (IsPunch(state))
+                {
+                    smallestStartup = Math.Min(smallestStartup, def.StartupFrames);
+                }
+            }
+
             if (flowSkip >= smallestStartup)
             {
                 throw new MoveDataException($"combo.flowSkipFrames must be less than the smallest punch startupFrames ({smallestStartup}), got {flowSkip}");
@@ -273,7 +307,12 @@ public sealed class MoveSet
                 NonNegative(visualEl, "guardElbowInwardShare", "visual"),
                 NonNegative(visualEl, "slipHeadDropH", "visual"),
                 NonNegative(visualEl, "slipLeanDeg", "visual"),
-                NonNegative(visualEl, "slipTurnDeg", "visual"));
+                NonNegative(visualEl, "slipTurnDeg", "visual"),
+                Range(visualEl, "leadHookTorsoTurnDeg", "visual", 5, 35),
+                Range(visualEl, "rearHookTorsoTurnDeg", "visual", 5, 35),
+                Range(visualEl, "hookArcW", "visual", 0.2, 0.5),
+                Range(visualEl, "hookElbowLiftH", "visual", 0.05, 0.15),
+                Range(visualEl, "bentArmMinElbowDeg", "visual", 25, 50));
 
             if (minX > playerX)
             {
@@ -301,7 +340,7 @@ public sealed class MoveSet
         var startup = WholeNumber(el, "startupFrames", where, 1);
         var active = WholeNumber(el, "activeFrames", where, 1);
         var recovery = WholeNumber(el, "recoveryFrames", where, 1);
-        var isPunch = state is FighterState.Jab or FighterState.Cross;
+        var isPunch = IsPunch(state);
         var reach = isPunch ? Positive(el, "reachM", where) : 0.0;
 
         var cancels = new List<FighterState>();
@@ -324,6 +363,11 @@ public sealed class MoveSet
                         found = true;
                         break;
                     }
+                }
+
+                if (!found && Array.IndexOf(UnbuiltPunches, target) >= 0)
+                {
+                    continue;
                 }
 
                 if (!found)
@@ -371,6 +415,12 @@ public sealed class MoveSet
     {
         var value = Number(parent, name, where);
         return value > 0 ? value : throw new MoveDataException($"{where}.{name} must be greater than 0, got {value}");
+    }
+
+    private static double Range(JsonElement parent, string name, string where, double min, double max)
+    {
+        var value = Number(parent, name, where);
+        return value >= min && value <= max ? value : throw new MoveDataException($"{where}.{name} must be between {min} and {max}, got {value}");
     }
 
     private static double AtLeast(JsonElement parent, string name, string where, double min)

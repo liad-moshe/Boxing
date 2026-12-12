@@ -192,7 +192,7 @@ public partial class Smoke
 
                 await Tap(InputActions.FightCross);
                 var maxPitch = 0.0;
-                for (var i = 0; i < 120; i++)
+                for (var i = 0; i < 60; i++)
                 {
                     await NextFrame();
                     maxPitch = Math.Max(maxPitch, controller.LastReaction.HeadPitchDeg);

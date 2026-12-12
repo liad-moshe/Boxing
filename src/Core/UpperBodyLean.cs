@@ -27,7 +27,7 @@ public sealed class UpperBodyLean
         _v = visual;
         _hipDropH = tuning.Slip.HipDropH;
         var frames = (double)tuning.Smoothing.UpperBodyFrames;
-        _yawStep = (visual.CrossTorsoTurnDeg + visual.SlipTurnDeg) / frames;
+        _yawStep = visual.UpperYawRangeDeg / frames;
         _rollStep = 2 * visual.SlipLeanDeg / frames;
         _dipStep = (visual.SlipHeadDropH - _hipDropH) / frames;
     }
@@ -37,7 +37,7 @@ public sealed class UpperBodyLean
     {
         var sign = pose.SlipSide == EvadeSide.Right ? 1.0 : pose.SlipSide == EvadeSide.Left ? -1.0 : 0.0;
         return new UpperBodyPose(
-            (visual.CrossTorsoTurnDeg * pose.TorsoTurn) + (visual.SlipTurnDeg * pose.Slip * sign),
+            (visual.CrossTorsoTurnDeg * pose.TorsoTurn) + pose.HookTurnDeg + (visual.SlipTurnDeg * pose.Slip * sign),
             visual.SlipLeanDeg * pose.Slip * sign,
             (visual.SlipHeadDropH - hipDropH) * pose.Slip);
     }

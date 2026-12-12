@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Boxing.Core;
 
 /// <summary>
-/// One tick of player input. The four <c>Pressed</c> flags are true only on the tick of a fresh press
+/// One tick of player input. The six <c>Pressed</c> flags (the two hook flags are step 2 of issue #27 and optional) are true only on the tick of a fresh press
 /// (never on key repeat or while held). <c>MoveAxis</c> is -1 (back), 0 or +1 (forward).
 /// <c>BodyHeld</c> is the level of the body key (issues #24, #27): read on the tick a punch is pressed (also when the press waits in the input buffer), it aims that punch at the body; false means head.
 /// </summary>
@@ -15,7 +15,9 @@ public readonly record struct FighterInput(
     bool CrossPressed = false,
     bool SlipLeftPressed = false,
     bool SlipRightPressed = false,
-    bool BodyHeld = false);
+    bool BodyHeld = false,
+    bool LeadHookPressed = false,
+    bool RearHookPressed = false);
 
 /// <summary>
 /// The player's move state machine, advanced in whole ticks (60 per second from the data file).
@@ -117,10 +119,10 @@ public sealed class PlayerFighter
     public ContactKind Contact { get; private set; }
 
     /// <summary>
-    /// True while the current punch (Jab or Cross, any phase) is within reach of the opponent: the root-gap inequality of the Contact rule. Read-only; it
+    /// True while the current punch (any phase) is within reach of the opponent: the root-gap inequality of the Contact rule. Read-only; it
     /// changes no rule. The player cannot walk during a punch, so it is fixed from startup tick 1 to the end of the move.
     /// </summary>
-    public bool PunchInReach => State is FighterState.Jab or FighterState.Cross && InReach(State);
+    public bool PunchInReach => MoveSet.IsPunch(State) && InReach(State);
 
     /// <summary>
     /// True while the current punch will land (issue #24): it is in reach and, for a Head punch, the head-reach check said yes on the tick the punch
@@ -136,12 +138,12 @@ public sealed class PlayerFighter
 
     /// <summary>
     /// The target of the current punch, latched from <c>BodyHeld</c> on the tick it started (also from a cancel) and kept for every tick of it;
-    /// null whenever the state is not Jab or Cross. It changes no rule.
+    /// null whenever the state is not a punch. It changes no rule.
     /// </summary>
-    public PunchTarget? Target => State is FighterState.Jab or FighterState.Cross ? _target : null;
+    public PunchTarget? Target => MoveSet.IsPunch(State) ? _target : null;
 
     /// <summary>The number of punches in the current chain (a run of punches each started by cancelling the one before); 0 when no punch is being thrown.</summary>
-    public int ChainLength => State is FighterState.Jab or FighterState.Cross ? _chain.Count : 0;
+    public int ChainLength => MoveSet.IsPunch(State) ? _chain.Count : 0;
 
     /// <summary>
     /// The name of the combination the chain completed, on the first Active tick of the punch that completed it (landed or not); null on every
@@ -162,7 +164,7 @@ public sealed class PlayerFighter
             _moveTick++;
             if (_moveTick > _moves.Get(State).TotalFrames)
             {
-                if (State is FighterState.Jab or FighterState.Cross && _moves.UnnamedResetFrames > 0)
+                if (MoveSet.IsPunch(State) && _moves.UnnamedResetFrames > 0)
                 {
                     _resetLastTick = _tickNumber + _moves.UnnamedResetFrames - 1;
                 }
@@ -184,7 +186,7 @@ public sealed class PlayerFighter
             _bufferedMove = null;
         }
 
-        // (3b) Only the highest-priority fresh press of this tick counts (SlipLeft, SlipRight, Jab, Cross): it starts if legal now, else it
+        // (3b) Only the highest-priority fresh press of this tick counts (SlipLeft, SlipRight, Jab, Cross, LeadHook, RearHook): it starts if legal now, else it
         // replaces the buffer slot. Every other press of this tick is dropped.
         var started = false;
         if (FreshPress(input) is { } pressed)
@@ -223,7 +225,7 @@ public sealed class PlayerFighter
         X = Math.Min(Math.Max(X, _moves.MinX), _maxX);
 
         // (5) Contact: first Active tick of a punch whose reach covers the gap. The combo name comes on that same tick, landed or not.
-        if (State is FighterState.Jab or FighterState.Cross && Phase == MovePhase.Active)
+        if (MoveSet.IsPunch(State) && Phase == MovePhase.Active)
         {
             if (PhaseFrame == 1)
             {
@@ -233,7 +235,7 @@ public sealed class PlayerFighter
             if (!_contactReported && PunchWillLand)
             {
                 _contactReported = true;
-                Contact = State == FighterState.Jab ? ContactKind.Jab : ContactKind.Cross;
+                Contact = ContactOf(State);
             }
         }
     }
@@ -243,7 +245,17 @@ public sealed class PlayerFighter
         : input.SlipRightPressed ? FighterState.SlipRight
         : input.JabPressed ? FighterState.Jab
         : input.CrossPressed ? FighterState.Cross
+        : input.LeadHookPressed ? FighterState.LeadHook
+        : input.RearHookPressed ? FighterState.RearHook
         : null;
+
+    private static ContactKind ContactOf(FighterState punch) => punch switch
+    {
+        FighterState.Jab => ContactKind.Jab,
+        FighterState.Cross => ContactKind.Cross,
+        FighterState.LeadHook => ContactKind.LeadHook,
+        _ => ContactKind.RearHook,
+    };
 
     private bool InReach(FighterState punch) => OpponentX - X <= _moves.Get(punch).ReachM + ReachEpsilon;
 
@@ -348,7 +360,7 @@ public sealed class PlayerFighter
 
         // A punch started by cancelling a punch's Recovery, or by a named follow-up inside the reset, joins that punch's chain; from anything else it
         // starts a new one.
-        if (State is not (FighterState.Jab or FighterState.Cross) && !inReset)
+        if (!MoveSet.IsPunch(State) && !inReset)
         {
             _chain.Clear();
         }

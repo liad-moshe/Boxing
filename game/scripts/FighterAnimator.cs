@@ -17,7 +17,7 @@ public static class HitReactionSwitch
 public readonly record struct GloveSquashState(BodySide Side, double Scale);
 
 /// <summary>A landing punch or short head miss for the animator (issues #21, #24): the Core geometry, this tick's plan (full travel, lean, stretch and vertical aim; the animator scales them by the pose blend) and the surface clearance that keeps the glove out of the struck boxer.</summary>
-public readonly record struct LandingPunch(PunchContact Contact, PunchPlan Plan, Clearance? Clearance = null);
+public readonly record struct LandingPunch(PunchContact Contact, PunchPlan Plan, Clearance? Clearance = null, HookStyle? Hook = null);
 
 /// <summary>
 /// Poses the existing primitive boxer parts from a <see cref="PoseBlend"/> (guard, jab, cross, slips).
@@ -86,7 +86,8 @@ public sealed class FighterAnimator
     /// <param name="reaction">The struck boxer's hit reaction (head tips and turns, upper body leans back and slides back); null for none.</param>
     /// <param name="squash">The punching glove's impact squash; null for none.</param>
     /// <param name="missLiftM">A punch that will not land (issue #24): the glove also moves up (or down) by this many metres at full blend, toward the height it would have aimed at.</param>
-    public void Apply(PoseBlend pose, Vector3 upperOffset = default, UpperBodyPose? smoothedLean = null, LandingPunch? landing = null, ReactionPose? reaction = null, GloveSquashState? squash = null, double missLiftM = 0.0)
+    /// <param name="punch">The punch being thrown (hooks and the cross reach differently from the jab when they miss); Idle for none.</param>
+    public void Apply(PoseBlend pose, Vector3 upperOffset = default, UpperBodyPose? smoothedLean = null, LandingPunch? landing = null, ReactionPose? reaction = null, GloveSquashState? squash = null, double missLiftM = 0.0, FighterState punch = FighterState.Idle)
     {
         var lean = smoothedLean ?? UpperBodyLean.Raw(pose, _moves.Visual, 0.0);
         var react = reaction ?? default;
@@ -130,8 +131,12 @@ public sealed class FighterAnimator
             node.Transform = headMove && IsHeadPart[i] ? upper * head * home : upper * home;
         }
 
-        PoseArm(_left, (float)pose.LeftExtend, _leftExtraReach, (float)pose.Guard, fwd, upper, landing, upperOffset, (float)missLiftM);
-        PoseArm(_right, (float)pose.RightExtend, _rightExtraReach, (float)pose.Guard, fwd, upper, landing, upperOffset, (float)missLiftM);
+        var extraLeft = MoveSet.IsPunch(punch) ? (float)(_moves.Get(punch).ReachM - _moves.Get(FighterState.Jab).ReachM) : _leftExtraReach;
+        var extraRight = MoveSet.IsPunch(punch) ? extraLeft : _rightExtraReach;
+        var arcM = punch is FighterState.LeadHook or FighterState.RearHook ? (float)(pose.HookArc * _moves.Visual.HookArcW * _width) : 0f;
+        var hook = punch is FighterState.LeadHook or FighterState.RearHook;
+        PoseArm(_left, (float)pose.LeftExtend, extraLeft, (float)pose.Guard, fwd, upper, landing, upperOffset, (float)missLiftM, hook, arcM);
+        PoseArm(_right, (float)pose.RightExtend, extraRight, (float)pose.Guard, fwd, upper, landing, upperOffset, (float)missLiftM, hook, arcM);
         if (squash is { } s)
         {
             Squash(s.Side == BodySide.Left ? _left : _right, (float)s.Scale);
@@ -149,7 +154,7 @@ public sealed class FighterAnimator
         _right.Restore();
     }
 
-    private void PoseArm(Arm arm, float extend, float extraReach, float guard, Vector3 fwd, Transform3D upper, LandingPunch? landing, Vector3 upperOffset, float missLift)
+    private void PoseArm(Arm arm, float extend, float extraReach, float guard, Vector3 fwd, Transform3D upper, LandingPunch? landing, Vector3 upperOffset, float missLift, bool hook, float arcM)
     {
         if (landing is { } hit && extend > 0f)
         {
@@ -169,7 +174,8 @@ public sealed class FighterAnimator
         var punch = fwd * (((float)v.PunchExtendH * _height) + extraReach) * extend;
 
         var shoulder = arm.Shoulder + (punch * ShoulderShare);
-        var wrist = arm.Wrist + guardMove + punch + new Vector3(0f, missLift * extend, 0f);
+        var side = arm.Wrist.Z < 0f ? -1f : 1f;
+        var wrist = arm.Wrist + guardMove + punch + new Vector3(0f, missLift * extend, side * arcM * (extend > 0f ? 1f : 0f));
         var elbow = arm.Elbow + ToNode(elbowOffset);
         if (guard > 0f)
         {
@@ -180,7 +186,18 @@ public sealed class FighterAnimator
         }
 
         var straight = shoulder + ((wrist - shoulder) * (arm.UpperLength / (arm.UpperLength + arm.ForeLength)));
-        elbow = elbow.Lerp(straight, extend);
+        if (hook && extend > 0f)
+        {
+            // A hook that misses: the elbow comes up and out to the glove's own side (both limbs keep their built length).
+            var hint = elbow.Lerp(straight + new Vector3(0f, (float)_moves.Visual.HookElbowLiftH * _height, side * arm.UpperLength), extend);
+            var (e, w) = TwoBoneArm.Solve(ToVec(shoulder), ToVec(wrist), arm.UpperLength, arm.ForeLength, ToVec(hint));
+            elbow = ToVector(e);
+            wrist = ToVector(w);
+        }
+        else
+        {
+            elbow = elbow.Lerp(straight, extend);
+        }
 
         var foreDir = (wrist - elbow).Normalized();
         var glovePos = wrist + (foreDir * arm.GloveOffset);
@@ -203,7 +220,7 @@ public sealed class FighterAnimator
     private void PoseLanding(Arm arm, float extend, LandingPunch hit, Transform3D upper, Vector3 upperOffset)
     {
         var plan = hit.Plan;
-        var solved = hit.Contact.Pose(arm.ToRest(), plan.TravelM, plan.Stretch, extend, p => ToVec(upper * ToVector(p)), ToVec(upperOffset), plan.AimDyM, hit.Clearance);
+        var solved = hit.Contact.Pose(arm.ToRest(), plan.TravelM, plan.Stretch, extend, p => ToVec(upper * ToVector(p)), ToVec(upperOffset), plan.AimDyM, hit.Clearance, hit.Hook);
         var shoulder = ToVector(solved.Shoulder);
         var elbow = ToVector(solved.Elbow);
         var wrist = ToVector(solved.Wrist);

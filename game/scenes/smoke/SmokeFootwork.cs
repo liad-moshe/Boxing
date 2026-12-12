@@ -208,7 +208,7 @@ public partial class Smoke
         var forwardLimit = (float)Math.Max(tuning.Jab.HipShiftForwardH, tuning.Cross.HipShiftForwardH) * height / tuning.Smoothing.TransitionFrames;
         // AC33: the upper body (head and torso) turns and leans by at most the Core limit per tick, as one rotation angle between ticks.
         var visual = moves.Visual;
-        var leanLimit = Mathf.DegToRad((float)(((visual.CrossTorsoTurnDeg + visual.SlipTurnDeg) / tuning.Smoothing.UpperBodyFrames) + (2 * visual.SlipLeanDeg / tuning.Smoothing.UpperBodyFrames)));
+        var leanLimit = Mathf.DegToRad((float)((visual.UpperYawRangeDeg / tuning.Smoothing.UpperBodyFrames) + (2 * visual.SlipLeanDeg / tuning.Smoothing.UpperBodyFrames)));
         foreach (var (slipAction, slipState, punchAction, punchState) in new[]
         {
             (InputActions.FightSlipLeft, FighterState.SlipLeft, InputActions.FightCross, FighterState.Cross),
