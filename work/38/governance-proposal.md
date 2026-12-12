@@ -27,6 +27,13 @@ Add a section:
 ```
 The 300 s timeout stays as it is (not raised).
 
+## 2b. .github/workflows/release.yml, smoke step (line 72; found by QA, same command as ci.yml)
+```diff
+-          out="$(timeout 300 godot --headless --path . res://game/scenes/smoke/Smoke.tscn 2>&1)"
++          out="$(timeout 300 godot --headless --fixed-fps 60 --path . res://game/scenes/smoke/Smoke.tscn 2>&1)"
+```
+Apply it together with section 2, so the release build and the PR build run the same smoke.
+
 ## 3. .claude/agents/qa.md and developer.md
 Add under the rules:
 ```
