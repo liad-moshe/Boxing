@@ -45,3 +45,6 @@ ai-opponent.json, one range query per tick, walk-in/stalk, opponent adapter). St
 separate follow-up PRs on the same issue #35, each with its own branch, G3 and G4; the Producer will
 propose them after this one ships. Re-classify and re-ask G1 if the diff passes ~400 lines; if so, cut
 AC10's smoke timing first, then AC14's 10000-draw test.
+
+## G1 re-check (2026-12-13)
+Step 1a diff is ~890 lines (over ~400). Client decision: ship as is (one PR). No re-split.
