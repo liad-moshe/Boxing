@@ -1,1 +1,2 @@
 - 2026-12-12 intake: issue #33, bug route (developer, qa), based on main (includes PR #30 uppercuts); stutter details unknown, repro first
+- 2026-12-12 developer: DONE — measured stutter (cross push-in 8.3 cm in one frame, speed jumps 3-6 m/s, One-Two reverses direction 3x); fix: eased Hermite ramp attack 0.04->0.1 s + hold 0.08 s + smoothstep fall, combos merge to one push; new key punchIn.holdSeconds; build 0 warn, 1307 tests, smoke PASS 13324 frames 222 s. Spec docs/specs/dynamic-fight-camera.md (Amount a(t), AC18-20) needs amending -> designer

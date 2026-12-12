@@ -14,7 +14,7 @@ public class CameraTuningTests
         "intro.holdSeconds", "intro.zoomSeconds", "intro.easing", "intro.startDistanceM", "intro.endDistanceM",
         "intro.startHeightM", "intro.endHeightM", "intro.startLookHeightM", "intro.endLookHeightM", "intro.startFovDeg", "intro.endFovDeg",
         "follow.playerShare", "follow.smoothSeconds", "follow.maxCameraOffsetM", "follow.edgeMarginM", "follow.maxFrameDeltaSeconds",
-        "punchIn.jabM", "punchIn.crossM", "punchIn.maxM", "punchIn.attackSeconds", "punchIn.returnSeconds",
+        "punchIn.jabM", "punchIn.crossM", "punchIn.maxM", "punchIn.attackSeconds", "punchIn.holdSeconds", "punchIn.returnSeconds",
     };
 
     private static (string Group, string Name) Split(string key)
@@ -52,7 +52,8 @@ public class CameraTuningTests
         Assert.Equal(0.12, t.PunchIn.JabM);
         Assert.Equal(0.2, t.PunchIn.CrossM);
         Assert.Equal(0.3, t.PunchIn.MaxM);
-        Assert.Equal(0.04, t.PunchIn.AttackSeconds);
+        Assert.Equal(0.1, t.PunchIn.AttackSeconds);
+        Assert.Equal(0.08, t.PunchIn.HoldSeconds);
         Assert.Equal(0.3, t.PunchIn.ReturnSeconds);
     }
 
@@ -112,6 +113,7 @@ public class CameraTuningTests
         yield return Case("follow.maxCameraOffsetM", Set("follow.maxCameraOffsetM", 3.5));
         yield return Case("punchIn.jabM", Set("punchIn.jabM", -0.01));
         yield return Case("punchIn.crossM", Set("punchIn.crossM", -0.01));
+        yield return Case("punchIn.holdSeconds", Set("punchIn.holdSeconds", -0.01));
         yield return Case("punchIn.maxM", Set("punchIn.maxM", 0.1));
         yield return Case("punchIn.maxM", Set("punchIn.maxM", 0.19));
         yield return Case("punchIn.maxM", Set("punchIn.maxM", 0.32));

@@ -19,6 +19,7 @@ public sealed class FightCameraRig
     private int _pendingJabs;
     private int _pendingCrosses;
     private double _pushStart;
+    private double _pushStartVelocity;
     private double _pushPeak;
     private double _pushTime;
 
@@ -43,6 +44,7 @@ public sealed class FightCameraRig
         _pendingJabs = 0;
         _pendingCrosses = 0;
         _pushStart = 0;
+        _pushStartVelocity = 0;
         _pushPeak = 0;
         _pushTime = double.MaxValue;
         Pose = StartPose();
@@ -204,13 +206,20 @@ public sealed class FightCameraRig
 
     private void StartPush(double magnitude)
     {
+        // The new ramp starts from where the camera is AND at the speed it has now, so a contact never changes the speed in a single instant.
         var current = Amount(_pushTime);
+        _pushStartVelocity = Velocity(_pushTime);
         _pushStart = current;
         _pushPeak = Math.Min(current + magnitude, _tuning.PunchIn.MaxM);
         _pushTime = 0;
     }
 
-    /// <summary>Push-in amount t seconds after the last contact: a linear ramp to the peak, then peak x (1 - u)^2 down to exactly 0.</summary>
+    /// <summary>
+    /// Push-in amount t seconds after the last contact (issue #33: no kink in the speed, so a landing reads as one smooth push). An eased ramp (a cubic
+    /// Hermite curve that starts at the current amount and speed and ends at the peak at rest), then a hold at the peak, then a smoothstep fall
+    /// peak x (1 - smoothstep(u)) down to exactly 0. A contact during the hold only restarts the ramp, so punches that land less than
+    /// attackSeconds + holdSeconds apart make one push, not one pulse per punch.
+    /// </summary>
     private double Amount(double t)
     {
         var punch = _tuning.PunchIn;
@@ -221,15 +230,49 @@ public sealed class FightCameraRig
 
         if (t < punch.AttackSeconds)
         {
-            return _pushStart + ((_pushPeak - _pushStart) * (t / punch.AttackSeconds));
+            var s = t / punch.AttackSeconds;
+            var s2 = s * s;
+            var s3 = s2 * s;
+            var amount = (((2 * s3) - (3 * s2) + 1) * _pushStart)
+                + (((s3 - (2 * s2)) + s) * punch.AttackSeconds * _pushStartVelocity)
+                + (((-2 * s3) + (3 * s2)) * _pushPeak);
+            return Math.Clamp(amount, 0, _tuning.PunchIn.MaxM);
         }
 
-        var u = (t - punch.AttackSeconds) / punch.ReturnSeconds;
+        var u = (t - punch.AttackSeconds - punch.HoldSeconds) / punch.ReturnSeconds;
+        if (u <= 0)
+        {
+            return _pushPeak;
+        }
+
         if (u >= 1 - Epsilon)
         {
             return 0;
         }
 
-        return _pushPeak * (1 - u) * (1 - u);
+        return _pushPeak * (1 - (u * u * (3 - (2 * u))));
+    }
+
+    /// <summary>The speed of <see cref="Amount"/> in metres per second (the derivative; 0 when idle, at the hold and after the fall).</summary>
+    private double Velocity(double t)
+    {
+        var punch = _tuning.PunchIn;
+        if (_pushPeak <= 0)
+        {
+            return 0;
+        }
+
+        if (t < punch.AttackSeconds)
+        {
+            var s = t / punch.AttackSeconds;
+            var s2 = s * s;
+            var perS = (((6 * s2) - (6 * s)) * _pushStart)
+                + (((3 * s2) - (4 * s) + 1) * punch.AttackSeconds * _pushStartVelocity)
+                + (((-6 * s2) + (6 * s)) * _pushPeak);
+            return perS / punch.AttackSeconds;
+        }
+
+        var u = (t - punch.AttackSeconds - punch.HoldSeconds) / punch.ReturnSeconds;
+        return u <= 0 || u >= 1 - Epsilon ? 0 : -_pushPeak * 6 * u * (1 - u) / punch.ReturnSeconds;
     }
 }

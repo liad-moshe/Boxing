@@ -29,17 +29,15 @@ public class CameraFrameTimeTests
     }
 
     [Fact]
-    public void The_measured_peak_depends_on_the_frame_schedule()
+    public void The_measured_peak_barely_depends_on_the_frame_schedule()
     {
+        // Issue #33: the push-in holds its peak for holdSeconds, so every frame schedule samples the full peak (before it, the 0.04 s ramp was
+        // sampled at about 0.93 of the peak at 60 Hz and a 0.1 s hitch frame skipped the top).
         var jab = T.PunchIn.JabM;
-
-        // 60 Hz frames: the 0.04 s ramp is sampled at 0.033 s and 0.05 s; the peak is seen just after it (about 0.93 of the real peak).
-        var steady = MeasuredPeak(ContactKind.Jab, Enumerate(RigKit.Dt, 30));
-        Assert.InRange(steady, jab - 0.02, jab);
-
-        // One hitch frame of 0.1 s (the cap) right after the contact skips the ramp top: the measured peak is the falling curve at 0.1 s.
-        var hitch = MeasuredPeak(ContactKind.Jab, Enumerate(T.Follow.MaxFrameDeltaSeconds, 5));
-        Assert.True(hitch < jab - 0.02, $"hitch peak {hitch:0.000} should be well under the jab peak {jab}");
+        Assert.Equal(jab, MeasuredPeak(ContactKind.Jab, Enumerate(RigKit.Dt, 30)), 9);
+        Assert.Equal(jab, MeasuredPeak(ContactKind.Jab, Enumerate(1.0 / 144, 90)), 9);
+        Assert.Equal(jab, MeasuredPeak(ContactKind.Jab, Enumerate(1.0 / 30, 15)), 9);
+        Assert.Equal(jab, MeasuredPeak(ContactKind.Jab, Enumerate(T.Follow.MaxFrameDeltaSeconds, 5)), 9);
     }
 
     [Theory]
