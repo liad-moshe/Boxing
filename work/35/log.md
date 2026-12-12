@@ -8,3 +8,4 @@
 - 2026-12-13 developer: DONE — step 1a built, build 0 warn, 1386 tests pass, smoke PASS; diff ~890 lines (over ~400) -> G1 re-check asked; AC10 smoke tick-timing cut
 - 2026-12-13 G1 re-check: client approved shipping step 1a as is (~890 lines)
 - 2026-12-13 qa: PASS — 0 defects, 1407 tests, smoke PASS 228 s; AC10 smoke half cut (restore in 1b)
+- 2026-12-13 kb-keeper: DONE — feature-map.md updated (7 rows added, 4 changed); input-map and ui-map no change
