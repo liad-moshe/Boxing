@@ -16,6 +16,8 @@ public enum FighterState
     SlipRight,
     LeadHook,
     RearHook,
+    LeadUppercut,
+    RearUppercut,
 }
 
 /// <summary>Where a timed move is in its timeline. None for Idle and the guard states.</summary>
@@ -43,6 +45,8 @@ public enum ContactKind
     Cross,
     LeadHook,
     RearHook,
+    LeadUppercut,
+    RearUppercut,
 }
 
 /// <summary>
@@ -76,16 +80,25 @@ public sealed record VisualTuning(
     double RearHookTorsoTurnDeg = 0,
     double HookArcW = 0,
     double HookElbowLiftH = 0,
-    double BentArmMinElbowDeg = 35)
+    double BentArmMinElbowDeg = 35,
+    double LeadUppercutTorsoTurnDeg = 0,
+    double RearUppercutTorsoTurnDeg = 0,
+    double UppercutDipH = 0,
+    double UppercutDipShare = 0.4)
 {
+    // The punches that turn the torso the way the cross does (rear hand) and the other way (lead hand), see PoseBlend.FullTurnDeg.
+    private double SameWayTurnDeg => Math.Max(Math.Max(CrossTorsoTurnDeg, RearHookTorsoTurnDeg), RearUppercutTorsoTurnDeg);
+
+    private double OtherWayTurnDeg => Math.Max(LeadHookTorsoTurnDeg, LeadUppercutTorsoTurnDeg);
+
     /// <summary>
     /// The full-scale upper-body turn (degrees): the largest turn in one direction plus the largest in the other over every punch turn and the slip
-    /// turn (shipped: rear hook 30 + lead hook 20 = 50). The per-tick smoothing limit is a share of it (issue #27 step 2).
+    /// turn (shipped: rear hook 30 + lead hook 20 = 50; the uppercut turns are smaller). The per-tick smoothing limit is a share of it (issue #27).
     /// </summary>
-    public double UpperYawRangeDeg => Math.Max(Math.Max(CrossTorsoTurnDeg, RearHookTorsoTurnDeg), SlipTurnDeg) + Math.Max(LeadHookTorsoTurnDeg, SlipTurnDeg);
+    public double UpperYawRangeDeg => Math.Max(SameWayTurnDeg, SlipTurnDeg) + Math.Max(OtherWayTurnDeg, SlipTurnDeg);
 
     /// <summary>The same for the pelvis, which follows punch turns only (no slip turn): the largest turn one way plus the largest the other way.</summary>
-    public double PunchTurnRangeDeg => Math.Max(CrossTorsoTurnDeg, RearHookTorsoTurnDeg) + LeadHookTorsoTurnDeg;
+    public double PunchTurnRangeDeg => SameWayTurnDeg + OtherWayTurnDeg;
 }
 
 /// <summary>Thrown when player-moves data is invalid; the message names the bad key.</summary>
@@ -103,10 +116,8 @@ public sealed class MoveSet
     private static readonly FighterState[] MoveStates =
     {
         FighterState.Jab, FighterState.Cross, FighterState.SlipLeft, FighterState.SlipRight, FighterState.LeadHook, FighterState.RearHook,
+        FighterState.LeadUppercut, FighterState.RearUppercut,
     };
-
-    // Punches of step 3: a cancelInto list may already name them; they are accepted and skipped until the build can throw them.
-    private static readonly string[] UnbuiltPunches = { "leadUppercut", "rearUppercut" };
 
     /// <summary>Smallest guard glove raise (fraction of height) that still reads as a guard.</summary>
     public const double MinGuardGloveRaiseH = 0.08;
@@ -205,9 +216,9 @@ public sealed class MoveSet
     /// <summary>combos.list: the named combinations.</summary>
     public ComboTable Combos { get; }
 
-    /// <summary>True for every punch (Jab, Cross, LeadHook, RearHook).</summary>
+    /// <summary>True for every punch (Jab, Cross, LeadHook, RearHook, LeadUppercut, RearUppercut).</summary>
     public static bool IsPunch(FighterState state) =>
-        state is FighterState.Jab or FighterState.Cross or FighterState.LeadHook or FighterState.RearHook;
+        state is FighterState.Jab or FighterState.Cross or FighterState.LeadHook or FighterState.RearHook or FighterState.LeadUppercut or FighterState.RearUppercut;
 
     /// <summary>True for every punch and for SlipLeft and SlipRight.</summary>
     public static bool IsTimedMove(FighterState state) =>
@@ -312,7 +323,11 @@ public sealed class MoveSet
                 Range(visualEl, "rearHookTorsoTurnDeg", "visual", 5, 35),
                 Range(visualEl, "hookArcW", "visual", 0.2, 0.5),
                 Range(visualEl, "hookElbowLiftH", "visual", 0.05, 0.15),
-                Range(visualEl, "bentArmMinElbowDeg", "visual", 25, 50));
+                Range(visualEl, "bentArmMinElbowDeg", "visual", 25, 50),
+                Range(visualEl, "leadUppercutTorsoTurnDeg", "visual", 5, 35),
+                Range(visualEl, "rearUppercutTorsoTurnDeg", "visual", 5, 35),
+                Range(visualEl, "uppercutDipH", "visual", 0.03, 0.08),
+                Range(visualEl, "uppercutDipShare", "visual", 0.3, 0.5));
 
             if (minX > playerX)
             {
@@ -363,11 +378,6 @@ public sealed class MoveSet
                         found = true;
                         break;
                     }
-                }
-
-                if (!found && Array.IndexOf(UnbuiltPunches, target) >= 0)
-                {
-                    continue;
                 }
 
                 if (!found)

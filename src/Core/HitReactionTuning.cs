@@ -18,7 +18,7 @@ public sealed record ContactTuning(
 public sealed record PunchReaction(double HeadPitchDeg, double HeadYawDeg, double TorsoPitchDeg, double RockBackH, int AttackFrames, int HoldFrames, int ReturnFrames);
 
 /// <summary>Struck boxer side: jab and cross peaks, the head share of a torso hit, the stack cap (share of the cross peak) and a test ceiling.</summary>
-public sealed record ReactionTuning(PunchReaction Jab, PunchReaction Cross, PunchReaction Hook, double BodyHitHeadShare, double StackCapShare, double MaxHeadDisplacementM);
+public sealed record ReactionTuning(PunchReaction Jab, PunchReaction Cross, PunchReaction Hook, PunchReaction Uppercut, double BodyHitHeadShare, double StackCapShare, double MaxHeadDisplacementM);
 
 /// <summary>
 /// Player-chosen target aim (issue #24): where on the head and on the torso the glove centre aims (shares of the part's height span), the test
@@ -33,9 +33,12 @@ public sealed record AimTuning(
     double MissMaxOffsetH,
     double MaxDrawBackM,
     double MinHeadWindowM,
-    double MaxClampStepM)
+    double MaxClampStepM,
+    double UppercutHeadHeightShare)
 {
-    public double Share(PunchTarget target) => target == PunchTarget.Head ? HeadHeightShare : BodyHeightShare;
+    /// <summary>The aim share of the target's span; an uppercut aims its Head punches lower, at the chin and jaw (issue #27 step 3).</summary>
+    public double Share(PunchTarget target, bool uppercut = false) =>
+        target == PunchTarget.Body ? BodyHeightShare : uppercut ? UppercutHeadHeightShare : HeadHeightShare;
 }
 
 /// <summary>Thrown when hit-reaction data is invalid; the message names the bad key.</summary>
@@ -94,12 +97,20 @@ public sealed record HitReactionTuning(ContactTuning Contact, ReactionTuning Rea
             AtMostCross("torsoPitchDeg", hook.TorsoPitchDeg, cross.TorsoPitchDeg);
             AtMostCross("rockBackH", hook.RockBackH, cross.RockBackH);
 
+            // Issue #27 step 3: an uppercut is held to the same rule (it mostly tips the head back; every amount is at most the cross's).
+            var uppercut = ParsePunch(r, "uppercut");
+            AtMostCross("headPitchDeg", uppercut.HeadPitchDeg, cross.HeadPitchDeg, "uppercut");
+            AtMostCross("headYawDeg", uppercut.HeadYawDeg, cross.HeadYawDeg, "uppercut");
+            AtMostCross("torsoPitchDeg", uppercut.TorsoPitchDeg, cross.TorsoPitchDeg, "uppercut");
+            AtMostCross("rockBackH", uppercut.RockBackH, cross.RockBackH, "uppercut");
+
             return new HitReactionTuning(
                 contact,
                 new ReactionTuning(
                     jab,
                     cross,
                     hook,
+                    uppercut,
                     Range(r, "bodyHitHeadShare", "reaction", 0, 1),
                     AtLeast(r, "stackCapShare", "reaction", 1),
                     Positive(r, "maxHeadDisplacementM", "reaction")),
@@ -130,7 +141,8 @@ public sealed record HitReactionTuning(ContactTuning Contact, ReactionTuning Rea
         Positive(aim, "missMaxOffsetH", "aim"),
         Positive(aim, "maxDrawBackM", "aim"),
         Positive(aim, "minHeadWindowM", "aim"),
-        Positive(aim, "maxClampStepM", "aim"));
+        Positive(aim, "maxClampStepM", "aim"),
+        Share(aim, "uppercutHeadHeightShare"));
 
     private static double Share(JsonElement parent, string name)
     {
@@ -146,11 +158,11 @@ public sealed record HitReactionTuning(ContactTuning Contact, ReactionTuning Rea
         }
     }
 
-    private static void AtMostCross(string key, double hook, double cross)
+    private static void AtMostCross(string key, double amount, double cross, string kind = "hook")
     {
-        if (hook > cross)
+        if (amount > cross)
         {
-            throw new HitReactionDataException($"reaction.hook.{key} ({hook}) must be at most reaction.cross.{key} ({cross}): a hook is never harder than the cross");
+            throw new HitReactionDataException($"reaction.{kind}.{key} ({amount}) must be at most reaction.cross.{key} ({cross}): a {kind} is never harder than the cross");
         }
     }
 

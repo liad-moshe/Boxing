@@ -26,11 +26,11 @@ public static class StanceRules
 
     public static BodySide RearSide(Stance stance) => stance == Stance.Orthodox ? BodySide.Right : BodySide.Left;
 
-    /// <summary>The glove that throws <paramref name="move"/>: lead-hand punches (Jab, LeadHook) the lead side, rear-hand punches (Cross, RearHook) the rear side.</summary>
+    /// <summary>The glove that throws <paramref name="move"/>: lead-hand punches (Jab, LeadHook, LeadUppercut) the lead side, rear-hand punches (Cross, RearHook, RearUppercut) the rear side.</summary>
     public static BodySide PunchSide(FighterState move, Stance stance) => move switch
     {
-        FighterState.Jab or FighterState.LeadHook => LeadSide(stance),
-        FighterState.Cross or FighterState.RearHook => RearSide(stance),
+        FighterState.Jab or FighterState.LeadHook or FighterState.LeadUppercut => LeadSide(stance),
+        FighterState.Cross or FighterState.RearHook or FighterState.RearUppercut => RearSide(stance),
         _ => throw new ArgumentException($"{move} is not a punch", nameof(move)),
     };
 

@@ -11,7 +11,7 @@ namespace Boxing.Game;
 /// </summary>
 public partial class FightController : Node
 {
-    public const string HintText = "A / D  move    J  jab    K  cross    U / I  hook    L  body (hold)    S  guard (hold)    Q / E  slip left / right    Esc  menu";
+    public const string HintText = "A / D  move    J / K  jab / cross    U / I  hook    M / ,  uppercut    L  body (hold)    S  guard    Q / E  slip    Esc  menu";
 
     /// <summary>The aim label texts (issue #24): what the next punch would aim at, from the live state of the body key.</summary>
     public const string AimHeadText = "Target: HEAD";
@@ -136,6 +136,8 @@ public partial class FightController : Node
             CrossPressed: Input.IsActionJustPressed(InputActions.FightCross),
             LeadHookPressed: Input.IsActionJustPressed(InputActions.FightLeadHook),
             RearHookPressed: Input.IsActionJustPressed(InputActions.FightRearHook),
+            LeadUppercutPressed: Input.IsActionJustPressed(InputActions.FightLeadUppercut),
+            RearUppercutPressed: Input.IsActionJustPressed(InputActions.FightRearUppercut),
             SlipLeftPressed: Input.IsActionJustPressed(InputActions.FightSlipLeft),
             SlipRightPressed: Input.IsActionJustPressed(InputActions.FightSlipRight),
             BodyHeld: Input.IsActionPressed(InputActions.FightBody));
@@ -184,8 +186,8 @@ public partial class FightController : Node
         }
 
         _upperOffset = offset;
-        var (landing, squash, missLift) = LandedPunchLook(offset, blend);
-        _animator.Apply(blend, offset, lean, landing, null, squash, missLift, Fighter.State);
+        var (landing, squash, missLift, missDip) = LandedPunchLook(offset, blend);
+        _animator.Apply(blend, offset, lean, landing, null, squash, missLift, Fighter.State, missDip);
 
         _tick++;
 
@@ -200,21 +202,23 @@ public partial class FightController : Node
     /// posed right now (its reaction included) at the player's chosen target (issue #24); from the contact tick, the glove squash. A punch that will
     /// not land only gets the vertical glove move toward the height it would have aimed at. Nothing when the look is off.
     /// </summary>
-    private (LandingPunch? Landing, GloveSquashState? Squash, double MissLift) LandedPunchLook(Vector3 offset, PoseBlend blend)
+    private (LandingPunch? Landing, GloveSquashState? Squash, double MissLift, UppercutShape? MissDip) LandedPunchLook(Vector3 offset, PoseBlend blend)
     {
         if (!HitReactionSwitch.Enabled)
         {
             LastPlan = null;
             _ticksSinceContact = -1;
-            return (null, null, 0.0);
+            return (null, null, 0.0, null);
         }
 
         LandingPunch? landing = null;
         var missLift = 0.0;
+        UppercutShape? missDip = null;
         LastPlan = null;
         if (Fighter.Target is { } target && !Fighter.PunchInReach)
         {
-            missLift = _contact.MissLiftM(_animator.RestArm(StanceRules.PunchSide(Fighter.State, _stance)), _opponent.Struck, target, _attackerHeight);
+            missLift = _contact.MissLiftM(_animator.RestArm(StanceRules.PunchSide(Fighter.State, _stance)), _opponent.Struck, target, _attackerHeight, IsUppercut(Fighter.State));
+            missDip = HookStyleOf(Fighter.State, StanceRules.PunchSide(Fighter.State, _stance), 0.0)?.Up;
         }
 
         if (Fighter.PunchInReach)
@@ -223,6 +227,7 @@ public partial class FightController : Node
             var yaw = PoseBlend.FullTurnDeg(Fighter.State, _moves.Visual, _stance);
             var hook = HookStyleOf(Fighter.State, side, blend.HookArc);
             var plan = _contact.Plan(_animator.RestArm(side), Fighter.OpponentX - Fighter.X, _opponent.Struck, new UpperState(yaw, new Vec3(offset.X, offset.Y, offset.Z)), Fighter.Target ?? PunchTarget.Head, hook);
+            hook = hook?.WithPlan(plan);
             landing = new LandingPunch(_contact, plan, new Clearance(Fighter.OpponentX - Fighter.X, _opponent.Struck), hook);
             LastPlan = plan;
             if (Fighter.Contact != ContactKind.None && Fighter.PunchWillLand)
@@ -242,7 +247,7 @@ public partial class FightController : Node
             _ticksSinceContact = _ticksSinceContact + 1 >= total ? -1 : _ticksSinceContact + 1;
         }
 
-        return (landing, squash, missLift);
+        return (landing, squash, missLift, missDip);
     }
 
     /// <summary>
@@ -266,11 +271,24 @@ public partial class FightController : Node
             HookStyleOf(move, side, 0.0));
     }
 
-    /// <summary>The hook shape of the punch for this tick (null for the straights): the bent-arm cap, the elbow hint and the outward arc of Design H.</summary>
-    private HookStyle? HookStyleOf(FighterState move, BodySide side, double arcShare) =>
-        move is FighterState.LeadHook or FighterState.RearHook
+    /// <summary>
+    /// The bent-arm shape of the punch for this tick (null for the straights): a hook's cap, elbow hint and outward arc (Design H), or an uppercut's cap, elbow hint below the glove,
+    /// chin aim and dip-and-rise path (Design U; the path only shapes the Startup of the punch being thrown, and the plan's height is added once the plan is solved).
+    /// </summary>
+    private HookStyle? HookStyleOf(FighterState move, BodySide side, double arcShare)
+    {
+        if (IsUppercut(move))
+        {
+            var arm = _animator.RestArm(side);
+            return HookStyle.ForUppercut(_moves.Visual, _attackerHeight, arm.UpperLength, _contact.LegalFloorY(arm, _opponent.Struck), move == Fighter.State && Fighter.Phase == MovePhase.Startup);
+        }
+
+        return move is FighterState.LeadHook or FighterState.RearHook
             ? HookStyle.For(_moves.Visual, _attackerHeight, _attackerWidth, arcShare, _animator.RestArm(side).UpperLength)
             : null;
+    }
+
+    private static bool IsUppercut(FighterState move) => move is FighterState.LeadUppercut or FighterState.RearUppercut;
 
     private static Label MakeLabel(string name, string text, int fontSize)
     {

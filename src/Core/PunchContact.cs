@@ -11,27 +11,66 @@ public readonly record struct ArmRest(Vec3 Shoulder, Vec3 Elbow, Vec3 Wrist, dou
 /// <summary>The upper body at full punch blend before the contact lean: the cross turn (degrees about the spine) and the footwork offset.</summary>
 public readonly record struct UpperState(double YawDeg, Vec3 Offset);
 
-/// <summary>Where a landing punch ends: the struck part (always the player's target part), the glove travel (m), the forward lean (degrees), the limb stretch (fraction) and the vertical glove move toward the aim height (m, issue #24), each at full blend. Capped: the glove cannot touch (it ends short of the surface by more than the touch tolerance, never inside it).</summary>
-public readonly record struct PunchPlan(StruckPart Part, double TravelM, double LeanDeg, double Stretch, bool Capped, double AimDyM = 0)
+/// <summary>Where a landing punch ends: the struck part (always the player's target part), the glove travel (m), the forward lean (degrees), the limb stretch (fraction) and the vertical glove move toward the aim height (m, issue #24) and the glove centre height it ends at (m, the height the uppercut path rises to), each at full blend. Capped: the glove cannot touch (it ends short of the surface by more than the touch tolerance, never inside it).</summary>
+public readonly record struct PunchPlan(StruckPart Part, double TravelM, double LeanDeg, double Stretch, bool Capped, double AimDyM = 0, double GloveHeightM = 0)
 {
     /// <summary>The amounts at a pose blend: each is its full value times the blend (no timing of its own).</summary>
     public PunchPlan At(double blend) => this with { TravelM = TravelM * blend, LeanDeg = LeanDeg * blend, Stretch = Stretch * blend, AimDyM = AimDyM * blend };
 }
 
-/// <summary>The solved arm in the attacker's root coordinates: shoulder, elbow, wrist, the unit forearm direction and how far the surface clearance drew the glove back (m).</summary>
-public readonly record struct PunchPose(Vec3 Shoulder, Vec3 Elbow, Vec3 Wrist, Vec3 ForeDir, double DrawBackM = 0);
+/// <summary>The solved arm in the attacker's root coordinates: shoulder, elbow, wrist, the unit forearm direction, how far the surface clearance drew the glove back (m) and the point the arm solver was nudged the elbow toward (the hint).</summary>
+public readonly record struct PunchPose(Vec3 Shoulder, Vec3 Elbow, Vec3 Wrist, Vec3 ForeDir, double DrawBackM = 0, Vec3 Hint = default);
 
 /// <summary>The struck boxer as it stands this tick, for the surface clearance of a pose (head-body-punches.md Design 3b): the root gap and its posed upper body.</summary>
 public readonly record struct Clearance(double Gap, StruckPose Struck);
 
 /// <summary>
-/// The shape of a hook (issue #27 step 2, Design H) at one tick. <paramref name="MinElbowDeg"/> is `visual.bentArmMinElbowDeg`: the arm never opens past 180 minus it
+/// The vertical path of an uppercut (Design U). <paramref name="DipShare"/> = visual.uppercutDipShare, <paramref name="DipM"/> = uppercutDipH x H,
+/// <paramref name="FloorY"/> = the lowest legal glove centre (struck torso bottom + the glove radius), <paramref name="PlanGloveY"/> = the plan's glove height
+/// (the height it rises to). <paramref name="InStartup"/>: the path only shapes Startup; in Active and Recovery the glove follows the plan and the straight return.
+/// </summary>
+public readonly record struct UppercutShape(double DipShare, double DipM, double FloorY, double PlanGloveY, bool InStartup);
+
+/// <summary>The glove-centre height of an uppercut's Startup (pure arithmetic of Design U).</summary>
+public static class UppercutPath
+{
+    /// <summary>Smoothstep 3x^2 - 2x^3 on 0..1.</summary>
+    public static double Smooth(double x)
+    {
+        var c = Math.Clamp(x, 0, 1);
+        return c * c * (3 - (2 * c));
+    }
+
+    /// <summary>The lowest height: min(rest, plan) - dip, never below the legal floor (and never above min(rest, plan), so the path never rises before it sinks).</summary>
+    public static double DipHeight(double restY, double planY, double dipM, double floorY)
+    {
+        var top = Math.Min(restY, planY);
+        return Math.Min(Math.Max(top - dipM, floorY), top);
+    }
+
+    /// <summary>The glove centre height at startup blend <paramref name="b"/>: sinks (smoothstep) to the dip height at <paramref name="dipShare"/>, then rises to <paramref name="planY"/> exactly at b = 1.</summary>
+    public static double GloveHeight(double b, double restY, double planY, double dipM, double dipShare, double floorY)
+    {
+        var dip = DipHeight(restY, planY, dipM, floorY);
+        return b <= dipShare ? restY + ((dip - restY) * Smooth(b / dipShare)) : dip + ((planY - dip) * Smooth((b - dipShare) / (1 - dipShare)));
+    }
+}
+
+/// <summary>
+/// The shape of a hook (issue #27 step 2, Design H) or an uppercut (step 3, Design U) at one tick. <paramref name="MinElbowDeg"/> is `visual.bentArmMinElbowDeg`: the arm never opens past 180 minus it
 /// (the angle between the upper-arm and forearm directions is at least it), so the plan makes up missing reach by the lean and the stretch instead. `ElbowLiftM` and
 /// `ElbowOutM` steer the elbow hint up and out to the glove's own side (never above the glove centre). `ArcM` is this tick's outward glove offset (hookArcW x W x 4b(1-b) in
 /// Startup, 0 otherwise); outward is the side the glove's own lane lies on.
 /// </summary>
-public readonly record struct HookStyle(double MinElbowDeg, double ElbowLiftM, double ElbowOutM, double ArcM)
+public readonly record struct HookStyle(double MinElbowDeg, double ElbowLiftM, double ElbowOutM, double ArcM, UppercutShape? Up = null)
 {
+    /// <summary>The uppercut shape (issue #27 step 3, Design U): the same bent-arm cap, no arc, the elbow hint below the glove, the chin aim and the dip-and-rise path. <paramref name="floorY"/> is <see cref="PunchContact.LegalFloorY"/>.</summary>
+    public static HookStyle ForUppercut(VisualTuning v, double heightM, double upperArmM, double floorY, bool startup) =>
+        new(v.BentArmMinElbowDeg, 0, upperArmM, 0, new UppercutShape(v.UppercutDipShare, v.UppercutDipH * heightM, floorY, 0, startup));
+
+    /// <summary>This style with the plan's glove height (the height the uppercut rises to); unchanged for a hook.</summary>
+    public HookStyle WithPlan(PunchPlan plan) => Up is { } u ? this with { Up = u with { PlanGloveY = plan.GloveHeightM } } : this;
+
     /// <summary>The cap on the shoulder-to-wrist distance of an arm with the given limb lengths: the elbow bent by at least <see cref="MinElbowDeg"/>.</summary>
     public double MaxReach(double upperLength, double foreLength) =>
         Math.Sqrt(Math.Max(0, (upperLength * upperLength) + (foreLength * foreLength) + (2 * upperLength * foreLength * Math.Cos(MinElbowDeg * Math.PI / 180))));
@@ -81,7 +120,44 @@ public sealed class PunchContact
     /// </summary>
     public PunchPose Pose(ArmRest arm, double travelM, double stretch, double blend, Func<Vec3, Vec3> carry, Vec3 wristOffset, double aimDyM = 0, Clearance? clearance = null, HookStyle? hook = null)
     {
-        var pose = BuildPose(arm, travelM, stretch, blend, carry, wristOffset, aimDyM, 0, hook);
+        if (hook is not { Up: { InStartup: true, PlanGloveY: > 0 } up } || blend <= 0 || blend >= 1)
+        {
+            return PoseOnce(arm, travelM, stretch, blend, carry, wristOffset, aimDyM, clearance, hook, 0);
+        }
+
+        // Design U path: the wrist height is settled so that the glove centre follows the dip-and-rise height of this blend exactly (the arm solve tilts the glove).
+        var want = UppercutPath.GloveHeight(blend, RestGloveHeight(arm) + wristOffset.Y, up.PlanGloveY, up.DipM, up.DipShare, up.FloorY);
+        var lift = 0.0;
+        var pose = PoseOnce(arm, travelM, stretch, blend, carry, wristOffset, aimDyM, clearance, hook, lift);
+        var slope = 1.0;
+        for (var pass = 0; pass < 40; pass++)
+        {
+            var error = want - GloveCentre(arm, pose).Y;
+            if (Math.Abs(error) < 1e-10)
+            {
+                break;
+            }
+
+            var next = lift + (error / slope);
+            var nextPose = PoseOnce(arm, travelM, stretch, blend, carry, wristOffset, aimDyM, clearance, hook, next);
+
+            // Secant step: the arm solve (the bent-arm cap, the clearance) makes the glove height follow the wrist height at a slope below 1.
+            var moved = GloveCentre(arm, nextPose).Y - GloveCentre(arm, pose).Y;
+            if (Math.Abs(next - lift) > 1e-14)
+            {
+                slope = Math.Clamp(moved / (next - lift), 0.05, 2.0);
+            }
+
+            lift = next;
+            pose = nextPose;
+        }
+
+        return pose;
+    }
+
+    private PunchPose PoseOnce(ArmRest arm, double travelM, double stretch, double blend, Func<Vec3, Vec3> carry, Vec3 wristOffset, double aimDyM, Clearance? clearance, HookStyle? hook, double lift)
+    {
+        var pose = BuildPose(arm, travelM, stretch, blend, carry, wristOffset, aimDyM, 0, hook, lift);
         if (clearance is not { } c || blend <= 0)
         {
             return pose;
@@ -105,18 +181,18 @@ public sealed class PunchContact
             }
 
             back = Math.Min(back + excess, _aim.MaxDrawBackM);
-            pose = BuildPose(arm, travelM, stretch, blend, carry, wristOffset, aimDyM, back, hook);
+            pose = BuildPose(arm, travelM, stretch, blend, carry, wristOffset, aimDyM, back, hook, lift);
         }
 
         return pose with { DrawBackM = back };
     }
 
-    private PunchPose BuildPose(ArmRest arm, double travelM, double stretch, double blend, Func<Vec3, Vec3> carry, Vec3 wristOffset, double aimDyM, double drawBackM, HookStyle? hook)
+    private PunchPose BuildPose(ArmRest arm, double travelM, double stretch, double blend, Func<Vec3, Vec3> carry, Vec3 wristOffset, double aimDyM, double drawBackM, HookStyle? hook, double lift)
     {
         var fwd = new Vec3(_facing, 0, 0);
         var grow = 1 + (stretch * blend);
         var shoulder = carry(arm.Shoulder + (fwd * (ShoulderShare * travelM * blend)));
-        var wrist = arm.Wrist + (fwd * ((travelM * blend) - drawBackM)) + wristOffset + new Vec3(0, aimDyM * blend, 0);
+        var wrist = arm.Wrist + (fwd * ((travelM * blend) - drawBackM)) + wristOffset + new Vec3(0, (aimDyM * blend) + lift, 0);
         var side = arm.Wrist.Z < 0 ? -1.0 : 1.0;
         if (hook is { } h)
         {
@@ -133,7 +209,12 @@ public sealed class PunchContact
         var straight = shoulder + ((wrist - shoulder) * (arm.UpperLength / (arm.UpperLength + arm.ForeLength)));
         var restElbow = carry(arm.Elbow);
         var hint = restElbow + ((straight - restElbow) * blend);
-        if (hook is { } style)
+        if (hook is { Up: not null })
+        {
+            // Uppercut: the elbow hint is below the glove and close to the body (under the shoulder), so the forearm stands up toward the target.
+            hint = restElbow + ((new Vec3(shoulder.X, wrist.Y - (arm.ForeLength * grow), shoulder.Z) - restElbow) * blend);
+        }
+        else if (hook is { } style)
         {
             // The elbow comes up and out to the glove's own side; its hint never goes above the glove (a smooth stand-in for the glove centre, so the plan stays continuous).
             hint += new Vec3(0, style.ElbowLiftM, side * style.ElbowOutM) * blend;
@@ -142,7 +223,7 @@ public sealed class PunchContact
 
         var (elbow, solved) = TwoBoneArm.Solve(shoulder, wrist, arm.UpperLength * grow, arm.ForeLength * grow, hint);
         var dir = solved - elbow;
-        return new PunchPose(shoulder, elbow, solved, dir * (1.0 / dir.Length));
+        return new PunchPose(shoulder, elbow, solved, dir * (1.0 / dir.Length), 0, hint);
     }
 
 
@@ -167,11 +248,14 @@ public sealed class PunchContact
     public static Vec3 GloveCentre(ArmRest arm, PunchPose pose) => pose.Wrist + (pose.ForeDir * arm.GloveOffset);
 
     /// <summary>The height the glove centre aims at on the target part as posed now: its span's bottom plus the aim share of the span (issue #24).</summary>
-    public double AimHeight(PunchTarget target, StruckPose struck)
+    public double AimHeight(PunchTarget target, StruckPose struck, bool uppercut = false)
     {
         var (low, high) = _struck.Span(target.Part(), struck);
-        return low + (_aim.Share(target) * (high - low));
+        return low + (_aim.Share(target, uppercut) * (high - low));
     }
+
+    /// <summary>The lowest legal glove-centre height against the struck boxer as posed now: the torso bottom plus the glove radius, so the glove's lowest point stays at or above the torso bottom (head-body-punches AC6).</summary>
+    public double LegalFloorY(ArmRest arm, StruckPose struck) => _struck.Span(StruckPart.Torso, struck).Low + arm.GloveRadius;
 
     /// <summary>The glove centre's height in the built guard stance.</summary>
     public static double RestGloveHeight(ArmRest arm)
@@ -184,10 +268,10 @@ public sealed class PunchContact
     /// The vertical glove move (m, at full blend) of a punch that will not land: from the guard glove height toward the height the punch would aim
     /// at, at most <c>aim.missMaxOffsetH</c> x the attacker's height <paramref name="attackerHeight"/> either way (so a body punch visibly goes low and a head punch high).
     /// </summary>
-    public double MissLiftM(ArmRest arm, StruckPose struck, PunchTarget target, double attackerHeight)
+    public double MissLiftM(ArmRest arm, StruckPose struck, PunchTarget target, double attackerHeight, bool uppercut = false)
     {
         var cap = _aim.MissMaxOffsetH * attackerHeight;
-        return Math.Clamp(AimHeight(target, struck) - RestGloveHeight(arm), -cap, cap);
+        return Math.Clamp(AimHeight(target, struck, uppercut) - RestGloveHeight(arm), -cap, cap);
     }
 
     /// <summary>
@@ -221,10 +305,10 @@ public sealed class PunchContact
     /// </summary>
     public PunchPlan Plan(ArmRest arm, double gap, StruckPose struck, UpperState upper, PunchTarget target, HookStyle? hook = null)
     {
-        hook = hook is { } shape ? shape with { ArcM = 0 } : null;
+        hook = hook is { } shape ? shape with { ArcM = 0, Up = shape.Up is { } u ? u with { InStartup = false } : null } : null;
         var part = target.Part();
         var (low, high) = _struck.Span(part, struck);
-        var preferred = low + (_aim.Share(target) * (high - low));
+        var preferred = low + (_aim.Share(target, hook?.Up is not null) * (high - low));
         var best = PlanAt(arm, gap, struck, upper, part, preferred, hook);
         if (best is { Plan.Capped: false, Blocked: false })
         {
@@ -235,6 +319,11 @@ public sealed class PunchContact
         if (target == PunchTarget.Body)
         {
             end = Math.Max(end, preferred);
+        }
+        else if (hook?.Up is not null)
+        {
+            // A head uppercut aims at the chin, where the neck can stick out further than the head: the aim slides up toward the straights' head aim, never down into the neck.
+            end = Math.Max(preferred, low + (_aim.HeadHeightShare * (high - low)));
         }
 
         for (var i = 1; i <= SlideSteps; i++)
@@ -295,7 +384,7 @@ public sealed class PunchContact
 
         // Capped also covers a glove that ends short of the surface by more than the touch tolerance for any other reason, and one that would meet another part first.
         var blocked = double.IsNaN(targetDepth) || deepestNow > targetDepth + 1e-9;
-        return (plan with { Capped = plan.Capped || shortBy > _t.TouchToleranceM || blocked }, shortBy, blocked);
+        return (plan with { Capped = plan.Capped || shortBy > _t.TouchToleranceM || blocked, GloveHeightM = GloveCentre(arm, solved).Y }, shortBy, blocked);
     }
 
     // Largest travel for which the shoulder-to-wrist distance stays within the (stretched) arm. Both ends move linearly with the travel.
