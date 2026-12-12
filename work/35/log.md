@@ -1,0 +1,1 @@
+- 2026-12-13 intake: route table/full (mechanic), start over from main per client, branch task/35-ai-opponent-restart
