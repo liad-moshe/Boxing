@@ -1,0 +1,1 @@
+- 2026-12-12 intake: step 3 (uppercuts) of issue #27, route table (new combat mechanic), designer/boxing skipped (spec approved), developer/qa/kb-keeper; no G1/G2
