@@ -59,7 +59,7 @@ public partial class Smoke
             await Timed("contact", ContactScript);
             GameSession.Clear();
 
-            // Issue #27 step 2: the hooks (AC29, AC30).
+            // Issue #27 steps 2 and 3: the hooks and the uppercuts (AC29, AC30, AC39).
             await Timed("hooks", HooksScript);
             GameSession.Clear();
 
@@ -101,8 +101,8 @@ public partial class Smoke
 
         // AC17 / AC24: controls are live at the ring's start, the hint is on screen, the player is Idle at ring.playerX.
         Expect(fight.HintLabel.Visible && fight.HintLabel.Text == FightController.HintText, "controls hint is not shown");
-        Expect(fight.HintLabel.Text.Contains("J  jab", StringComparison.Ordinal), "hint does not list the jab key");
-        Expect(fight.HintLabel.Text == "A / D  move    J  jab    K  cross    U / I  hook    L  body (hold)    S  guard (hold)    Q / E  slip left / right    Esc  menu", "the controls hint is not the step 2 text");
+        Expect(fight.HintLabel.Text.Contains("J / K  jab / cross", StringComparison.Ordinal), "hint does not list the jab and cross keys");
+        Expect(fight.HintLabel.Text == "A / D  move    J / K  jab / cross    U / I  hook    M / ,  uppercut    L  body (hold)    S  guard    Q / E  slip    Esc  menu", "the controls hint is not the step 3 text");
         Expect(fighter.State == FighterState.Idle && Math.Abs(fighter.X - roster.PlayerX) < 1e-9, "player does not start Idle at ring.playerX");
         CheckInputMap();
 
@@ -584,6 +584,7 @@ public partial class Smoke
             (InputActions.FightCross, Key.K), (InputActions.FightGuard, Key.S), (InputActions.FightSlipLeft, Key.Q),
             (InputActions.FightSlipRight, Key.E), (InputActions.FightBody, Key.L),
             (InputActions.FightLeadHook, Key.U), (InputActions.FightRearHook, Key.I),
+            (InputActions.FightLeadUppercut, Key.M), (InputActions.FightRearUppercut, Key.Comma),
         };
         var forbidden = new[] { Key.Escape, Key.Enter, Key.KpEnter, Key.Left, Key.Right, Key.Up, Key.Down, Key.Space };
         foreach (var (action, key) in expected)
@@ -601,6 +602,8 @@ public partial class Smoke
             Expect(action == InputActions.FightBody || !PhysicalKeys(action).Contains(Key.L), $"{action} also uses L");
             Expect(action == InputActions.FightLeadHook || !PhysicalKeys(action).Contains(Key.U), $"{action} also uses U");
             Expect(action == InputActions.FightRearHook || !PhysicalKeys(action).Contains(Key.I), $"{action} also uses I");
+            Expect(action == InputActions.FightLeadUppercut || !PhysicalKeys(action).Contains(Key.M), $"{action} also uses M");
+            Expect(action == InputActions.FightRearUppercut || !PhysicalKeys(action).Contains(Key.Comma), $"{action} also uses comma");
         }
 
         Expect(PhysicalKeys("ui_back").SetEquals(new[] { Key.Escape }), "ui_back changed");

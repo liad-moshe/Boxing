@@ -1,2 +1,3 @@
 - 2026-12-12 intake: step 3 (uppercuts) of issue #27, route table (new combat mechanic), designer/boxing skipped (spec approved), developer/qa/kb-keeper; no G1/G2
 - 2026-12-12 developer: PARTIAL (60-turn limit) — items 1-4 in progress (uppercut data, rules, geometry, tests started), plan items not yet ticked; TmpProbe.cs to be removed; resuming same agent
+- 2026-12-12 developer: DONE — uppercuts built (plan 1-6); build 0 warn, 1208 tests pass/1 skip, smoke PASS 13325 frames 222 s local; ~300 prod / ~1115 test lines; leadUppercut.reachM 0.90->0.84; smoke camera flake once (jab push-in 0.077 vs 0.12)

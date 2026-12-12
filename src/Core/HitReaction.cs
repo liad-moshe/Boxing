@@ -60,6 +60,7 @@ public sealed class HitReaction
         {
             ContactKind.Jab => _t.Jab,
             ContactKind.LeadHook or ContactKind.RearHook => _t.Hook,
+            ContactKind.LeadUppercut or ContactKind.RearUppercut => _t.Uppercut,
             _ => _t.Cross,
         };
         var share = part == StruckPart.Torso ? _t.BodyHitHeadShare : 1.0;

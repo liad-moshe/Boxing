@@ -32,6 +32,8 @@ public sealed class ContactBanner
             ContactKind.Jab => "Contact: Jab",
             ContactKind.LeadHook => "Contact: Lead Hook",
             ContactKind.RearHook => "Contact: Rear Hook",
+            ContactKind.LeadUppercut => "Contact: Lead Uppercut",
+            ContactKind.RearUppercut => "Contact: Rear Uppercut",
             _ => "Contact: Cross",
         });
     }

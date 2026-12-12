@@ -87,7 +87,8 @@ public sealed class FighterAnimator
     /// <param name="squash">The punching glove's impact squash; null for none.</param>
     /// <param name="missLiftM">A punch that will not land (issue #24): the glove also moves up (or down) by this many metres at full blend, toward the height it would have aimed at.</param>
     /// <param name="punch">The punch being thrown (hooks and the cross reach differently from the jab when they miss); Idle for none.</param>
-    public void Apply(PoseBlend pose, Vector3 upperOffset = default, UpperBodyPose? smoothedLean = null, LandingPunch? landing = null, ReactionPose? reaction = null, GloveSquashState? squash = null, double missLiftM = 0.0, FighterState punch = FighterState.Idle)
+    /// <param name="missDip">The dip-and-rise path of a missing uppercut in Startup (issue #27 step 3); null for any other punch or phase.</param>
+    public void Apply(PoseBlend pose, Vector3 upperOffset = default, UpperBodyPose? smoothedLean = null, LandingPunch? landing = null, ReactionPose? reaction = null, GloveSquashState? squash = null, double missLiftM = 0.0, FighterState punch = FighterState.Idle, UppercutShape? missDip = null)
     {
         var lean = smoothedLean ?? UpperBodyLean.Raw(pose, _moves.Visual, 0.0);
         var react = reaction ?? default;
@@ -135,8 +136,9 @@ public sealed class FighterAnimator
         var extraRight = MoveSet.IsPunch(punch) ? extraLeft : _rightExtraReach;
         var arcM = punch is FighterState.LeadHook or FighterState.RearHook ? (float)(pose.HookArc * _moves.Visual.HookArcW * _width) : 0f;
         var hook = punch is FighterState.LeadHook or FighterState.RearHook;
-        PoseArm(_left, (float)pose.LeftExtend, extraLeft, (float)pose.Guard, fwd, upper, landing, upperOffset, (float)missLiftM, hook, arcM);
-        PoseArm(_right, (float)pose.RightExtend, extraRight, (float)pose.Guard, fwd, upper, landing, upperOffset, (float)missLiftM, hook, arcM);
+        var uppercut = punch is FighterState.LeadUppercut or FighterState.RearUppercut;
+        PoseArm(_left, (float)pose.LeftExtend, extraLeft, (float)pose.Guard, fwd, upper, landing, upperOffset, (float)missLiftM, hook, arcM, uppercut, missDip);
+        PoseArm(_right, (float)pose.RightExtend, extraRight, (float)pose.Guard, fwd, upper, landing, upperOffset, (float)missLiftM, hook, arcM, uppercut, missDip);
         if (squash is { } s)
         {
             Squash(s.Side == BodySide.Left ? _left : _right, (float)s.Scale);
@@ -154,7 +156,7 @@ public sealed class FighterAnimator
         _right.Restore();
     }
 
-    private void PoseArm(Arm arm, float extend, float extraReach, float guard, Vector3 fwd, Transform3D upper, LandingPunch? landing, Vector3 upperOffset, float missLift, bool hook, float arcM)
+    private void PoseArm(Arm arm, float extend, float extraReach, float guard, Vector3 fwd, Transform3D upper, LandingPunch? landing, Vector3 upperOffset, float missLift, bool hook, float arcM, bool uppercut, UppercutShape? missDip)
     {
         if (landing is { } hit && extend > 0f)
         {
@@ -175,7 +177,15 @@ public sealed class FighterAnimator
 
         var shoulder = arm.Shoulder + (punch * ShoulderShare);
         var side = arm.Wrist.Z < 0f ? -1f : 1f;
-        var wrist = arm.Wrist + guardMove + punch + new Vector3(0f, missLift * extend, side * arcM * (extend > 0f ? 1f : 0f));
+        var lift = missLift * extend;
+        if (uppercut && missDip is { InStartup: true } dip && extend > 0f && extend < 1f)
+        {
+            // A missing uppercut still sinks and rises (Design U): the glove centre follows the dip-and-rise height from its rest height to where the miss would have aimed.
+            var restY = (float)PunchContact.RestGloveHeight(arm.ToRest());
+            lift = (float)UppercutPath.GloveHeight(extend, restY, restY + missLift, dip.DipM, dip.DipShare, dip.FloorY) - restY;
+        }
+
+        var wrist = arm.Wrist + guardMove + punch + new Vector3(0f, lift, side * arcM * (extend > 0f ? 1f : 0f));
         var elbow = arm.Elbow + ToNode(elbowOffset);
         if (guard > 0f)
         {
@@ -190,6 +200,14 @@ public sealed class FighterAnimator
         {
             // A hook that misses: the elbow comes up and out to the glove's own side (both limbs keep their built length).
             var hint = elbow.Lerp(straight + new Vector3(0f, (float)_moves.Visual.HookElbowLiftH * _height, side * arm.UpperLength), extend);
+            var (e, w) = TwoBoneArm.Solve(ToVec(shoulder), ToVec(wrist), arm.UpperLength, arm.ForeLength, ToVec(hint));
+            elbow = ToVector(e);
+            wrist = ToVector(w);
+        }
+        else if (uppercut && extend > 0f)
+        {
+            // An uppercut that misses: the elbow stays below the glove and close to the body (both limbs keep their built length).
+            var hint = elbow.Lerp(new Vector3(shoulder.X, wrist.Y - arm.ForeLength, shoulder.Z), extend);
             var (e, w) = TwoBoneArm.Solve(ToVec(shoulder), ToVec(wrist), arm.UpperLength, arm.ForeLength, ToVec(hint));
             elbow = ToVector(e);
             wrist = ToVector(w);
