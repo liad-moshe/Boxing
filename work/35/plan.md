@@ -15,3 +15,4 @@ Each item: test first (xUnit in tests/Core.Tests, "AC" = spec number), then code
 - [x] 12. Godot: AiSwitch, GameSession.AiTuning, shared AttackLook (moved from FightController), FightController uses Bout + player HitReaction + CpuLabel + Blocked text, OpponentController drives the CPU, Main wiring.
 - [x] 13. Smoke: default AI off for existing checks, new SmokeAi (AC20, AC22 text, AC24, AC25, AC26) green.
 - [x] 14. Final: build -warnaserror, test, build-solutions, smoke.
+- [x] 15. Fix QA DEFECT-1: Bout also resolves a punch's outcome on the tick Contact is reported (both fighters); QaAiOpponentTests.EveryReportedPlayerContactHasAnOutcome now passes.

@@ -68,8 +68,9 @@ public sealed class Bout
         Opponent.Tick(input);
         OpponentInput = input;
 
-        PlayerOutcome = PunchOutcomes.IsFirstActiveTick(Player) ? PunchOutcomes.Resolve(Player, Opponent) : null;
-        OpponentOutcome = PunchOutcomes.IsFirstActiveTick(Opponent) ? PunchOutcomes.Resolve(Opponent, Player) : null;
+        // A punch is resolved on its first Active tick and again on the tick its Contact is reported, if that is later (the other fighter walked into reach).
+        PlayerOutcome = PunchOutcomes.IsFirstActiveTick(Player) || Player.Contact != ContactKind.None ? PunchOutcomes.Resolve(Player, Opponent) : null;
+        OpponentOutcome = PunchOutcomes.IsFirstActiveTick(Opponent) || Opponent.Contact != ContactKind.None ? PunchOutcomes.Resolve(Opponent, Player) : null;
         _hitNotice = PlayerOutcome == PunchOutcome.Landed;
     }
 }
