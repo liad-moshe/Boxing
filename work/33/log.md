@@ -1,0 +1,1 @@
+- 2026-12-12 intake: issue #33, bug route (developer, qa), based on main (includes PR #30 uppercuts); stutter details unknown, repro first
