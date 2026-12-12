@@ -1,1 +1,2 @@
 - 2026-12-12 intake: step 3 (uppercuts) of issue #27, route table (new combat mechanic), designer/boxing skipped (spec approved), developer/qa/kb-keeper; no G1/G2
+- 2026-12-12 developer: PARTIAL (60-turn limit) — items 1-4 in progress (uppercut data, rules, geometry, tests started), plan items not yet ticked; TmpProbe.cs to be removed; resuming same agent
