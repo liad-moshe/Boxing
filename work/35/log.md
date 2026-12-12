@@ -1,0 +1,1 @@
+- 2026-12-12 playtest-feedback: PR #37 item 1 (stutter on AI interaction), fix on this branch, client OK
