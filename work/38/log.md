@@ -1,1 +1,2 @@
 - 2026-12-12 intake: issue #38, type refactor, route table (developer, qa, kb if needed), G1 pending; split from task 35 at the client's request
+- 2026-12-13 G1: client approved route (refactor: developer, qa; kb if needed)
