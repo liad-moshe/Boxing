@@ -1,0 +1,1 @@
+- 2026-12-12 intake: route table (new combat mechanic), full roles, opus designer (rule a), G1 pending
