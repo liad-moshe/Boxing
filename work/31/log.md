@@ -1,1 +1,2 @@
 - 2026-12-12 intake: issue #31, bug route (developer, qa), based on main; client asked to do it in this session
+- 2026-12-12 developer: DONE — root cause: camera ticked by wall-clock render frames in headless smoke (hitches up to 0.15 s vs 0.04 s jab ramp); fix: static FightCamera.PhysicsDriven set by Smoke, camera ticks from _PhysicsProcess; body-key camera tolerance 0.05 -> 1e-3; new CameraFrameTimeTests; build 0 warn, 1040 tests, smoke 3/3 PASS 12844 frames 215 s
