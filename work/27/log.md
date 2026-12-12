@@ -2,3 +2,4 @@
 - 2026-12-12 developer: PARTIAL (60-turn limit) — items 1-4 in progress (uppercut data, rules, geometry, tests started), plan items not yet ticked; TmpProbe.cs to be removed; resuming same agent
 - 2026-12-12 developer: DONE — uppercuts built (plan 1-6); build 0 warn, 1208 tests pass/1 skip, smoke PASS 13325 frames 222 s local; ~300 prod / ~1115 test lines; leadUppercut.reachM 0.90->0.84; smoke camera flake once (jab push-in 0.077 vs 0.12)
 - 2026-12-12 qa: PASS — 0 defects, 4 notes; 1221 tests pass/1 skip, build 0 warn, build-solutions 0, smoke PASS 13325 frames 222 s (camera push-in checks flaky: 5/6 branch runs, 1/2 main runs failed; pre-existing wall-clock dependence); kb-keeper next (input-map needs M/comma)
+- 2026-12-12 kb-keeper: DONE — input-map (M/comma rows), feature-map, ui-map updated; paths checked
