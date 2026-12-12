@@ -14,3 +14,4 @@ G3, G4 (client re-approves client-approval after the push)
 none
 ## Constraints
 No external assets. Keep AiSwitch-off behaviour identical. Re-read docs/specs/ai-opponent.md before changing behaviour; a spec change goes back to the Producer. Related history: #33 camera stutter (docs/specs/dynamic-fight-camera.md).
+- kb-keeper skipped for the stutter fix: internal optimisation only, no behaviour, input or UI change; kb-check paths verified locally
