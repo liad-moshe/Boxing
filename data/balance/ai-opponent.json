@@ -1,0 +1,50 @@
+{
+  "_comment": "AI opponent tuning (issue #35, spec docs/specs/ai-opponent.md). Timings are whole simulation ticks at player-moves.json tickRate (60 ticks = 1 second; seconds in comments are for humans only). Distances are metres between the two fighter roots along the side-on X axis (the 'gap'). The AI drives its own fighter with the SAME move rules as the player (data/balance/player-moves.json: timings, reach, guard, slip, buffer, named follow-ups); nothing in this file changes a move. Every value is a GAMEPLAY ABSTRACTION tuning value, chosen so the default opponent is FORGIVING (docs/vision.md client decision 2026-11-21): it pauses before attacking, attacks rarely, never chains beyond a named two-punch plan, backs off after attacking or being hit, and defends only sometimes. STEPS: step 1a reads start, approach, stalk and checks; step 1b adds attack and recover; step 3 adds defence. The whole file is parsed and validated from step 1a on (spec AC1).",
+  "randomSeed": 35017,
+  "start": {
+    "_comment": "Step 1a. delayFrames = ticks after the ring loads before the AI does anything (it stands and bounces). 60 = 1 s, so the player gets to the first punch first (vision pillar 3) and the camera intro is mostly over. Range 0 to 180.",
+    "delayFrames": 60
+  },
+  "approach": {
+    "_comment": "Step 1a. engageGapM = the AI walks toward the player (at the normal walk speed of player-moves.json) while the gap is above this, then stops (Stalk). Must be > movement.minSeparationM and <= the reachM of the shortest punch in attack.plans (jab 1.10 today), so a plan thrown from the stop point can land. reengageMarginM = hysteresis: in Stalk the AI walks in again only once the gap is above engageGapM + this, so it does not jitter on the boundary. Ranges: engageGapM 0.85 to the shortest plan reach; reengageMarginM 0.02 to 0.30.",
+    "engageGapM": 1.00,
+    "reengageMarginM": 0.10
+  },
+  "stalk": {
+    "_comment": "Step 1b (the Stalk state itself exists from 1a, but rolls only from 1b). thinkIntervalFrames = while in Stalk with the attack cooldown over, the AI makes ONE attack roll every this many ticks (counted from entering Stalk). attackChance = the roll attacks when it is below this. 20 ticks and 0.4: on average about 50 ticks (0.83 s) of standing in range before a tell. Ranges: thinkIntervalFrames 5 to 120; attackChance 0 to 1 (0 = never attacks, for tests).",
+    "thinkIntervalFrames": 20,
+    "attackChance": 0.4
+  },
+  "attack": {
+    "_comment": "Step 1b. tellFrames = the readable warning: the AI stands still and presses nothing for this many ticks before the first punch of a plan (18 = 0.3 s). followUpDelayFrames = the second punch of a two-punch plan is pressed this many ticks after the first punch's first Recovery tick (it then cancels as a named follow-up, exactly like the player's One-Two; 2 ticks keeps it inside the jab's 7-tick recovery). plans = what the AI may throw, chosen by weight with one roll when the tell starts. Each plan is 1 or 2 punches; a punch is one of jab, cross (hooks and uppercuts are out of scope for the AI in this issue), optionally with :head or :body (no suffix = head). A 2-punch plan must be the start of an entry of player-moves.json combos.list, so it cancels by the named-follow-up rule like the player's. Weights are positive numbers (relative). Ranges: tellFrames 6 to 40 (below about 12 the tell is hard to see); followUpDelayFrames 0 to 6.",
+    "tellFrames": 18,
+    "followUpDelayFrames": 2,
+    "plans": [
+      { "name": "Jab", "punches": ["jab"], "weight": 40 },
+      { "name": "Cross", "punches": ["cross"], "weight": 15 },
+      { "name": "One-Two", "punches": ["jab", "cross"], "weight": 30 },
+      { "name": "Body Jab", "punches": ["jab:body"], "weight": 10 },
+      { "name": "Body Jab, Cross to the Head", "punches": ["jab:body", "cross:head"], "weight": 5 }
+    ]
+  },
+  "recover": {
+    "_comment": "Step 1b. After the AI's plan ends (its fighter is free again), or after a player punch lands on it while it is approaching, stalking or in a tell, it walks BACK for backOffFrames ticks (20 = 0.33 s, about 0.67 m at 2.0 m/s, less if it reaches its bound or the walk freeze applies), then approaches again. cooldownFrames = no new tell may start until this many ticks after entering Recover (50 = 0.83 s). With the shipped stalk and attack values the AI starts a plan about once every 2.5 to 3.5 s against a player who stands in range (the test prints the measured average). Ranges: backOffFrames 0 to 60; cooldownFrames 20 to 180.",
+    "backOffFrames": 20,
+    "cooldownFrames": 50
+  },
+  "defence": {
+    "_comment": "Step 3 (parsed from 1a, used from step 3). The AI reads each player punch ONCE, reactDelayFrames ticks after the tick it starts, if the AI is free (Approach, Stalk or Recover, its fighter in Idle, GuardRaising or Guarding) and the gap is within that punch's reachM. One roll r: guard if r < guardChance (only against a HEAD punch: a guard does not stop body punches, spec rule H1), else slip if r < guardChance + slipChance (only against a jab or cross to the HEAD: a slip does not evade hooks, uppercuts or body punches, rule H2), else nothing. A guard is held for guardHoldFrames ticks; a slip side is a second roll (left if below 0.5). counterChance = after a slip, one roll: counter with the plan counterPunch, pressed so it fires on the slip's counter window (same slip-cancel rule as the player). cooldownFrames = after a defence starts, no new defence roll for this many ticks (so the player's follow-ups can land). reactDelayFrames 2 is the largest delay that still lets a guard or a slip chosen at a single jab's start be up on the jab's contact tick (guard: delay + guard.raiseFrames + 1 <= jab.startupFrames + 1; slip: delay + slip startupFrames + 1 <= jab.startupFrames + 1; checked by a test, not by the parser). Ranges: reactDelayFrames 0 to 10; guardChance and slipChance 0 to 1 with their sum <= 1; guardHoldFrames 10 to 90; counterChance 0 to 1; cooldownFrames 0 to 120.",
+    "reactDelayFrames": 2,
+    "guardChance": 0.20,
+    "slipChance": 0.15,
+    "guardHoldFrames": 30,
+    "counterChance": 0.25,
+    "counterPunch": "cross",
+    "cooldownFrames": 45
+  },
+  "checks": {
+    "_comment": "Test thresholds only (no gameplay effect). coreBudgetMs = the longest a Core test may take to run 10800 ticks (3 minutes) of the bout (both fighters plus the brain) in the test build; about 18 microseconds per tick, far above what plain arithmetic needs and far below the 60 to 75 ms per tick of the discarded attempt. maxTickMs = the longest physics tick the smoke scene may measure for the fight nodes (FightController plus OpponentController) over a 20 s AI fight, after the first 30 ticks (warm-up); a 60 Hz frame is 16.7 ms.",
+    "coreBudgetMs": 200,
+    "maxTickMs": 4.0
+  }
+}

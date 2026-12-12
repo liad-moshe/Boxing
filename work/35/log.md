@@ -1,2 +1,3 @@
 - 2026-12-13 intake: route table/full (mechanic), start over from main per client, branch task/35-ai-opponent-restart
 - 2026-12-13 G1: approved by client (route OK), full route, designer on opus rule (a)
+- 2026-12-13 game-designer: DONE — docs/specs/ai-opponent.md draft + data/balance/ai-opponent.json; steps 1a,1b,2,3 (+X1 step 4); open questions C1-C6; escalate boxing claims B1-B7 to boxing-consultant
