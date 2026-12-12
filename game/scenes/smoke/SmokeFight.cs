@@ -20,8 +20,9 @@ public partial class Smoke
         "UpperArmL", "UpperArmR", "ForearmL", "ForearmR", "GloveL", "GloveR",
     };
 
-    // The engine hands out physics ticks at 60 per real second even headless (Engine.TimeScale only stretches the tick delta), so the smoke takes
-    // about frames / 60 seconds. CI kills it after 300 s: keep the total under about 13 000 frames (the timing lines show where the frames go).
+    // Without --fixed-fps the engine hands out physics ticks at 60 per real second even headless (Engine.TimeScale only stretches the tick delta), so
+    // the smoke takes about frames / 60 seconds (222 s for 13,324 frames). Run it with `--fixed-fps 60` (one physics tick per frame, no real-time
+    // sync): same frames and checks in about 17 s (issue #38). The timing lines show where the frames go.
     private readonly ulong _smokeStartMs = Time.GetTicksMsec();
 
     private async void RunFightScript()

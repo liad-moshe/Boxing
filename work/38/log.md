@@ -1,2 +1,3 @@
 - 2026-12-12 intake: issue #38, type refactor, route table (developer, qa, kb if needed), G1 pending; split from task 35 at the client's request
 - 2026-12-13 G1: client approved route (refactor: developer, qa; kb if needed)
+- 2026-12-13 developer: DONE — chose godot --fixed-fps 60 (smoke 222 s -> ~15 s, same 13,324 frames and per-section frames, 5/5 PASS); agent hang NOT reproduced (likely 180 s auto-background + leftover dotnet build servers); code change is a comment only; governance-proposal.md written
