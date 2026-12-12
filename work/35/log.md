@@ -5,3 +5,4 @@
 - 2026-12-13 game-designer: DONE — applied boxing amendments (edits 1-3) to spec, Goal wording fixed; spec still DRAFT, awaiting G2
 - 2026-12-13 G2: approved by client, defaults C1-C6; scope this PR = step 1a
 - 2026-12-13 game-designer: DONE — spec status APPROVED (G2), C1-C6 marked answered
+- 2026-12-13 developer: DONE — step 1a built, build 0 warn, 1386 tests pass, smoke PASS; diff ~890 lines (over ~400) -> G1 re-check asked; AC10 smoke tick-timing cut

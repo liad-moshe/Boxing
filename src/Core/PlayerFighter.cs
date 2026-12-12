@@ -28,14 +28,14 @@ public readonly record struct FighterInput(
 /// docs/specs/punch-variety-and-pace.md Part S): (1) move timer and move end, (2) guard held or released, (3a) buffer expiry, (3b) the highest-priority
 /// fresh press starts if legal now, else is stored in the one-slot buffer (the other presses of the tick are dropped), (3c) otherwise a buffered
 /// press that is legal now starts, (4) walking, (5) contact check and combo name.
-/// The opponent is idle: only its fixed X is known here.
+/// The opponent is a fixed X unless the caller passes a new one each tick (<see cref="Tick(FighterInput, double)"/>, issue #35).
 /// </summary>
 public sealed class PlayerFighter
 {
     private const double ReachEpsilon = 1e-9;
 
     private readonly MoveSet _moves;
-    private readonly double _maxX;
+    private double _maxX;
     private readonly List<ChainPunch> _chain = new();
     private int _moveTick;
     private int _tickNumber;
@@ -108,8 +108,8 @@ public sealed class PlayerFighter
 
     public double X { get; private set; }
 
-    /// <summary>Fixed opponent position; never changes.</summary>
-    public double OpponentX { get; }
+    /// <summary>The opponent's position of the latest tick: fixed unless <see cref="Tick(FighterInput, double)"/> moves it (issue #35, rule B1).</summary>
+    public double OpponentX { get; private set; }
 
     public bool IsBlocking => State == FighterState.Guarding;
 
@@ -152,6 +152,14 @@ public sealed class PlayerFighter
     /// other tick.
     /// </summary>
     public string? ComboName { get; private set; }
+
+    /// <summary>One tick against an opponent that may have moved: this tick's walk bound, reach and Contact use <paramref name="opponentX"/> (rule B1).</summary>
+    public void Tick(FighterInput input, double opponentX)
+    {
+        OpponentX = opponentX;
+        _maxX = opponentX - _moves.MinSeparationM;
+        Tick(input);
+    }
 
     public void Tick(FighterInput input)
     {
