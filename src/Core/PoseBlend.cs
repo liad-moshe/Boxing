@@ -13,7 +13,7 @@ namespace Boxing.Core;
 /// <param name="Guard">Both gloves raised and inward.</param>
 /// <param name="Slip">Upper-body dip, lean and shoulder turn (not mirrored by stance: the side is the boxer's own).</param>
 /// <param name="SlipSide">Which side the slip leans to; None when not slipping.</param>
-/// <param name="HookTurnDeg">The hook's torso turn in degrees (issue #27 step 2), already scaled by the blend and mirrored by stance, with the sign convention of <see cref="TorsoTurn"/> x the cross turn: the rear hook the same way as the cross, the lead hook the opposite way; 0 for every other move.</param>
+/// <param name="HookTurnDeg">The hook or uppercut torso turn in degrees (issue #27 steps 2 and 3), already scaled by the blend and mirrored by stance, with the sign convention of <see cref="TorsoTurn"/> x the cross turn: the rear hook the same way as the cross, the lead hook the opposite way; 0 for every other move.</param>
 /// <param name="HookArc">The hook's outward glove arc as a share of its full width, 4b(1-b) in Startup (b = the blend), exactly 0 on every other tick and for every other move.</param>
 public readonly record struct PoseBlend(
     double LeftExtend,
@@ -37,6 +37,8 @@ public readonly record struct PoseBlend(
             case FighterState.Cross:
             case FighterState.LeadHook:
             case FighterState.RearHook:
+            case FighterState.LeadUppercut:
+            case FighterState.RearUppercut:
                 return Punch(fighter, moves, stance);
             case FighterState.SlipLeft:
                 return new PoseBlend(0, 0, 0, 0, Amount(fighter, moves), EvadeSide.Left);
@@ -49,13 +51,15 @@ public readonly record struct PoseBlend(
 
     /// <summary>
     /// The signed full-scale torso turn of a punch in degrees, mirrored by stance (positive = the sense of the orthodox cross): the cross and the rear hook
-    /// turn one way, the lead hook the other, the jab not at all.
+    /// turn one way, the lead hook the other, the jab not at all; the rear uppercut turns like the cross, the lead uppercut the other way.
     /// </summary>
     public static double FullTurnDeg(FighterState punch, VisualTuning visual, Stance stance) => StanceRules.MirrorSign(stance) * punch switch
     {
         FighterState.Cross => visual.CrossTorsoTurnDeg,
         FighterState.RearHook => visual.RearHookTorsoTurnDeg,
         FighterState.LeadHook => -visual.LeadHookTorsoTurnDeg,
+        FighterState.RearUppercut => visual.RearUppercutTorsoTurnDeg,
+        FighterState.LeadUppercut => -visual.LeadUppercutTorsoTurnDeg,
         _ => 0.0,
     };
 
@@ -69,7 +73,8 @@ public readonly record struct PoseBlend(
         var right = StanceRules.PunchSide(fighter.State, stance) == BodySide.Right ? amount : 0;
         var turn = fighter.State == FighterState.Cross ? amount * StanceRules.MirrorSign(stance) : 0;
         var isHook = fighter.State is FighterState.LeadHook or FighterState.RearHook;
-        var hookTurn = isHook ? amount * FullTurnDeg(fighter.State, moves.Visual, stance) : 0;
+        var isUppercut = fighter.State is FighterState.LeadUppercut or FighterState.RearUppercut;
+        var hookTurn = isHook || isUppercut ? amount * FullTurnDeg(fighter.State, moves.Visual, stance) : 0;
         var arc = isHook && fighter.Phase == MovePhase.Startup ? ArcShare(amount) : 0;
         return new PoseBlend(left, right, turn, 0, 0, EvadeSide.None, hookTurn, arc);
     }

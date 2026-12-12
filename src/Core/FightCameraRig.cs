@@ -67,6 +67,8 @@ public sealed class FightCameraRig
             case ContactKind.Cross:
             case ContactKind.LeadHook:
             case ContactKind.RearHook:
+            case ContactKind.LeadUppercut:
+            case ContactKind.RearUppercut:
                 _pendingCrosses++;
                 break;
         }

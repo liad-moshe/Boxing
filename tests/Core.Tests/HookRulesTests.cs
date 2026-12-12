@@ -13,7 +13,10 @@ public class HookRulesTests
 {
     private static readonly MoveSet Moves = TestData.Moves();
     private static readonly FighterState[] Hooks = { FighterState.LeadHook, FighterState.RearHook };
-    private static readonly FighterState[] Punches = { FighterState.Jab, FighterState.Cross, FighterState.LeadHook, FighterState.RearHook };
+    private static readonly FighterState[] Punches =
+    {
+        FighterState.Jab, FighterState.Cross, FighterState.LeadHook, FighterState.RearHook, FighterState.LeadUppercut, FighterState.RearUppercut,
+    };
 
     private static ContactKind KindOf(FighterState hook) => hook == FighterState.LeadHook ? ContactKind.LeadHook : ContactKind.RearHook;
 
@@ -138,10 +141,10 @@ public class HookRulesTests
     // ---- AC6 extended ----
 
     [Fact]
-    public void The_same_tick_priority_holds_for_every_combination_of_the_six_presses_and_the_losers_are_dropped()
+    public void The_same_tick_priority_holds_for_every_combination_of_the_eight_presses_and_the_losers_are_dropped()
     {
-        var order = new[] { FighterState.SlipLeft, FighterState.SlipRight, FighterState.Jab, FighterState.Cross, FighterState.LeadHook, FighterState.RearHook };
-        for (var mask = 1; mask < 64; mask++)
+        var order = new[] { FighterState.SlipLeft, FighterState.SlipRight, FighterState.Jab, FighterState.Cross, FighterState.LeadHook, FighterState.RearHook, FighterState.LeadUppercut, FighterState.RearUppercut };
+        for (var mask = 1; mask < 256; mask++)
         {
             var input = new FighterInput(
                 SlipLeftPressed: (mask & 1) != 0,
@@ -149,8 +152,10 @@ public class HookRulesTests
                 JabPressed: (mask & 4) != 0,
                 CrossPressed: (mask & 8) != 0,
                 LeadHookPressed: (mask & 16) != 0,
-                RearHookPressed: (mask & 32) != 0);
-            var winner = order[Enumerable.Range(0, 6).First(i => (mask & (1 << i)) != 0)];
+                RearHookPressed: (mask & 32) != 0,
+                LeadUppercutPressed: (mask & 64) != 0,
+                RearUppercutPressed: (mask & 128) != 0);
+            var winner = order[Enumerable.Range(0, 8).First(i => (mask & (1 << i)) != 0)];
 
             var sim = new Sim(Moves);
             var seen = new List<FighterState>();
@@ -445,7 +450,10 @@ public class HookRulesTests
             ("Jab, Hook", new[] { "jab", "leadHook" }),
             ("One-Two-Hook", new[] { "jab", "cross", "leadHook" }),
             ("Hook, Cross", new[] { "leadHook", "cross" }),
-            ("Double Hook", new[] { "leadHook", "leadHook" }));
+            ("Double Hook", new[] { "leadHook", "leadHook" }),
+            ("Hook, Rear Uppercut", new[] { "leadHook", "rearUppercut" }),
+            ("Rear Uppercut, Hook", new[] { "rearUppercut", "leadHook" }),
+            ("Cross, Lead Uppercut", new[] { "cross", "leadUppercut" }));
         var rng = new Random(seed);
         var body = false;
         var scripted = new Sim(moves);
@@ -457,7 +465,7 @@ public class HookRulesTests
                 body = !body;
             }
 
-            var press = rng.Next(18);
+            var press = rng.Next(24);
             var input = new FighterInput(
                 MoveAxis: rng.Next(3) - 1,
                 GuardHeld: (i / 90) % 5 == 4,
@@ -467,6 +475,8 @@ public class HookRulesTests
                 SlipRightPressed: press == 6,
                 LeadHookPressed: press is 7 or 8 or 9,
                 RearHookPressed: press is 10 or 11,
+                LeadUppercutPressed: press is 12 or 13 or 14,
+                RearUppercutPressed: press is 15 or 16,
                 BodyHeld: body);
             scripted.Step(input);
             never.Step(input with { BodyHeld = false });

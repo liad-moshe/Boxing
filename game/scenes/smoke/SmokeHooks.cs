@@ -6,7 +6,7 @@ using Godot;
 namespace Boxing.Game.Smoke;
 
 /// <summary>
-/// The hook part of the smoke test (issue #27 step 2, docs/specs/punch-variety-and-pace.md AC29 and AC30). The landing numbers (touch, penetration, reaction
+/// The hook part of the smoke test (issue #27 step 2, docs/specs/punch-variety-and-pace.md AC29 and AC30; the held-key and out-of-range checks also cover the uppercuts, AC39). The landing numbers (touch, penetration, reaction
 /// peaks, both stances, head and body) run in <c>LandedPunches</c> with the hooks included; here: the glove swings out to its own side during Startup, the
 /// Contact text names the hook, one hold throws one hook, and a hook out of range shows nothing.
 /// </summary>
@@ -21,10 +21,14 @@ public partial class Smoke
             var moves = GameSession.Moves;
             var fighter = fight.Fighter;
 
-            // AC30: held 2 seconds throws exactly one hook; out of range there is no Contact text and no reaction.
+            // AC30 and AC39: held 2 seconds throws exactly one hook (uppercut); out of range there is no Contact text and no reaction.
             ContactImpact? impact = null;
             fight.ImpactLanded += i => impact = i;
-            foreach (var (action, state) in new[] { (InputActions.FightLeadHook, FighterState.LeadHook), (InputActions.FightRearHook, FighterState.RearHook) })
+            foreach (var (action, state) in new[]
+            {
+                (InputActions.FightLeadHook, FighterState.LeadHook), (InputActions.FightRearHook, FighterState.RearHook),
+                (InputActions.FightLeadUppercut, FighterState.LeadUppercut), (InputActions.FightRearUppercut, FighterState.RearUppercut),
+            })
             {
                 Input.ActionPress(action);
                 var starts = 0;
@@ -73,6 +77,6 @@ public partial class Smoke
             }
         }
 
-        GD.Print("SMOKE: hooks ok");
+        GD.Print("SMOKE: hooks and uppercuts ok (the uppercut landings run in the contact sweep)");
     }
 }

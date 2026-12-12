@@ -36,18 +36,19 @@ public class HookDataTests
         Assert.InRange(m.Get(FighterState.RearHook).StartupFrames, 7, 9);
     }
 
-    /// <summary>The cancel matrix of C1 for the punches this build throws: lead hand (jab, lead hook) and rear hand (cross, rear hook).</summary>
+    /// <summary>The cancel matrix of C1 for the punches this build throws (step 3, all six): lead hand (jab, lead hook, lead uppercut) and rear hand (cross, rear hook, rear uppercut).</summary>
     [Fact]
     public void Every_cancel_list_equals_the_matrix_of_c1_for_the_built_punches()
     {
         var m = TestData.Moves();
-        var lead = new[] { FighterState.Jab, FighterState.LeadHook };
-        var rear = new[] { FighterState.Cross, FighterState.RearHook };
+        var lead = new[] { FighterState.Jab, FighterState.LeadHook, FighterState.LeadUppercut };
+        var rear = new[] { FighterState.Cross, FighterState.RearHook, FighterState.RearUppercut };
         var slips = new[] { FighterState.SlipLeft, FighterState.SlipRight };
 
         foreach (var from in lead)
         {
-            Assert.Equal(rear.Concat(lead).Concat(slips).OrderBy(s => s), m.Get(from).CancelInto.OrderBy(s => s));
+            // The lead hand may also double (jab, lead hook), but never an uppercut with the same hand.
+            Assert.Equal(rear.Concat(new[] { FighterState.Jab, FighterState.LeadHook }).Concat(slips).OrderBy(s => s), m.Get(from).CancelInto.OrderBy(s => s));
         }
 
         foreach (var from in rear)
@@ -62,10 +63,10 @@ public class HookDataTests
     }
 
     [Fact]
-    public void A_cancel_list_may_name_a_step_three_uppercut_which_is_skipped_but_a_typo_still_throws()
+    public void A_cancel_list_may_name_an_uppercut_and_a_typo_still_throws()
     {
         var withUppercuts = TestData.MovesEdited(r => r["moves"]!["jab"]!["cancelInto"] = new JsonArray("jab", "rearUppercut", "leadUppercut"));
-        Assert.Equal(new[] { FighterState.Jab }, withUppercuts.Get(FighterState.Jab).CancelInto);
+        Assert.Equal(new[] { FighterState.Jab, FighterState.RearUppercut, FighterState.LeadUppercut }, withUppercuts.Get(FighterState.Jab).CancelInto);
 
         var ex = Assert.Throws<MoveDataException>(() => TestData.MovesEdited(r => r["moves"]!["jab"]!["cancelInto"] = new JsonArray("jab", "rearUppercutt")));
         Assert.Contains("rearUppercutt", ex.Message);

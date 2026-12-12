@@ -148,18 +148,29 @@ public partial class Smoke
         var window = moves.MinSeparationM + tuning.Aim.MinHeadWindowM;
         var targetPart = body ? StruckPart.Torso : StruckPart.Head;
 
-        // Far gaps first (the player only walks forward).
+        // Far gaps first (the player only walks forward). Jab and cross run at both gaps; every hook and uppercut runs at one gap, the far one for an orthodox head pass and a
+        // southpaw body pass, the close one for the other two, so each kind meets both gaps over the four passes (the smoke budget: see RunFightScript).
         var runs = new List<(StringName Action, FighterState State, ContactKind Kind, double Gap)>();
+        var farPass = (stance == Stance.Orthodox) != body;
         foreach (var (action, state, kind) in new[]
         {
             (InputActions.FightJab, FighterState.Jab, ContactKind.Jab), (InputActions.FightCross, FighterState.Cross, ContactKind.Cross),
             (InputActions.FightLeadHook, FighterState.LeadHook, ContactKind.LeadHook), (InputActions.FightRearHook, FighterState.RearHook, ContactKind.RearHook),
+            (InputActions.FightLeadUppercut, FighterState.LeadUppercut, ContactKind.LeadUppercut), (InputActions.FightRearUppercut, FighterState.RearUppercut, ContactKind.RearUppercut),
         })
         {
             var reach = moves.Get(state).ReachM;
             var end = body ? reach : Math.Min(reach, fight.HeadReachLimit(state));
-            runs.Add((action, state, kind, end - 0.02));
-            runs.Add((action, state, kind, window));
+            var straight = state is FighterState.Jab or FighterState.Cross;
+            if (straight || farPass)
+            {
+                runs.Add((action, state, kind, end - 0.02));
+            }
+
+            if (straight || !farPass)
+            {
+                runs.Add((action, state, kind, window));
+            }
         }
 
         runs.Sort((a, b) => b.Gap.CompareTo(a.Gap));
@@ -172,7 +183,10 @@ public partial class Smoke
             var side = StanceRules.PunchSide(state, stance) == BodySide.Left ? "GloveL" : "GloveR";
             var glove = player.GetNode<MeshInstance3D>(side);
             var gloveRest = playerRest[side].Basis.Y.Length();
-            var peak = kind == ContactKind.Jab ? tuning.Reaction.Jab : kind == ContactKind.Cross ? tuning.Reaction.Cross : tuning.Reaction.Hook;
+            var peak = kind == ContactKind.Jab ? tuning.Reaction.Jab : kind == ContactKind.Cross ? tuning.Reaction.Cross : kind is ContactKind.LeadUppercut or ContactKind.RearUppercut ? tuning.Reaction.Uppercut : tuning.Reaction.Hook;
+            var uppercut = kind is ContactKind.LeadUppercut or ContactKind.RearUppercut;
+            var gloveRestY = glove.GlobalPosition.Y;
+            var lowestStartupY = float.MaxValue;
             if (body)
             {
                 Input.ActionPress(InputActions.FightBody);
@@ -195,6 +209,12 @@ public partial class Smoke
                 var stretch = player.GetNode<Node3D>("UpperArm" + side[5]).Transform.Basis.Y.Length();
                 Expect(Math.Abs(player.GetNode<Node3D>("Forearm" + side[5]).Transform.Basis.Y.Length() - stretch) < 1e-4f, $"{who} {kind}: the two limbs stretch by different amounts");
 
+                // AC38: the uppercut glove sinks below its Idle height in Startup.
+                if (uppercut && fight.Fighter.State == state && fight.Fighter.Phase == MovePhase.Startup)
+                {
+                    lowestStartupY = Math.Min(lowestStartupY, glove.GlobalPosition.Y);
+                }
+
                 // AC13 (last clause): never inside the head, neck or torso by more than the penetration tolerance + 1 cm, on every tick.
                 var surfaceDepth = surface.DeepestDepth(glove.GlobalPosition.Y, controller.Struck);
                 if (!double.IsNaN(surfaceDepth))
@@ -215,6 +235,8 @@ public partial class Smoke
                     Expect(-error <= shortAllowed && !(plan.Capped && body), $"{who} {kind} gap {gap:0.00}: the glove front is {-error:0.000} m short of the {targetPart}");
                     Expect(glove.GlobalPosition.Y >= spanLow - 0.01 && glove.GlobalPosition.Y <= spanHigh + 0.01, $"{who} {kind}: the glove centre is outside the {targetPart} height span");
                     Expect(impact.Value.Part == targetPart && impact.Value.Kind == kind, $"{who} {kind}: the reaction got {impact.Value.Part}, expected {targetPart}");
+                    Expect(fight.ContactLabel.Visible && fight.ContactLabel.Text == ContactText(kind), $"{who} {kind}: the Contact text reads {fight.ContactLabel.Text}");
+                    Expect(!(uppercut && !body) || glove.GlobalPosition.Y <= spanLow + (0.5f * (spanHigh - spanLow)) + 0.01, $"{who} {kind}: the uppercut did not land on the chin area");
                 }
 
                 if (contactFrame >= 0)
@@ -245,6 +267,7 @@ public partial class Smoke
             }
 
             Expect(contactFrame >= 0, $"{who} {kind} gap {gap:0.00}: no contact");
+            Expect(!uppercut || lowestStartupY < gloveRestY - 0.005f, $"{who} {kind}: the glove never sank below its Idle height in Startup ({lowestStartupY:0.000} vs {gloveRestY:0.000})");
             Input.ActionRelease(InputActions.FightBody);
             // The whole reaction (attack, hold, return and a margin) must have run after the contact tick; the frames already spent since then count.
             await Frames(Math.Max(0, peak.AttackFrames + peak.HoldFrames + peak.ReturnFrames + 8 - (frame - contactFrame)));
@@ -260,6 +283,16 @@ public partial class Smoke
         // The reaction never moves the root.
         Expect(opponent.Position.IsEqualApprox(new Vector3((float)roster.OpponentX, 0f, 0f)), $"{who}: the opponent's root moved");
     }
+
+    private static string ContactText(ContactKind kind) => kind switch
+    {
+        ContactKind.Jab => "Contact: Jab",
+        ContactKind.Cross => "Contact: Cross",
+        ContactKind.LeadHook => "Contact: Lead Hook",
+        ContactKind.RearHook => "Contact: Rear Hook",
+        ContactKind.LeadUppercut => "Contact: Lead Uppercut",
+        _ => "Contact: Rear Uppercut",
+    };
 
 
     /// <summary>AC3: the Core profile agrees with the built head, neck and torso meshes within 1 cm (and the waist pivot with the waistband).</summary>

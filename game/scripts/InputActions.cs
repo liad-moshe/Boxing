@@ -20,6 +20,10 @@ public static class InputActions
     // Hooks (issue #27 step 2): physical U (lead hook) and I (rear hook).
     public static readonly StringName FightLeadHook = "fight_lead_hook";
     public static readonly StringName FightRearHook = "fight_rear_hook";
+
+    // Uppercuts (issue #27 step 3): physical M (lead uppercut) and comma (rear uppercut).
+    public static readonly StringName FightLeadUppercut = "fight_lead_uppercut";
+    public static readonly StringName FightRearUppercut = "fight_rear_uppercut";
     public static readonly StringName FightGuard = "fight_guard";
     public static readonly StringName FightSlipLeft = "fight_slip_left";
     public static readonly StringName FightSlipRight = "fight_slip_right";

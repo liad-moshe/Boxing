@@ -16,7 +16,7 @@ public class HeadBodyTargetTests
     public void Shipped_file_yields_the_aim_keys_with_the_shipped_numbers_and_the_old_keys_unchanged()
     {
         var t = TestData.HitReaction();
-        Assert.Equal(new AimTuning(0.45, 0.45, 0.02, 0.15, 0.05, 0.12, 0.15, 0.03, 0.08), t.Aim);
+        Assert.Equal(new AimTuning(0.45, 0.45, 0.02, 0.15, 0.05, 0.12, 0.15, 0.03, 0.08, 0.15), t.Aim);
         Assert.Equal(0.01, t.Contact.TouchToleranceM);
         Assert.Equal(new PunchReaction(12, 4.5, 4, 0.012, 4, 2, 26), t.Reaction.Jab);
         Assert.Equal(new PunchReaction(20, 8, 8, 0.025, 6, 6, 44), t.Reaction.Cross);

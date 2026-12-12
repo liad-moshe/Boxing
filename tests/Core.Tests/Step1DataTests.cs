@@ -39,7 +39,7 @@ public class Step1DataTests
     }
 
     [Fact]
-    public void Shipped_combo_list_holds_all_entries_and_the_step_two_and_three_ones_are_accepted()
+    public void Shipped_combo_list_holds_all_entries_and_every_one_of_them_can_be_thrown()
     {
         var entries = TestData.Moves().Combos.Entries;
 
@@ -48,21 +48,20 @@ public class Step1DataTests
             new[] { "One-Two", "Double Jab", "Double Jab, Cross", "Body Jab, Cross to the Head", "One-Two-Jab", "Jab to the Head, Jab to the Body", "Jab to the Body, Jab to the Head", "Jab, Cross to the Body, Jab" },
             entries.Take(8).Select(e => e.Name));
 
-        // Entries naming a punch this build cannot throw yet (the step 3 uppercuts) parse, but can never match; the hook entries (step 2) are live.
-        Assert.All(entries.Take(13), e => Assert.All(e.Steps, s => Assert.NotNull(s.State)));
-        Assert.All(entries.Skip(13), e => Assert.Contains(e.Steps, s => s.State is null));
+        // Every entry names punches this build can throw (steps 2 and 3 are live), so each can match.
+        Assert.All(entries, e => Assert.All(e.Steps, s => Assert.NotNull(s.State)));
     }
 
     [Fact]
     public void Shipped_cancel_lists_hold_the_built_punches_of_the_matrix()
     {
-        // The step 2 matrix: the lists are checked in full by HookDataTests (AC20); here only that the step-1 moves are still in them.
+        // The step 3 matrix: the lists are checked in full by HookDataTests / UppercutDataTests (AC20, AC31); here only that the step-1 moves are still in them.
         var m = TestData.Moves();
 
-        Assert.Equal(new[] { FighterState.Jab, FighterState.Cross, FighterState.LeadHook, FighterState.RearHook, FighterState.SlipLeft, FighterState.SlipRight }, m.Get(FighterState.Jab).CancelInto);
-        Assert.Equal(new[] { FighterState.Jab, FighterState.LeadHook, FighterState.SlipLeft, FighterState.SlipRight }, m.Get(FighterState.Cross).CancelInto);
-        Assert.Equal(new[] { FighterState.Jab, FighterState.Cross, FighterState.LeadHook, FighterState.RearHook }, m.Get(FighterState.SlipLeft).CancelInto);
-        Assert.Equal(new[] { FighterState.Jab, FighterState.Cross, FighterState.LeadHook, FighterState.RearHook }, m.Get(FighterState.SlipRight).CancelInto);
+        Assert.Equal(new[] { FighterState.Jab, FighterState.Cross, FighterState.LeadHook, FighterState.RearHook, FighterState.RearUppercut, FighterState.SlipLeft, FighterState.SlipRight }, m.Get(FighterState.Jab).CancelInto);
+        Assert.Equal(new[] { FighterState.Jab, FighterState.LeadHook, FighterState.LeadUppercut, FighterState.SlipLeft, FighterState.SlipRight }, m.Get(FighterState.Cross).CancelInto);
+        Assert.Equal(new[] { FighterState.Jab, FighterState.Cross, FighterState.LeadHook, FighterState.RearHook, FighterState.LeadUppercut, FighterState.RearUppercut }, m.Get(FighterState.SlipLeft).CancelInto);
+        Assert.Equal(new[] { FighterState.Jab, FighterState.Cross, FighterState.LeadHook, FighterState.RearHook, FighterState.LeadUppercut, FighterState.RearUppercut }, m.Get(FighterState.SlipRight).CancelInto);
     }
 
     public static IEnumerable<object[]> BadCopies()

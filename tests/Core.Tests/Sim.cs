@@ -48,7 +48,9 @@ internal sealed class Sim
         SlipRightPressed: move == FighterState.SlipRight,
         BodyHeld: body,
         LeadHookPressed: move == FighterState.LeadHook,
-        RearHookPressed: move == FighterState.RearHook);
+        RearHookPressed: move == FighterState.RearHook,
+        LeadUppercutPressed: move == FighterState.LeadUppercut,
+        RearUppercutPressed: move == FighterState.RearUppercut);
 
     public static bool IsPunch(FighterState state) => MoveSet.IsPunch(state);
 

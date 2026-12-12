@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Boxing.Core;
 
 /// <summary>
-/// One tick of player input. The six <c>Pressed</c> flags (the two hook flags are step 2 of issue #27 and optional) are true only on the tick of a fresh press
+/// One tick of player input. The eight <c>Pressed</c> flags (the hook and uppercut flags are steps 2 and 3 of issue #27 and optional) are true only on the tick of a fresh press
 /// (never on key repeat or while held). <c>MoveAxis</c> is -1 (back), 0 or +1 (forward).
 /// <c>BodyHeld</c> is the level of the body key (issues #24, #27): read on the tick a punch is pressed (also when the press waits in the input buffer), it aims that punch at the body; false means head.
 /// </summary>
@@ -17,7 +17,9 @@ public readonly record struct FighterInput(
     bool SlipRightPressed = false,
     bool BodyHeld = false,
     bool LeadHookPressed = false,
-    bool RearHookPressed = false);
+    bool RearHookPressed = false,
+    bool LeadUppercutPressed = false,
+    bool RearUppercutPressed = false);
 
 /// <summary>
 /// The player's move state machine, advanced in whole ticks (60 per second from the data file).
@@ -186,7 +188,7 @@ public sealed class PlayerFighter
             _bufferedMove = null;
         }
 
-        // (3b) Only the highest-priority fresh press of this tick counts (SlipLeft, SlipRight, Jab, Cross, LeadHook, RearHook): it starts if legal now, else it
+        // (3b) Only the highest-priority fresh press of this tick counts (SlipLeft, SlipRight, Jab, Cross, LeadHook, RearHook, LeadUppercut, RearUppercut): it starts if legal now, else it
         // replaces the buffer slot. Every other press of this tick is dropped.
         var started = false;
         if (FreshPress(input) is { } pressed)
@@ -247,6 +249,8 @@ public sealed class PlayerFighter
         : input.CrossPressed ? FighterState.Cross
         : input.LeadHookPressed ? FighterState.LeadHook
         : input.RearHookPressed ? FighterState.RearHook
+        : input.LeadUppercutPressed ? FighterState.LeadUppercut
+        : input.RearUppercutPressed ? FighterState.RearUppercut
         : null;
 
     private static ContactKind ContactOf(FighterState punch) => punch switch
@@ -254,7 +258,9 @@ public sealed class PlayerFighter
         FighterState.Jab => ContactKind.Jab,
         FighterState.Cross => ContactKind.Cross,
         FighterState.LeadHook => ContactKind.LeadHook,
-        _ => ContactKind.RearHook,
+        FighterState.RearHook => ContactKind.RearHook,
+        FighterState.LeadUppercut => ContactKind.LeadUppercut,
+        _ => ContactKind.RearUppercut,
     };
 
     private bool InReach(FighterState punch) => OpponentX - X <= _moves.Get(punch).ReachM + ReachEpsilon;
