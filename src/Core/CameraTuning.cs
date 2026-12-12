@@ -26,8 +26,8 @@ public sealed record CameraIntro(
 /// <summary>Follow rule values: share toward the player, smoothing time constant, limits (metres), frame delta cap (seconds).</summary>
 public sealed record CameraFollow(double PlayerShare, double SmoothSeconds, double MaxCameraOffsetM, double EdgeMarginM, double MaxFrameDeltaSeconds);
 
-/// <summary>Contact punch-in: peak push-in per landed jab and cross, the cap (metres), ramp and fall times (seconds).</summary>
-public sealed record CameraPunchIn(double JabM, double CrossM, double MaxM, double AttackSeconds, double ReturnSeconds);
+/// <summary>Contact punch-in: peak push-in per landed jab and cross, the cap (metres), eased ramp, hold at the peak and eased fall times (seconds).</summary>
+public sealed record CameraPunchIn(double JabM, double CrossM, double MaxM, double AttackSeconds, double HoldSeconds, double ReturnSeconds);
 
 /// <summary>Thrown when camera data is invalid; the message names the bad key.</summary>
 public sealed class CameraDataException : Exception
@@ -122,6 +122,7 @@ public sealed record CameraTuning(CameraBaseline Baseline, CameraRing Ring, Came
                 NonNegative(punch, "crossM", "punchIn"),
                 NonNegative(punch, "maxM", "punchIn"),
                 Positive(punch, "attackSeconds", "punchIn"),
+                NonNegative(punch, "holdSeconds", "punchIn"),
                 Positive(punch, "returnSeconds", "punchIn"));
             if (parsedPunch.MaxM < Math.Max(parsedPunch.JabM, parsedPunch.CrossM))
             {

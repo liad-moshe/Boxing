@@ -216,7 +216,7 @@ public partial class Smoke
                 Expect(Math.Abs(camera.PeakPushInM - amount) <= 0.02, $"{kind}: peak push-in {camera.PeakPushInM:0.000} m, expected about {amount} m");
                 Expect(restZ - lowestZ >= 0.5f * (float)amount, $"{kind}: the Camera3D Z only dropped by {restZ - lowestZ:0.000} m");
                 var framesToRestore = restoredFrame - contactFrame;
-                var allowed = (int)Math.Ceiling((tuning.PunchIn.AttackSeconds + tuning.PunchIn.ReturnSeconds + 0.1) * Engine.PhysicsTicksPerSecond);
+                var allowed = (int)Math.Ceiling((tuning.PunchIn.AttackSeconds + tuning.PunchIn.HoldSeconds + tuning.PunchIn.ReturnSeconds + 0.1) * Engine.PhysicsTicksPerSecond);
                 Expect(restoredFrame >= 0 && framesToRestore <= allowed, $"{kind}: the camera was back after {framesToRestore} frames, expected within {allowed}");
                 Expect(Math.Abs(camera.Position.Z - restZ) < 1e-3f, $"{kind}: the camera did not return to its rest Z");
             }

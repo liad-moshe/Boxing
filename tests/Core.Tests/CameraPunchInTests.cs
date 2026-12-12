@@ -8,7 +8,7 @@ public class CameraPunchInTests
 {
     private static readonly CameraTuning T = RigKit.Tuning;
 
-    // A step that divides attackSeconds (0.04 s) and returnSeconds (0.3 s) exactly: 4 ticks of ramp, 30 ticks of fall.
+    // A step that divides attackSeconds (0.1 s), holdSeconds (0.08 s) and returnSeconds (0.3 s) exactly: 10 ticks of ramp, 8 of hold, 30 of fall.
     private const double Fine = 0.01;
     private const double P = -1.5;
 
@@ -22,28 +22,37 @@ public class CameraPunchInTests
     [Theory]
     [InlineData(ContactKind.Jab)]
     [InlineData(ContactKind.Cross)]
-    public void A_landed_punch_ramps_in_then_returns_along_a_squared_curve(ContactKind kind)
+    public void A_landed_punch_eases_in_holds_the_peak_then_eases_back_along_a_smoothstep(ContactKind kind)
     {
         var peak = kind == ContactKind.Jab ? T.PunchIn.JabM : T.PunchIn.CrossM;
         var rig = Settled();
         rig.RegisterContact(kind);
 
         var attackTicks = RigKit.Ticks(T.PunchIn.AttackSeconds, Fine);
+        var holdTicks = RigKit.Ticks(T.PunchIn.HoldSeconds, Fine);
         var returnTicks = RigKit.Ticks(T.PunchIn.ReturnSeconds, Fine);
+        var previousRise = 0.0;
         for (var k = 1; k <= attackTicks; k++)
         {
             var pose = rig.Tick(Fine, P, RigKit.OpponentX, RigKit.Wide);
-            Assert.Equal(peak * k / attackTicks, Push(pose), 9);
+            var s = (double)k / attackTicks;
+            Assert.Equal(peak * s * s * (3 - (2 * s)), Push(pose), 9); // issue #33: smoothstep, so the speed is 0 at both ends
+            Assert.True(Push(pose) >= previousRise - 1e-12, "the push-in dropped during the ramp");
+            previousRise = Push(pose);
         }
 
         Assert.Equal(peak, Push(rig.Pose), 9);
+        for (var k = 1; k <= holdTicks; k++)
+        {
+            Assert.Equal(peak, Push(rig.Tick(Fine, P, RigKit.OpponentX, RigKit.Wide)), 9);
+        }
 
         var previous = peak;
         for (var k = 1; k <= returnTicks; k++)
         {
             var pose = rig.Tick(Fine, P, RigKit.OpponentX, RigKit.Wide);
             var u = (double)k / returnTicks;
-            Assert.Equal(peak * (1 - u) * (1 - u), Push(pose), 9);
+            Assert.Equal(peak * (1 - (u * u * (3 - (2 * u)))), Push(pose), 9);
             Assert.True(Push(pose) <= previous + 1e-12, "the push-in grew during the return");
             previous = Push(pose);
         }
@@ -54,12 +63,12 @@ public class CameraPunchInTests
     }
 
     [Fact]
-    public void The_half_way_point_of_the_return_is_a_quarter_of_the_peak()
+    public void The_half_way_point_of_the_return_is_half_the_peak()
     {
         var rig = Settled();
         rig.RegisterContact(ContactKind.Cross);
-        RigKit.Run(rig, T.PunchIn.AttackSeconds + (T.PunchIn.ReturnSeconds / 2), P, RigKit.OpponentX, dt: Fine);
-        Assert.Equal(T.PunchIn.CrossM * 0.25, Push(rig.Pose), 9);
+        RigKit.Run(rig, T.PunchIn.AttackSeconds + T.PunchIn.HoldSeconds + (T.PunchIn.ReturnSeconds / 2), P, RigKit.OpponentX, dt: Fine);
+        Assert.Equal(T.PunchIn.CrossM * 0.5, Push(rig.Pose), 9);
     }
 
     [Fact]
@@ -99,7 +108,7 @@ public class CameraPunchInTests
         var rig = Settled();
         rig.RegisterContact(ContactKind.Jab);
         Assert.Equal(Base, rig.Pose.Distance); // nothing happens until the render tick consumes it
-        RigKit.Run(rig, T.PunchIn.AttackSeconds + T.PunchIn.ReturnSeconds + 0.05, P, RigKit.OpponentX, dt: Fine);
+        RigKit.Run(rig, T.PunchIn.AttackSeconds + T.PunchIn.HoldSeconds + T.PunchIn.ReturnSeconds + 0.05, P, RigKit.OpponentX, dt: Fine);
         var max = 0.0;
         rig.RegisterContact(ContactKind.Jab);
         for (var k = 0; k < 100; k++)
@@ -152,7 +161,8 @@ public class CameraPunchInTests
         rig.Tick(Fine, P, RigKit.OpponentX, RigKit.Wide);
         rig.Tick(Fine, P, RigKit.OpponentX, RigKit.Wide);
         var now = Push(rig.Pose);
-        Assert.Equal(T.PunchIn.JabM / 2, now, 9);
+        var s = 2.0 / RigKit.Ticks(T.PunchIn.AttackSeconds, Fine);
+        Assert.Equal(T.PunchIn.JabM * s * s * (3 - (2 * s)), now, 9);
         rig.RegisterContact(ContactKind.Cross);
         var max = 0.0;
         for (var k = 0; k < 20; k++)
@@ -230,7 +240,7 @@ public class CameraPunchInTests
             Assert.Equal(0.0, a.YawDeg);
             Assert.Equal(0.0, a.RollDeg);
             Assert.True(a.Distance <= b.Distance + 1e-12);
-            if ((k - lastContact) * RigKit.Dt >= T.PunchIn.AttackSeconds + T.PunchIn.ReturnSeconds + RigKit.Dt)
+            if ((k - lastContact) * RigKit.Dt >= T.PunchIn.AttackSeconds + T.PunchIn.HoldSeconds + T.PunchIn.ReturnSeconds + RigKit.Dt)
             {
                 Assert.Equal(b, a);
             }
