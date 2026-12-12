@@ -1,2 +1,3 @@
 - 2026-12-12 intake: route table (new combat mechanic), full roles, opus designer (rule a), G1 pending
 - 2026-12-12 game-designer: DONE — spec draft docs/specs/ai-opponent.md + data/balance/ai-opponent.json; estimate 450-560 prod lines (over ~400): proposes 2-step split; Q1-Q4 for client; 6 boxing claims to verify
+- 2026-12-12 boxing-consultant: DONE — work/35/boxing-review.md; 2 OK, 2 CHANGE (slip-side wording, S3 'slip' cite), 5 ABSTRACTION; backing off with guard down contradicts taught return-to-guard; S19 added
