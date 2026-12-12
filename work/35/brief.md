@@ -19,3 +19,4 @@ No external assets. Pure logic in src/Core with xUnit tests; Godot nodes are thi
 ## G1/G2 decisions (2026-12-12)
 - G1 OK. G2 OK on docs/specs/ai-opponent.md; client answers: Q1 two PRs, Q2 try the 0.25 s tell at playtest first (no wind-up now), Q3 blocked glove passing through is OK, Q4 forgiving defaults OK.
 - This task (#35) ships STEP 1 only (opponent attacks; player can block/slip/get hit; Recover guard-up gives Blocked). Step 2 (AI Defend, Slipped, Measure/Defend guards) goes to a follow-up issue.
+- G1 re-check (2026-12-12): diff over ~400 lines, 3 systems; client approved one PR.
