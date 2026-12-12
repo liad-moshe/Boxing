@@ -1,3 +1,0 @@
-- 2026-12-12 playtest-feedback: PR #37 item 1 (stutter on AI interaction), fix on this branch, client OK
-- 2026-12-12 developer (stutter fix): DONE — cause: head-reach query (0.01 m scan of ~100 contact plans) run up to 3x per tick by the CPU brain, 60-75 ms/tick; fix: bisect + hint + at most once per tick; results unchanged; 1469 tests pass, smoke PASS (ai section 26.2s -> 10.6s). Release/real-window timing not measured
-- 2026-12-12 qa (stutter fix): PASS — 0 defects; 1475 tests, smoke PASS, ai section 10.6 s; reference-scan equivalence and brain equivalence checked; note ~5 ms/tick Debug cost when CPU in reach; tool auto-backgrounded QA's long commands after 180 s
