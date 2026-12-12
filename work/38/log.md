@@ -2,3 +2,4 @@
 - 2026-12-13 G1: client approved route (refactor: developer, qa; kb if needed)
 - 2026-12-13 developer: DONE — chose godot --fixed-fps 60 (smoke 222 s -> ~15 s, same 13,324 frames and per-section frames, 5/5 PASS); agent hang NOT reproduced (likely 180 s auto-background + leftover dotnet build servers); code change is a comment only; governance-proposal.md written
 - 2026-12-13 qa: PASS — 3x fixed-fps smoke 16/15/15 s, 1 baseline 222.4 s, identical 13,324 frames and per-section counts; gap: release.yml has the same smoke command, added to the governance proposal (2b)
+- 2026-12-13 kb-keeper: DONE — no change needed (no KB row states how the smoke runs, its duration or frames)
