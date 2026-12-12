@@ -35,3 +35,13 @@ G1 (route) · G2 (spec) · G3 (playtest, client-approval deployment) · G4 (clie
   tests/Core.Tests, docs/kb.
 - Re-classify and re-ask G1 if the diff exceeds ~400 lines or more than 3 systems. The old attempt was
   about 3000 lines, so expect the designer to scope this into steps.
+
+## G2 decision (2026-12-13)
+Spec OK, defaults. C1 four PRs (1a, 1b, 2, 3), 1a first; C2 no marker (0.3 s tell only); C3 fixed seed;
+C4 guard blocks all head punches and no body punches; C5 build X1 later as step 4 (recommended); C6 no
+camera push on a CPU hit.
+**Scope of THIS task/PR: step 1a only** (the opponent moves: bout, mirrored coordinates, seeded RNG,
+ai-opponent.json, one range query per tick, walk-in/stalk, opponent adapter). Steps 1b, 2, 3 (and X1) are
+separate follow-up PRs on the same issue #35, each with its own branch, G3 and G4; the Producer will
+propose them after this one ships. Re-classify and re-ask G1 if the diff passes ~400 lines; if so, cut
+AC10's smoke timing first, then AC14's 10000-draw test.

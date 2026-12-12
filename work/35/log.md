@@ -3,3 +3,4 @@
 - 2026-12-13 game-designer: DONE — docs/specs/ai-opponent.md draft + data/balance/ai-opponent.json; steps 1a,1b,2,3 (+X1 step 4); open questions C1-C6; escalate boxing claims B1-B7 to boxing-consultant
 - 2026-12-13 boxing-consultant: DONE (partly) — review in work/35/boxing-review.md, sources S19/S20, defence-and-distance.md; spec not amended (path guard), 4 edits handed to game-designer
 - 2026-12-13 game-designer: DONE — applied boxing amendments (edits 1-3) to spec, Goal wording fixed; spec still DRAFT, awaiting G2
+- 2026-12-13 G2: approved by client, defaults C1-C6; scope this PR = step 1a
