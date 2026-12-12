@@ -359,4 +359,41 @@ public class QaAiOpponentTests
         _output.WriteLine(string.Join("\n", orphans.Take(10)));
         Assert.Empty(orphans);
     }
+
+    // ---------- Re-run probes (DEFECT-1 fix): CPU side and no double resolution ----------
+
+    [Fact]
+    public void EveryReportedCpuContactHasAnOutcomeAndEachPunchReportsContactOnce()
+    {
+        var orphans = new List<string>();
+        foreach (var axis in new[] { -1, 0, 1 })
+        {
+            var bout = NewBout(new ScriptedRandom(Jab, Head, Low, Low, Low) { Fallback = 0.37 });
+            var contactsThisPunch = 0;
+            for (var t = 1; t <= 1500; t++)
+            {
+                bout.Tick(new FighterInput(MoveAxis: t % 90 < 45 ? axis : -axis));
+                if (!MoveSet.IsPunch(bout.Opponent.State))
+                {
+                    contactsThisPunch = 0;
+                }
+
+                if (bout.Opponent.Contact != ContactKind.None)
+                {
+                    contactsThisPunch++;
+                    if (bout.OpponentOutcome is null)
+                    {
+                        orphans.Add($"axis {axis} tick {t}: CPU contact without outcome");
+                    }
+
+                    if (contactsThisPunch > 1)
+                    {
+                        orphans.Add($"axis {axis} tick {t}: CPU contact twice in one punch");
+                    }
+                }
+            }
+        }
+
+        Assert.Empty(orphans);
+    }
 }

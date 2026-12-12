@@ -7,3 +7,4 @@
 - 2026-12-12 G1 re-check: client chose keep one PR (diff ~660 gross lines, 3 systems)
 - 2026-12-12 qa: FAIL (1st) — DEFECT-1 (AC23 regression): Contact reported on any Active tick in reach but Bout resolves outcome only on first Active tick; CPU walking into reach mid-punch gives null outcome, no push-in/reaction, empty label. QA test QaAiOpponentTests added
 - 2026-12-12 developer (fix 1): DONE — Bout.Tick resolves outcome on first Active tick and on any tick Contact is reported; 1465 tests pass, smoke PASS; QA re-run pending
+- 2026-12-12 qa (re-run): PASS — 0 defects; 1465+ tests, smoke PASS, drift scan clean; note: CPU punch that misses first then connects shows two texts (Missed then result)

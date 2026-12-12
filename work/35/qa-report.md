@@ -53,3 +53,34 @@ VERDICT: FAIL (1 defect). First FAIL on this task.
 3. Counter right after its attack, while it backs off and before its gloves rise: your `Contact: Jab` text, camera push-in and its rock-back appear. Too late (gloves up): `Blocked: Jab`, no reaction. Also try jabbing just as it walks into range: the text must read `Contact: ...` or nothing, never a bare `: Jab` (DEFECT-1). Both boxers stay on screen the whole time.
 4. Play a minute in each stance and against both boxers: its jab uses its front glove, its cross its back glove (mirrored for southpaw); its glove stops on your head or body (through-the-guard on a block is accepted). Escape then New Game starts fresh with the opponent back at its start. It should feel beatable: no long flurries, always a window to hit back.
 5. Press nothing for 3 minutes and then guard for 3 minutes: it keeps attacking about every 2 to 3 seconds (roughly 12 to 36 punches a minute) and never gets stuck or stops attacking.
+
+---
+
+# Re-run after the DEFECT-1 fix (commit 302b208, Bout.Tick change)
+
+VERDICT: PASS (0 defects). The earlier FAIL is now closed; this was the first FAIL, so no opus escalation.
+
+## DEFECT-1
+- Fix in src/Core/Bout.cs: the outcome is resolved on the first Active tick, and again on any tick where `Contact != None` (the single tick the fighter reports Contact, guarded by `_contactReported`).
+- `QaAiOpponentTests.EveryReportedPlayerContactHasAnOutcome` (the repro) now passes. The AI-off twin still passes, so AI-off behaviour is unchanged.
+- New regression probe (added to tests/Core.Tests/QaAiOpponentTests.cs): `EveryReportedCpuContactHasAnOutcomeAndEachPunchReportsContactOnce`. The player walks toward and away from the CPU for 1500 ticks on 3 axis patterns. Every CPU Contact has an outcome, and no punch reports Contact twice. It passes.
+- Double-resolve review: Contact is reported at most once per punch, so a punch resolves at most twice (first Active tick, then the Contact tick if later). The first-tick resolution is Missed in that case, then Landed/Blocked/Slipped on the Contact tick. A CPU outcome is not overwritten within the same tick. Side effect to know about: a CPU punch that first misses then connects shows two texts (Missed, then the real result). That is the intended result of the fix, not a defect.
+
+## Commands
+| # | Command | Result |
+|---|---|---|
+| 1 | `dotnet build Boxing.sln -warnaserror` | exit 0, 0 Warning(s), 0 Error(s) |
+| 2 | `dotnet test tests/Core.Tests` | Failed 0, Passed 1465, Skipped 1 (before adding the new probe); `QaAiOpponentTests` re-run after adding it: 25 of 25 pass |
+| 3 | `godot --headless --path . --build-solutions --quit` | exit 0 |
+| 4 | `godot --headless --path . res://game/scenes/smoke/Smoke.tscn` | exit 0, `SMOKE: PASS` present, no `ERROR` / `SCRIPT ERROR` / `Unhandled exception` |
+
+## Other checks
+- API-drift scan on added lines of changed .cs: no hits.
+- No external assets added (no image, model, font or audio file in the diff).
+- KB: unchanged since the first run (no docs/kb edits in this fix); kb-keeper for #35 is still to run.
+- All acceptance criteria rows from the first run stand; AC23 is now a clean PASS. AC18, AC19, AC27, AC28 are step 2, out of scope.
+
+## Playtest checklist
+Unchanged from the first run (items 1 to 5 above). Item 3 now reads: jabbing just as the CPU walks into range gives `Contact: ...` with the push-in and rock-back, or nothing, never a bare `: Jab`.
+
+FINAL: PASS
