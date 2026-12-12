@@ -16,3 +16,6 @@ G1 (route), G2 (spec), G3, G4
 - game-designer · opus · rule (a) · 2026-12-12
 ## Constraints
 No external assets. Pure logic in src/Core with xUnit tests; Godot nodes are thin adapters. Forgiving by default (docs/vision.md). Files likely touched: src/Core, game/scripts (OpponentController, FightController), data/balance, docs/specs, docs/kb. Re-classify if the diff exceeds ~400 lines or touches more than 3 systems.
+## G1/G2 decisions (2026-12-12)
+- G1 OK. G2 OK on docs/specs/ai-opponent.md; client answers: Q1 two PRs, Q2 try the 0.25 s tell at playtest first (no wind-up now), Q3 blocked glove passing through is OK, Q4 forgiving defaults OK.
+- This task (#35) ships STEP 1 only (opponent attacks; player can block/slip/get hit; Recover guard-up gives Blocked). Step 2 (AI Defend, Slipped, Measure/Defend guards) goes to a follow-up issue.
