@@ -24,6 +24,7 @@ public sealed class AttackLook
     private int _ticksSinceContact = -1;
     private BodySide _squashSide;
     private Vector3 _upperOffset;
+    private readonly System.Collections.Generic.Dictionary<FighterState, double> _lastLimit = new();
 
     /// <param name="struck">The struck boxer's upper body as posed on its last tick.</param>
     /// <param name="facing">+1 if the attacker faces +X, -1 if -X.</param>
@@ -109,6 +110,15 @@ public sealed class AttackLook
     /// <summary>The root gap up to which a Head punch of this kind can touch the struck boxer's head right now (head-body-punches.md Design 3a; smoke and tests).</summary>
     public double HeadReachLimit(FighterState move)
     {
+        // Asked every tick by the CPU brain: last tick's answer for this move makes it two plans instead of a scan (the result is the same).
+        _lastLimit.TryGetValue(move, out var near);
+        var limit = ComputeHeadReachLimit(move, near == 0 ? null : near);
+        _lastLimit[move] = limit;
+        return limit;
+    }
+
+    private double ComputeHeadReachLimit(FighterState move, double? near)
+    {
         var yaw = PoseBlend.FullTurnDeg(move, _moves.Visual, _stance);
         var side = StanceRules.PunchSide(move, _stance);
         return _contact.HeadReachLimit(
@@ -117,7 +127,8 @@ public sealed class AttackLook
             new UpperState(yaw, new Vec3(_upperOffset.X, _upperOffset.Y, _upperOffset.Z)),
             _moves.MinSeparationM,
             _moves.Get(move).ReachM,
-            HookStyleOf(move, side, 0.0));
+            HookStyleOf(move, side, 0.0),
+            near);
     }
 
     /// <summary>

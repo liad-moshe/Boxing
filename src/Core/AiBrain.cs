@@ -42,6 +42,7 @@ public sealed class AiBrain
     private int _backOff;
     private int _recoverTicks;
     private int _stage;
+    private double? _attackGap;
 
     public AiBrain(AiTuning tuning, MoveSet moves, IRandomSource random, Func<FighterState, double, double>? headReachLimit = null)
     {
@@ -70,6 +71,7 @@ public sealed class AiBrain
         }
 
         var gap = own.WorldX - seen.X;
+        _attackGap = null;
         if (State == AiState.Start)
         {
             if (_count < _t.IdleFrames)
@@ -86,7 +88,7 @@ public sealed class AiBrain
             EnterApproach();
         }
 
-        if (State == AiState.Approach && gap <= AttackGap(gap))
+        if (State == AiState.Approach && gap <= MaxAttackGap() && gap <= AttackGap(gap))
         {
             State = AiState.Measure;
             _count = 0;
@@ -94,7 +96,7 @@ public sealed class AiBrain
         }
 
         var inTell = State == AiState.Measure && _count >= _wait - _t.TellFrames;
-        if (State == AiState.Measure && !inTell && gap > AttackGap(gap) + _t.RangeSlackM)
+        if (State == AiState.Measure && !inTell && (gap > MaxAttackGap() + _t.RangeSlackM || gap > AttackGap(gap) + _t.RangeSlackM))
         {
             State = AiState.Approach;
         }
@@ -151,6 +153,7 @@ public sealed class AiBrain
         var pick = _random.Next() * sum;
         Plan = pick < _t.JabWeight ? AiPlan.Jab : pick < _t.JabWeight + _t.CrossWeight ? AiPlan.Cross : AiPlan.OneTwo;
         PlanBody = _random.Next() < _t.BodyChance;
+        _attackGap = null;
         _count = 0;
     }
 
@@ -162,9 +165,20 @@ public sealed class AiBrain
         _count = 0;
     }
 
-    /// <summary>The gap at which the plan's first punch is thrown: its reach (for a head punch no more than the head-reach limit) minus approach.insideReachM.</summary>
+    /// <summary>The largest gap the plan's first punch can be thrown from (its reach minus approach.insideReachM): the attack gap is never more, so a far gap needs no head-reach query.</summary>
+    private double MaxAttackGap() => _moves.Get(Plan == AiPlan.Cross ? FighterState.Cross : FighterState.Jab).ReachM - _t.InsideReachM;
+
+    /// <summary>
+    /// The gap at which the plan's first punch is thrown: its reach (for a head punch no more than the head-reach limit) minus approach.insideReachM.
+    /// The head-reach query is costly, so it is asked at most once per tick (the plan does not change inside one tick after the Approach entry).
+    /// </summary>
     private double AttackGap(double perceivedGap)
     {
+        if (_attackGap is { } known)
+        {
+            return known;
+        }
+
         var punch = Plan == AiPlan.Cross ? FighterState.Cross : FighterState.Jab;
         var reach = _moves.Get(punch).ReachM;
         if (!PlanBody && _headReachLimit is not null)
@@ -172,7 +186,8 @@ public sealed class AiBrain
             reach = Math.Min(reach, _headReachLimit(punch, perceivedGap));
         }
 
-        return reach - _t.InsideReachM;
+        _attackGap = reach - _t.InsideReachM;
+        return _attackGap.Value;
     }
 
     private int Draw(int min, int max) => Math.Min(max, min + (int)(_random.Next() * (max - min + 1)));

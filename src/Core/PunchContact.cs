@@ -277,23 +277,55 @@ public sealed class PunchContact
     /// <summary>
     /// The head reach of docs/specs/head-body-punches.md Design 3a: scanning the root gap from <paramref name="minSeparationM"/> upward in 0.01 m steps
     /// to <paramref name="reachM"/>, the last gap before the first gap where the Head plan is capped (cannot touch; planned with the bent-arm cap when <paramref name="hook"/> is given); <paramref name="reachM"/> if none
-    /// is capped; below <paramref name="minSeparationM"/> if even the closest gap is capped. A head punch lands only up to this gap.
+    /// is capped; below <paramref name="minSeparationM"/> if even the closest gap is capped. A head punch lands only up to this gap. <paramref name="near"/> is an optional guess (the
+    /// last answer): it only makes a right guess cheap and never changes the result.
     /// </summary>
-    public double HeadReachLimit(ArmRest arm, StruckPose struck, UpperState upper, double minSeparationM, double reachM, HookStyle? hook = null)
+    public double HeadReachLimit(ArmRest arm, StruckPose struck, UpperState upper, double minSeparationM, double reachM, HookStyle? hook = null, double? near = null)
     {
-        var last = minSeparationM - 0.01;
-        for (var cm = (int)Math.Round(minSeparationM * 100); cm <= (int)Math.Round(reachM * 100); cm++)
+        // The plan is capped from some gap upward (a larger gap only asks the glove for more travel), so the first capped gap is found by bisection
+        // (issue #35 stutter fix: the old 0.01 m scan planned up to ~100 gaps per call and the CPU asked every tick). Tests pin it to the plain scan.
+        var low = (int)Math.Round(minSeparationM * 100);
+        var high = (int)Math.Round(reachM * 100);
+        if (low > high)
         {
-            var gap = cm / 100.0;
-            if (Plan(arm, gap, struck, upper, PunchTarget.Head, hook).Capped)
-            {
-                return last;
-            }
-
-            last = gap;
+            return reachM;
         }
 
-        return reachM;
+        bool Capped(int cm) => Plan(arm, cm / 100.0, struck, upper, PunchTarget.Head, hook).Capped;
+        // A caller that asks every tick passes last tick's answer: the limit hardly moves, so two plans confirm it (the last uncapped gap and the next one capped).
+        if (near is { } hint)
+        {
+            var nearCm = (int)Math.Round(hint * 100);
+            if (nearCm >= low && nearCm <= high && !Capped(nearCm) && (nearCm == high || Capped(nearCm + 1)))
+            {
+                return nearCm == high ? reachM : nearCm / 100.0;
+            }
+        }
+
+        if (Capped(low))
+        {
+            return minSeparationM - 0.01;
+        }
+
+        if (!Capped(high))
+        {
+            return reachM;
+        }
+
+        while (high - low > 1)
+        {
+            var mid = (low + high) / 2;
+            if (Capped(mid))
+            {
+                high = mid;
+            }
+            else
+            {
+                low = mid;
+            }
+        }
+
+        return low / 100.0;
     }
 
     /// <summary>
