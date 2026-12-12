@@ -1,1 +1,2 @@
 - 2026-12-12 intake: route table (new combat mechanic), full roles, opus designer (rule a), G1 pending
+- 2026-12-12 game-designer: DONE — spec draft docs/specs/ai-opponent.md + data/balance/ai-opponent.json; estimate 450-560 prod lines (over ~400): proposes 2-step split; Q1-Q4 for client; 6 boxing claims to verify
