@@ -1,4 +1,0 @@
-- 2026-12-12 intake: issue #31, bug route (developer, qa), based on main; client asked to do it in this session
-- 2026-12-12 developer: DONE — root cause: camera ticked by wall-clock render frames in headless smoke (hitches up to 0.15 s vs 0.04 s jab ramp); fix: static FightCamera.PhysicsDriven set by Smoke, camera ticks from _PhysicsProcess; body-key camera tolerance 0.05 -> 1e-3; new CameraFrameTimeTests; build 0 warn, 1040 tests, smoke 3/3 PASS 12844 frames 215 s
-- 2026-12-12 qa: PASS — 0 defects; 1040 tests pass/1 skip, build 0 warn, build-solutions 0, smoke 5/5 PASS (12844 frames, 215 s each); notes: RoundClock still render-time (low risk), Aspect() resize timing pre-existing
-- 2026-12-12 kb-keeper: DONE — feature-map camera row notes PhysicsDriven; no input/ui change
