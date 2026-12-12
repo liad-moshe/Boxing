@@ -1,6 +1,6 @@
 # Spec: AI opponent that fights back
 
-Status: DRAFT   Issue: #35
+Status: APPROVED (G2, 2026-12-13)   Issue: #35
 
 Builds on docs/specs/player-controls.md (#10/#12), punch-contact.md (#21), head-body-punches.md (#24), boxer-footwork.md (#14) and punch-variety-and-pace.md (#27). It replaces the "idle opponent" of those specs; the amendments are listed at the end and are applied after G2. The earlier attempt (branch task/35-ai-opponent-fighting, PR #37) is not used.
 
@@ -211,12 +211,12 @@ None is built unless the client accepts it.
 
 ## QUESTIONS
 **For the client (through the Producer):**
-- C1. (Steps) Ship in four PRs, each with a short playtest: **1a the opponent walks in and keeps distance**, **1b it attacks**, **2 your guard and slips work against it**, **3 it defends**? Recommended: 1a first. Alternative: merge 1a and 1b into one larger PR.
-- C2. (Tell) Before every attack the CPU stops and holds still for 0.3 s (`attack.tellFrames`), then throws. Enough warning, or also a visible marker (extra X2)?
-- C3. (Seed) The CPU's choices come from a fixed seed, so the same play gives the same fight every time (good for testing and learning). Keep, or pick a new seed for every New Game (still deterministic within a fight)?
-- C4. (Guard rule) A held guard blocks every **head** punch and **no body** punch, so a guarding CPU can be beaten by going to the body (L). OK? Alternative: the guard also blocks body straights (closer to real elbows covering the ribs, but then the guard has no counter until hooks are used).
-- C5. (Glove look) Build extra X1 (the CPU's glove stops on your body instead of overlapping it when you stand very close) as step 4 of this issue? Recommended: yes, after step 3.
-- C6. (Camera) Should a CPU hit also push the camera in a little (extra X3)? Default: no.
+- C1. (Steps) Ship in four PRs, each with a short playtest: **1a the opponent walks in and keeps distance**, **1b it attacks**, **2 your guard and slips work against it**, **3 it defends**? Recommended: 1a first. Alternative: merge 1a and 1b into one larger PR. Answered 2026-12-13: four PRs (1a, 1b, 2, 3), 1a first.
+- C2. (Tell) Before every attack the CPU stops and holds still for 0.3 s (`attack.tellFrames`), then throws. Enough warning, or also a visible marker (extra X2)? Answered 2026-12-13: no marker, the 0.3 s tell only.
+- C3. (Seed) The CPU's choices come from a fixed seed, so the same play gives the same fight every time (good for testing and learning). Keep, or pick a new seed for every New Game (still deterministic within a fight)? Answered 2026-12-13: keep the fixed seed.
+- C4. (Guard rule) A held guard blocks every **head** punch and **no body** punch, so a guarding CPU can be beaten by going to the body (L). OK? Alternative: the guard also blocks body straights (closer to real elbows covering the ribs, but then the guard has no counter until hooks are used). Answered 2026-12-13: the guard blocks all head punches and no body punches.
+- C5. (Glove look) Build extra X1 (the CPU's glove stops on your body instead of overlapping it when you stand very close) as step 4 of this issue? Recommended: yes, after step 3. Answered 2026-12-13: yes, build X1 as step 4 after step 3.
+- C6. (Camera) Should a CPU hit also push the camera in a little (extra X3)? Default: no. Answered 2026-12-13: no camera push on a CPU hit.
 
 **For boxing-consultant:** done 2026-12-13, see Boxing notes and work/35/boxing-review.md.
 **For the Producer (size):** four systems in total (see "Size and order of work"); each step stays within three. If 1a or 1b alone passes about 400 diff lines, cut first: AC10's smoke timing (keep the Core budget), then AC14's 10000-draw distribution test (keep the pinned draws).
