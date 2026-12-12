@@ -1,0 +1,1 @@
+- 2026-12-12 intake: issue #31, bug route (developer, qa), based on main; client asked to do it in this session
