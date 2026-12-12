@@ -20,22 +20,26 @@ public sealed class ContactBanner
 
     public string Text => IsVisible ? _text : string.Empty;
 
-    public void Show(ContactKind kind)
+    /// <summary>The punch's display name ("Jab", "Lead Hook", ...), as in "Contact: Jab".</summary>
+    public static string Name(ContactKind kind) => kind switch
+    {
+        ContactKind.Jab => "Jab",
+        ContactKind.LeadHook => "Lead Hook",
+        ContactKind.RearHook => "Rear Hook",
+        ContactKind.LeadUppercut => "Lead Uppercut",
+        ContactKind.RearUppercut => "Rear Uppercut",
+        _ => "Cross",
+    };
+
+    /// <summary>Shows "&lt;label&gt;: &lt;punch&gt;" ("Contact: Jab" by default; "Blocked: Jab" for a stopped punch).</summary>
+    public void Show(ContactKind kind, string label = "Contact")
     {
         if (kind == ContactKind.None)
         {
             return;
         }
 
-        ShowText(kind switch
-        {
-            ContactKind.Jab => "Contact: Jab",
-            ContactKind.LeadHook => "Contact: Lead Hook",
-            ContactKind.RearHook => "Contact: Rear Hook",
-            ContactKind.LeadUppercut => "Contact: Lead Uppercut",
-            ContactKind.RearUppercut => "Contact: Rear Uppercut",
-            _ => "Contact: Cross",
-        });
+        ShowText($"{label}: {Name(kind)}");
     }
 
     /// <summary>Shows any text for the configured ticks (the "Combo: ..." label of issue #27 reuses this class); a newer text replaces it and restarts the timer.</summary>

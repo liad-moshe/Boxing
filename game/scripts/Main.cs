@@ -56,15 +56,20 @@ public partial class Main : Node3D
         playerRoot.Position = new Vector3((float)roster.PlayerX, 0f, 0f);
         GetNode<Node3D>("OpponentFighter").Position = new Vector3((float)roster.OpponentX, 0f, 0f);
 
-        // The idle opponent only bounces in place (footwork animation) and shows the hit reaction of a landed punch (issue #21).
+        // The opponent bounces (footwork animation), shows the hit reaction of a landed punch (issue #21) and, with the AI on, walks and punches (issue #35).
         var footwork = GameSession.Footwork;
         var hitReaction = GameSession.HitReaction;
         var opponentController = new OpponentController { Name = "OpponentFootwork" };
         opponentController.Setup(GetNode<Node3D>("OpponentFighter"), opponent, roster, moves, footwork, opponentStance, hitReaction);
 
+        // The bout ticks both fighters (issue #35): with the AI switch on the opponent walks and punches, off it stands as before. A new ring is a new bout and brain.
+        var ai = AiSwitch.Enabled ? GameSession.Ai : null;
+        var bout = new Bout(moves, roster.PlayerX, roster.OpponentX, ai, ai is null ? null : new SeededRandom(AiSwitch.Seed ?? (int)Time.GetTicksUsec()), (move, _) => opponentController.HeadReachLimit(move));
+
         // The ring is the fight: the player's boxer is controllable from the first physics tick.
         var fight = new FightController { Name = "Fight" };
-        fight.Setup(playerRoot, player, roster, moves, playerStance, footwork, opponent, hitReaction, opponentController);
+        fight.Setup(playerRoot, player, roster, moves, playerStance, footwork, opponent, hitReaction, opponentController, bout, GameSession.Ai.CpuTextFrames);
+        opponentController.Bind(bout, player, hitReaction, fight);
         AddChild(fight);
 
         // Side-on camera, like a classic fighting game (client decision, docs/vision.md): opens on the whole ring, dollies in, then follows the player.

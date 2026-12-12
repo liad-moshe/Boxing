@@ -35,7 +35,6 @@ public sealed class PlayerFighter
     private const double ReachEpsilon = 1e-9;
 
     private readonly MoveSet _moves;
-    private readonly double _maxX;
     private readonly List<ChainPunch> _chain = new();
     private int _moveTick;
     private int _tickNumber;
@@ -56,10 +55,9 @@ public sealed class PlayerFighter
     {
         _moves = moves;
         OpponentX = opponentX;
-        _maxX = opponentX - moves.MinSeparationM;
-        if (startX < moves.MinX || startX > _maxX)
+        if (startX < moves.MinX || startX > MaxX)
         {
-            throw new ArgumentOutOfRangeException(nameof(startX), startX, $"Start X must be between {moves.MinX} and {_maxX}.");
+            throw new ArgumentOutOfRangeException(nameof(startX), startX, $"Start X must be between {moves.MinX} and {MaxX}.");
         }
 
         X = startX;
@@ -108,8 +106,10 @@ public sealed class PlayerFighter
 
     public double X { get; private set; }
 
-    /// <summary>Fixed opponent position; never changes.</summary>
-    public double OpponentX { get; }
+    /// <summary>The opponent's position along this fighter's own forward axis. Fixed unless a <c>Bout</c> moves it (before each tick); the forward bound is recomputed from it every tick.</summary>
+    public double OpponentX { get; set; }
+
+    private double MaxX => OpponentX - _moves.MinSeparationM;
 
     public bool IsBlocking => State == FighterState.Guarding;
 
@@ -224,7 +224,7 @@ public sealed class PlayerFighter
             X += step;
         }
 
-        X = Math.Min(Math.Max(X, _moves.MinX), _maxX);
+        X = Math.Min(Math.Max(X, _moves.MinX), MaxX);
 
         // (5) Contact: first Active tick of a punch whose reach covers the gap. The combo name comes on that same tick, landed or not.
         if (MoveSet.IsPunch(State) && Phase == MovePhase.Active)

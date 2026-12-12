@@ -16,11 +16,14 @@ public static class GameSession
 
     public const string HitReactionPath = "res://data/balance/hit-reaction.json";
 
+    public const string AiPath = "res://data/balance/ai-opponent.json";
+
     private static FighterRoster? _roster;
     private static MoveSet? _moves;
     private static FootworkTuning? _footwork;
     private static CameraTuning? _camera;
     private static HitReactionTuning? _hitReaction;
+    private static AiTuning? _ai;
 
     public static string? PlayerId { get; set; }
 
@@ -45,6 +48,9 @@ public static class GameSession
 
     /// <summary>The landed-punch contact and hit-reaction tuning, loaded once (animation only; changes no rule).</summary>
     public static HitReactionTuning HitReaction => _hitReaction ??= HitReactionTuning.Parse(FileAccess.GetFileAsString(HitReactionPath));
+
+    /// <summary>The AI opponent's tuning, loaded once.</summary>
+    public static AiTuning Ai => _ai ??= AiTuning.Parse(FileAccess.GetFileAsString(AiPath));
 
     public static void Clear()
     {

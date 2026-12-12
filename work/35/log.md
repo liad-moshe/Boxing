@@ -3,3 +3,4 @@
 - 2026-12-12 boxing-consultant: DONE — work/35/boxing-review.md; 2 OK, 2 CHANGE (slip-side wording, S3 'slip' cite), 5 ABSTRACTION; backing off with guard down contradicts taught return-to-guard; S19 added
 - 2026-12-12 game-designer (amend): DONE — spec applies boxing review; Recover now returns to guard after a timed counter window; step 1 est 340-410 lines, step 2 110-160; G2 pending
 - 2026-12-12 G2: client approved spec; two PRs (#35 = step 1 only, step 2 in follow-up issue); Q2-Q4 accepted
+- 2026-12-12 developer: DONE — step 1 built; build/test (1441 pass)/smoke PASS; diff ~660 gross (~450 non-comment) lines over ~400 trigger, 3 systems as spec named; G1 re-ask pending

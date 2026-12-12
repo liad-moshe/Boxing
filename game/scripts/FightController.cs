@@ -7,7 +7,7 @@ namespace Boxing.Game;
 /// <summary>
 /// Thin adapter for the playable fight: once per physics tick it reads the fight keys, calls
 /// <see cref="PlayerFighter.Tick"/> in Boxing.Core, moves the player's root along X, poses the boxer and
-/// shows the contact text and controls hint. All rules live in Boxing.Core. The opponent stays idle.
+/// shows the contact text and controls hint. All rules live in Boxing.Core (the <see cref="Bout" /> ticks both fighters). The opponent is driven by <see cref="OpponentController" />.
 /// </summary>
 public partial class FightController : Node
 {
@@ -28,23 +28,29 @@ public partial class FightController : Node
     private double _lastX;
     private int _tick;
     private bool _footworkShown;
-    private PunchContact _contact = null!;
-    private HitReactionTuning _hit = null!;
-    private OpponentController _opponent = null!;
-    private int _ticksSinceContact = -1;
-    private BodySide _squashSide;
+    private AttackLook _look = null!;
+    private Bout _bout = null!;
+    private HitReaction _reaction = null!;
+    private ContactImpact? _pendingReaction;
+    private float _height;
+    private StruckPose _struck;
+    private ContactBanner _cpuBanner = null!;
+    private Label _cpuLabel = null!;
     private ContactBanner _banner = null!;
     private Label _contactLabel = null!;
     private ContactBanner _comboBanner = null!;
     private Label _comboLabel = null!;
     private Label _hintLabel = null!;
     private Label _aimLabel = null!;
-    private double _attackerHeight;
-    private double _attackerWidth;
-    private Vector3 _upperOffset;
 
-    /// <summary>The player's move state machine from Boxing.Core.</summary>
+    /// <summary>The player's move state machine from Boxing.Core (the bout's player).</summary>
     public PlayerFighter Fighter { get; private set; } = null!;
+
+    /// <summary>The player's upper body as posed on the last physics tick, in its own forward coordinates (what the CPU's glove aims at).</summary>
+    public StruckPose Struck => _struck;
+
+    /// <summary>The hit reaction amounts of the last physics tick (smoke and tests).</summary>
+    public ReactionPose LastReaction { get; private set; }
 
     /// <summary>Raised in the physics tick where a player punch lands (the same tick the "Contact:" text appears). Presentation hooks only.</summary>
     public event Action<ContactKind>? ContactLanded;
@@ -56,13 +62,16 @@ public partial class FightController : Node
     public event Action<ContactImpact>? ImpactLanded;
 
     /// <summary>The contact plan of the last physics tick, or null when the punch is out of reach or the look is off; a short head miss has a (capped) plan too (smoke and tests).</summary>
-    public PunchPlan? LastPlan { get; private set; }
+    public PunchPlan? LastPlan => _look.LastPlan;
 
     /// <summary>The "Contact: ..." label, visible while the banner is.</summary>
     public Label ContactLabel => _contactLabel;
 
     /// <summary>The "Combo: &lt;name&gt;" label (issue #27), directly under the Contact text, visible while the combo banner is.</summary>
     public Label ComboLabel => _comboLabel;
+
+    /// <summary>The "CPU &lt;punch&gt;: &lt;outcome&gt;" label (issue #35), directly under the Combo label, visible while its banner is.</summary>
+    public Label CpuLabel => _cpuLabel;
 
     /// <summary>The controls hint label at the bottom of the screen.</summary>
     public Label HintLabel => _hintLabel;
@@ -74,23 +83,25 @@ public partial class FightController : Node
     public int LastFootworkTick { get; private set; }
 
     /// <summary>Call before adding the node to the tree.</summary>
-    public void Setup(Node3D playerRoot, FighterDef player, FighterRoster roster, MoveSet moves, Stance stance, FootworkTuning footwork, FighterDef opponent, HitReactionTuning hit, OpponentController opponentController)
+    public void Setup(Node3D playerRoot, FighterDef player, FighterRoster roster, MoveSet moves, Stance stance, FootworkTuning footwork, FighterDef opponent, HitReactionTuning hit, OpponentController opponentController, Bout bout, int cpuTextFrames)
     {
         _footwork = new FighterFootwork(playerRoot, player, roster, moves, footwork, stance, 1f);
         _moves = moves;
         _stance = stance;
         _playerRoot = playerRoot;
-        Fighter = new PlayerFighter(moves, roster.PlayerX, roster.OpponentX);
+        _bout = bout;
+        Fighter = bout.Player;
         _lastX = Fighter.X;
         _banner = new ContactBanner(moves.ContactTextFrames);
         _comboBanner = new ContactBanner(moves.ComboLabelFrames);
         _animator = new FighterAnimator(playerRoot, player, roster, moves, 1f, stance);
-        _hit = hit;
-        Fighter.HeadReach = CanReachHead;
-        _opponent = opponentController;
-        _attackerHeight = roster.BaseHeight * player.Look.HeightScale;
-        _attackerWidth = roster.BaseWidth * player.Look.WidthScale;
-        _contact = new PunchContact(hit.Contact, hit.Aim, BodySurface.Build(roster.Body, opponent.Look, roster.BaseHeight, roster.BaseWidth), 1.0, _animator.PivotY);
+        _reaction = new HitReaction(hit.Reaction);
+        _cpuBanner = new ContactBanner(cpuTextFrames);
+        _height = (float)(roster.BaseHeight * player.Look.HeightScale);
+        var contact = new PunchContact(hit.Contact, hit.Aim, BodySurface.Build(roster.Body, opponent.Look, roster.BaseHeight, roster.BaseWidth), 1.0, _animator.PivotY);
+        _look = new AttackLook(Fighter, _animator, contact, moves, stance, _height, roster.BaseWidth * player.Look.WidthScale, hit, () => opponentController.Struck, 1);
+        _look.ImpactLanded += impact => ImpactLanded?.Invoke(impact);
+        Fighter.HeadReach = _look.CanReachHead;
     }
 
     public override void _Ready()
@@ -113,6 +124,12 @@ public partial class FightController : Node
         _comboLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 78);
         _comboLabel.Visible = false;
         hud.AddChild(_comboLabel);
+
+        // Under the Combo text: what the CPU's last punch did (issue #35), the same outlined white style.
+        _cpuLabel = MakeLabel("CpuLabel", string.Empty, 32);
+        _cpuLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 120);
+        _cpuLabel.Visible = false;
+        hud.AddChild(_cpuLabel);
 
         _hintLabel = MakeLabel("ControlsHint", HintText, 20);
         _hintLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide, Control.LayoutPresetMode.Minsize, 16);
@@ -148,7 +165,8 @@ public partial class FightController : Node
 
         _banner.Tick();
         _comboBanner.Tick();
-        Fighter.Tick(input);
+        _cpuBanner.Tick();
+        _bout.Tick(input);
         if (Fighter.ComboName is { } comboName)
         {
             _comboBanner.ShowText($"Combo: {comboName}");
@@ -156,10 +174,32 @@ public partial class FightController : Node
 
         if (Fighter.Contact != ContactKind.None)
         {
-            _banner.Show(Fighter.Contact);
-            GD.Print($"Contact: {Fighter.Contact} (gap {Fighter.OpponentX - Fighter.X:0.00} m)");
-            ContactLanded?.Invoke(Fighter.Contact);
+            // Landed shows "Contact: <punch>" as before; a punch the guard stopped shows "Blocked: <punch>" and nobody reacts (issue #35).
+            var landed = _bout.PlayerOutcome == PunchOutcome.Landed;
+            _banner.Show(Fighter.Contact, landed ? "Contact" : _bout.PlayerOutcome.ToString()!);
+            GD.Print($"Contact: {Fighter.Contact} {_bout.PlayerOutcome} (gap {Fighter.OpponentX - Fighter.X:0.00} m)");
+            if (landed)
+            {
+                ContactLanded?.Invoke(Fighter.Contact);
+            }
         }
+
+        if (_bout.OpponentOutcome is { } cpu)
+        {
+            _cpuBanner.ShowText($"CPU {_bout.Opponent.State}: {cpu}");
+            GD.Print($"CPU {_bout.Opponent.State}: {cpu}");
+        }
+
+        // A CPU punch that Landed on the previous tick reacts now (one tick of latency, as for the opponent); feet, legs and root never move from it.
+        if (_pendingReaction is { } impact)
+        {
+            _reaction.Register(impact.Kind, impact.Part, impact.GloveSide, impact.AttackerFacing);
+            _pendingReaction = null;
+        }
+
+        var hit = _reaction.Step();
+        ReactionPose? reaction = hit.HeadPitchDeg != 0 || hit.HeadYawDeg != 0 || hit.TorsoPitchDeg != 0 || hit.RockBackH != 0 ? hit : null;
+        LastReaction = hit;
 
         // Only X changes; the root's Y and Z stay where the ring put them.
         var position = _playerRoot.Position;
@@ -185,9 +225,9 @@ public partial class FightController : Node
             _footworkShown = false;
         }
 
-        _upperOffset = offset;
-        var (landing, squash, missLift, missDip) = LandedPunchLook(offset, blend);
-        _animator.Apply(blend, offset, lean, landing, null, squash, missLift, Fighter.State, missDip);
+        var (landing, squash, missLift, missDip) = _look.Tick(offset, blend, _bout.PlayerOutcome == PunchOutcome.Landed);
+        _animator.Apply(blend, offset, lean, landing, reaction, squash, missLift, Fighter.State, missDip);
+        _struck = new StruckPose(offset.X - (hit.RockBackH * _height), offset.Y, hit.TorsoPitchDeg, hit.HeadPitchDeg);
 
         _tick++;
 
@@ -195,100 +235,21 @@ public partial class FightController : Node
         _contactLabel.Visible = _banner.IsVisible;
         _comboLabel.Text = _comboBanner.Text;
         _comboLabel.Visible = _comboBanner.IsVisible;
+        _cpuLabel.Text = _cpuBanner.Text;
+        _cpuLabel.Visible = _cpuBanner.IsVisible;
     }
 
-    /// <summary>
-    /// The landed-punch look of this tick (issue #21): while the current punch will land, the plan that stops the glove on the struck boxer as it is
-    /// posed right now (its reaction included) at the player's chosen target (issue #24); from the contact tick, the glove squash. A punch that will
-    /// not land only gets the vertical glove move toward the height it would have aimed at. Nothing when the look is off.
-    /// </summary>
-    private (LandingPunch? Landing, GloveSquashState? Squash, double MissLift, UppercutShape? MissDip) LandedPunchLook(Vector3 offset, PoseBlend blend)
+    /// <summary>Called by the opponent's controller on the tick after a CPU punch landed on the player (not when the look is off).</summary>
+    public void OnCpuImpact(ContactImpact impact)
     {
-        if (!HitReactionSwitch.Enabled)
+        if (HitReactionSwitch.Enabled)
         {
-            LastPlan = null;
-            _ticksSinceContact = -1;
-            return (null, null, 0.0, null);
+            _pendingReaction = impact;
         }
-
-        LandingPunch? landing = null;
-        var missLift = 0.0;
-        UppercutShape? missDip = null;
-        LastPlan = null;
-        if (Fighter.Target is { } target && !Fighter.PunchInReach)
-        {
-            missLift = _contact.MissLiftM(_animator.RestArm(StanceRules.PunchSide(Fighter.State, _stance)), _opponent.Struck, target, _attackerHeight, IsUppercut(Fighter.State));
-            missDip = HookStyleOf(Fighter.State, StanceRules.PunchSide(Fighter.State, _stance), 0.0)?.Up;
-        }
-
-        if (Fighter.PunchInReach)
-        {
-            var side = StanceRules.PunchSide(Fighter.State, _stance);
-            var yaw = PoseBlend.FullTurnDeg(Fighter.State, _moves.Visual, _stance);
-            var hook = HookStyleOf(Fighter.State, side, blend.HookArc);
-            var plan = _contact.Plan(_animator.RestArm(side), Fighter.OpponentX - Fighter.X, _opponent.Struck, new UpperState(yaw, new Vec3(offset.X, offset.Y, offset.Z)), Fighter.Target ?? PunchTarget.Head, hook);
-            hook = hook?.WithPlan(plan);
-            landing = new LandingPunch(_contact, plan, new Clearance(Fighter.OpponentX - Fighter.X, _opponent.Struck), hook);
-            LastPlan = plan;
-            if (Fighter.Contact != ContactKind.None && Fighter.PunchWillLand)
-            {
-                _ticksSinceContact = 0;
-                _squashSide = side;
-                ImpactLanded?.Invoke(new ContactImpact(Fighter.Contact, plan.Part, side, 1));
-            }
-        }
-
-        GloveSquashState? squash = null;
-        if (_ticksSinceContact >= 0)
-        {
-            var c = _hit.Contact;
-            var total = c.SquashAttackFrames + c.SquashHoldFrames + c.SquashReturnFrames;
-            squash = new GloveSquashState(_squashSide, GloveSquash.Scale(c, _ticksSinceContact));
-            _ticksSinceContact = _ticksSinceContact + 1 >= total ? -1 : _ticksSinceContact + 1;
-        }
-
-        return (landing, squash, missLift, missDip);
     }
-
-    /// <summary>
-    /// The head-reach check of docs/specs/head-body-punches.md Design 3a, asked by <see cref="PlayerFighter"/> once on the tick a Head punch starts:
-    /// can the glove still touch the opponent's head at this root gap? Uses the struck boxer's pose of this tick (reaction and bounce included) and the
-    /// upper-body offset of the last tick. A rule, not a look: it is supplied whether or not <see cref="HitReactionSwitch"/> is on.
-    /// </summary>
-    private bool CanReachHead(FighterState move, double gap) => gap <= HeadReachLimit(move) + 1e-9;
 
     /// <summary>The root gap up to which a Head punch of this kind can touch the opponent's head right now (head-body-punches.md Design 3a; smoke and tests).</summary>
-    public double HeadReachLimit(FighterState move)
-    {
-        var yaw = PoseBlend.FullTurnDeg(move, _moves.Visual, _stance);
-        var side = StanceRules.PunchSide(move, _stance);
-        return _contact.HeadReachLimit(
-            _animator.RestArm(side),
-            _opponent.Struck,
-            new UpperState(yaw, new Vec3(_upperOffset.X, _upperOffset.Y, _upperOffset.Z)),
-            _moves.MinSeparationM,
-            _moves.Get(move).ReachM,
-            HookStyleOf(move, side, 0.0));
-    }
-
-    /// <summary>
-    /// The bent-arm shape of the punch for this tick (null for the straights): a hook's cap, elbow hint and outward arc (Design H), or an uppercut's cap, elbow hint below the glove,
-    /// chin aim and dip-and-rise path (Design U; the path only shapes the Startup of the punch being thrown, and the plan's height is added once the plan is solved).
-    /// </summary>
-    private HookStyle? HookStyleOf(FighterState move, BodySide side, double arcShare)
-    {
-        if (IsUppercut(move))
-        {
-            var arm = _animator.RestArm(side);
-            return HookStyle.ForUppercut(_moves.Visual, _attackerHeight, arm.UpperLength, _contact.LegalFloorY(arm, _opponent.Struck), move == Fighter.State && Fighter.Phase == MovePhase.Startup);
-        }
-
-        return move is FighterState.LeadHook or FighterState.RearHook
-            ? HookStyle.For(_moves.Visual, _attackerHeight, _attackerWidth, arcShare, _animator.RestArm(side).UpperLength)
-            : null;
-    }
-
-    private static bool IsUppercut(FighterState move) => move is FighterState.LeadUppercut or FighterState.RearUppercut;
+    public double HeadReachLimit(FighterState move) => _look.HeadReachLimit(move);
 
     private static Label MakeLabel(string name, string text, int fontSize)
     {
