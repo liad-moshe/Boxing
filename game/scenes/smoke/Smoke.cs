@@ -27,6 +27,9 @@ public partial class Smoke : Node
             // The pose checks of player-controls.md compare against the built stance, so they run with footwork off
             // (identical to before issue #14). FootworkScript switches it on for its own checks.
             FootworkSwitch.Enabled = false;
+            // Issue #31: headless render frames follow the wall clock (hitches up to 0.15 s measured), so the camera is stepped by the physics
+            // frames the smoke counts. The checks then measure the same camera every run; the game itself keeps following render time.
+            FightCamera.PhysicsDriven = true;
             // A headless window is tiny and square (64 x 64); the camera checks need a real 16:9 frame (issue #16).
             GetWindow().Size = new Vector2I(1280, 720);
             var scene = GD.Load<PackedScene>(MainScenePath);

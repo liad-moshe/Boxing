@@ -70,8 +70,8 @@ public partial class Smoke
             Expect(runs[0][i].Rules == runs[1][i].Rules, $"the body key changed a rule at sample {i}: '{runs[0][i].Rules}' vs '{runs[1][i].Rules}'");
             for (var k = 0; k < runs[0][i].Camera.Length; k++)
             {
-                // The camera is driven by render-frame time, so two live runs agree only to a small jitter; what it listens to (the contacts) is compared exactly below.
-                Expect(Math.Abs(runs[0][i].Camera[k] - runs[1][i].Camera[k]) < 0.05f, $"the body key moved the camera at sample {i}");
+                // The smoke steps the camera by physics frames (FightCamera.PhysicsDriven, issue #31), so two live runs agree to float noise; the contacts it listens to are compared exactly below.
+                Expect(Math.Abs(runs[0][i].Camera[k] - runs[1][i].Camera[k]) < 1e-3f, $"the body key moved the camera at sample {i}");
             }
         }
 
