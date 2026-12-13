@@ -3,11 +3,17 @@ using Godot;
 
 namespace Boxing.Game;
 
+/// <summary>Global switch for the AI opponent (issue #35, rule B6). Off: the CPU stands and bounces exactly as before the AI; the smoke turns it off for every check that assumes a still opponent.</summary>
+public static class AiSwitch
+{
+    public static bool Enabled { get; set; } = true;
+}
+
 /// <summary>
-/// Per-tick source for the idle opponent's footwork (issue #14) and its hit reaction (issue #21). The opponent has no AI yet, so it only bounces
-/// in place: each physics tick it feeds the pure footwork a free-running tick counter (started <c>idle.opponentPhaseOffsetFrames</c> ahead of the
+/// Per-tick source for the opponent's root movement (issue #35, from the bout), footwork (issue #14) and its hit reaction (issue #21). With the AI on, the root X comes from the pure <see cref="Bout"/> and the walk distance feeds the footwork; with it off the opponent only bounces
+/// in place. Each physics tick it feeds the pure footwork a free-running tick counter (started <c>idle.opponentPhaseOffsetFrames</c> ahead of the
 /// player's, so the two bounces are not in lockstep) and poses the opponent. When the player's punch lands it also plays the pure
-/// <see cref="HitReaction"/> on top, a visual offset of the upper body only. It changes nothing about the fight and never writes the root or the legs.
+/// <see cref="HitReaction"/> on top, a visual offset of the upper body only. It never feeds back into the fight and writes only the root's X (from the bout) and the visual pose.
 /// </summary>
 public partial class OpponentController : Node
 {
@@ -15,6 +21,11 @@ public partial class OpponentController : Node
     private FighterAnimator _animator = null!;
     private HitReaction _reaction = null!;
     private FightController? _fight;
+    private Bout? _bout;
+    private Node3D _root = null!;
+    private MoveSet _moves = null!;
+    private Stance _stance;
+    private double _lastCpuX;
     private ContactImpact? _pending;
     private float _height;
     private float _facing;
@@ -35,6 +46,9 @@ public partial class OpponentController : Node
     /// <summary>Call before adding the node to the tree.</summary>
     public void Setup(Node3D root, FighterDef opponent, FighterRoster roster, MoveSet moves, FootworkTuning footwork, Stance stance, HitReactionTuning hit)
     {
+        _root = root;
+        _moves = moves;
+        _stance = stance;
         _footwork = new FighterFootwork(root, opponent, roster, moves, footwork, stance, -1f);
         _animator = new FighterAnimator(root, opponent, roster, moves, -1f, stance);
         _reaction = new HitReaction(hit.Reaction);
@@ -50,6 +64,8 @@ public partial class OpponentController : Node
     public void Watch(FightController fight)
     {
         _fight = fight;
+        _bout = fight.Bout;
+        _lastCpuX = _bout.Cpu.X;
         fight.ImpactLanded += OnImpact;
     }
 
@@ -74,12 +90,25 @@ public partial class OpponentController : Node
         LastReaction = hit;
 
         LastFootworkTick = _tick + _offset;
+        // The CPU walks as the bout of the last tick left it (this node runs before the fight node, so the player's tick of this frame used the same X).
+        var walked = 0.0;
+        var blend = default(PoseBlend);
+        if (AiSwitch.Enabled && _bout is not null)
+        {
+            var position = _root.Position;
+            position.X = (float)_bout.CpuX;
+            _root.Position = position;
+            walked = _bout.Cpu.X - _lastCpuX;
+            _lastCpuX = _bout.Cpu.X;
+            blend = PoseBlend.From(_bout.Cpu, _moves, _stance);
+        }
+
         var shift = Vector3.Zero;
         if (FootworkSwitch.Enabled)
         {
-            shift = _footwork.Tick(0.0, default, LastFootworkTick);
+            shift = _footwork.Tick(walked, blend, LastFootworkTick);
             _footworkShown = true;
-            _animator.Apply(default, shift, _footwork.Lean, null, reaction);
+            _animator.Apply(blend, shift, _footwork.Lean, null, reaction);
         }
         else if (reaction is not null)
         {

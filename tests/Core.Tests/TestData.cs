@@ -50,6 +50,19 @@ internal static class TestData
         return root.ToJsonString();
     }
 
+    public static string AiText() =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "ai-opponent.json"));
+
+    public static AiTuning Ai() => AiTuning.Parse(AiText(), Moves());
+
+    /// <summary>The shipped ai-opponent text with one edit applied to the parsed tree.</summary>
+    public static string AiEdited(Action<JsonNode> edit)
+    {
+        var root = JsonNode.Parse(AiText())!;
+        edit(root);
+        return root.ToJsonString();
+    }
+
     public static FighterRoster Roster() => FighterRosterTests.Shipped();
 
     public static MoveSet Moves()

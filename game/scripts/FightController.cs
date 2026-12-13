@@ -7,7 +7,7 @@ namespace Boxing.Game;
 /// <summary>
 /// Thin adapter for the playable fight: once per physics tick it reads the fight keys, calls
 /// <see cref="PlayerFighter.Tick"/> in Boxing.Core, moves the player's root along X, poses the boxer and
-/// shows the contact text and controls hint. All rules live in Boxing.Core. The opponent stays idle.
+/// shows the contact text and controls hint. All rules live in Boxing.Core. The CPU is ticked with it by the bout (issue #35); with AiSwitch off it stands still.
 /// </summary>
 public partial class FightController : Node
 {
@@ -43,7 +43,10 @@ public partial class FightController : Node
     private double _attackerWidth;
     private Vector3 _upperOffset;
 
-    /// <summary>The player's move state machine from Boxing.Core.</summary>
+    /// <summary>The player and the CPU with its brain (issue #35), ticked once per physics tick from here; the opponent controller reads it.</summary>
+    public Bout Bout { get; private set; } = null!;
+
+    /// <summary>The player's move state machine from Boxing.Core (the bout's player).</summary>
     public PlayerFighter Fighter { get; private set; } = null!;
 
     /// <summary>Raised in the physics tick where a player punch lands (the same tick the "Contact:" text appears). Presentation hooks only.</summary>
@@ -80,7 +83,8 @@ public partial class FightController : Node
         _moves = moves;
         _stance = stance;
         _playerRoot = playerRoot;
-        Fighter = new PlayerFighter(moves, roster.PlayerX, roster.OpponentX);
+        Bout = new Bout(moves, GameSession.Ai, roster.PlayerX, roster.OpponentX);
+        Fighter = Bout.Player;
         _lastX = Fighter.X;
         _banner = new ContactBanner(moves.ContactTextFrames);
         _comboBanner = new ContactBanner(moves.ComboLabelFrames);
@@ -148,7 +152,15 @@ public partial class FightController : Node
 
         _banner.Tick();
         _comboBanner.Tick();
-        Fighter.Tick(input);
+        if (AiSwitch.Enabled)
+        {
+            Bout.Tick(input);
+        }
+        else
+        {
+            Fighter.Tick(input);
+        }
+
         if (Fighter.ComboName is { } comboName)
         {
             _comboBanner.ShowText($"Combo: {comboName}");
