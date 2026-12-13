@@ -13,6 +13,8 @@ public partial class Smoke
 {
     private async Task AiScript()
     {
+        // The walk-in checks are step 1a's: with no attack roll passing, the CPU only walks, holds and follows (SmokeAiAttack.cs has the attacks).
+        GameSession.AiOverride = GameSession.Ai with { AttackChance = 0 };
         var (_, opponent, fight, _) = await Fresh("anvil", "ghost", Stance.Orthodox, look: true, footwork: true);
         var player = _main!.GetNode<Node3D>("PlayerFighter");
         var camera = _main.GetNode<FightCamera>("Camera");
@@ -58,6 +60,7 @@ public partial class Smoke
         Expect(again.Bout.Brain.State == AiState.Wait && again.Bout.Cpu.X == -roster.OpponentX, "a new ring did not start a fresh brain");
         Expect(_main.GetNode<Node3D>("OpponentFighter").Position.X == (float)roster.OpponentX && !again.ContactLabel.Visible, "a new ring kept the CPU's place or a label");
         AiSwitch.Enabled = false;
+        GameSession.AiOverride = null;
         GD.Print($"SMOKE: ai ok (the CPU walked {roster.OpponentX - previous:0.00} m, first foot {firstFoot})");
     }
 }

@@ -10,8 +10,12 @@ public sealed class AiRandom
         _state = (ulong)(long)seed;
     }
 
+    /// <summary>How many numbers have been drawn (tests count the brain's draws with it).</summary>
+    public int Draws { get; private set; }
+
     public double Next()
     {
+        Draws++;
         _state += 0x9E3779B97F4A7C15UL;
         var z = _state;
         z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL;

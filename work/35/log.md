@@ -1,1 +1,2 @@
 - 2026-12-13 intake: step 1b of #35, route table trimmed (designer and boxing skipped, spec approved); roles developer, qa, kb-keeper; no G1
+- 2026-12-13 developer: PARTIAL — hit its 60-turn limit with code in the tree and no report; resumed to finish and report

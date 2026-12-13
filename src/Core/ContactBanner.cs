@@ -22,21 +22,30 @@ public sealed class ContactBanner
 
     public void Show(ContactKind kind)
     {
-        if (kind == ContactKind.None)
+        if (kind != ContactKind.None)
         {
-            return;
+            ShowText($"Contact: {PunchName(kind)}");
         }
-
-        ShowText(kind switch
-        {
-            ContactKind.Jab => "Contact: Jab",
-            ContactKind.LeadHook => "Contact: Lead Hook",
-            ContactKind.RearHook => "Contact: Rear Hook",
-            ContactKind.LeadUppercut => "Contact: Lead Uppercut",
-            ContactKind.RearUppercut => "Contact: Rear Uppercut",
-            _ => "Contact: Cross",
-        });
     }
+
+    /// <summary>The text of a landed CPU punch (issue #35 step 1b): "Hit by CPU: Jab".</summary>
+    public void ShowHitTaken(ContactKind kind)
+    {
+        if (kind != ContactKind.None)
+        {
+            ShowText($"Hit by CPU: {PunchName(kind)}");
+        }
+    }
+
+    private static string PunchName(ContactKind kind) => kind switch
+    {
+        ContactKind.Jab => "Jab",
+        ContactKind.LeadHook => "Lead Hook",
+        ContactKind.RearHook => "Rear Hook",
+        ContactKind.LeadUppercut => "Lead Uppercut",
+        ContactKind.RearUppercut => "Rear Uppercut",
+        _ => "Cross",
+    };
 
     /// <summary>Shows any text for the configured ticks (the "Combo: ..." label of issue #27 reuses this class); a newer text replaces it and restarts the timer.</summary>
     public void ShowText(string text)

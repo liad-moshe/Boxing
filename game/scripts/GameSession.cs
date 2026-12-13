@@ -49,8 +49,11 @@ public static class GameSession
     /// <summary>The landed-punch contact and hit-reaction tuning, loaded once (animation only; changes no rule).</summary>
     public static HitReactionTuning HitReaction => _hitReaction ??= HitReactionTuning.Parse(FileAccess.GetFileAsString(HitReactionPath));
 
-    /// <summary>The AI opponent tuning, loaded once and validated against the move data (issue #35).</summary>
-    public static AiTuning Ai => _ai ??= AiTuning.Parse(FileAccess.GetFileAsString(AiPath), Moves);
+    /// <summary>The AI opponent tuning, loaded once and validated against the move data (issue #35). The smoke can replace it for the rings it builds next (<see cref="AiOverride"/>).</summary>
+    public static AiTuning Ai => AiOverride ?? (_ai ??= AiTuning.Parse(FileAccess.GetFileAsString(AiPath), Moves));
+
+    /// <summary>Smoke hook only: a tuning used instead of the shipped file until set back to null.</summary>
+    public static AiTuning? AiOverride { get; set; }
 
     public static void Clear()
     {

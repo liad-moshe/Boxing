@@ -43,6 +43,9 @@ public partial class OpponentController : Node
     /// <summary>The hit reaction amounts of the last physics tick (smoke and tests).</summary>
     public ReactionPose LastReaction { get; private set; }
 
+    /// <summary>The CPU's stance: which glove its jab and cross use (the player adapter reads it for the glove side of a hit).</summary>
+    public Stance Stance => _stance;
+
     /// <summary>Call before adding the node to the tree.</summary>
     public void Setup(Node3D root, FighterDef opponent, FighterRoster roster, MoveSet moves, FootworkTuning footwork, Stance stance, HitReactionTuning hit)
     {
@@ -77,8 +80,12 @@ public partial class OpponentController : Node
         }
     }
 
+    /// <summary>How long the last physics tick of this node took in microseconds (smoke, AC10 and AC22 of issue #35).</summary>
+    public ulong LastTickUsec { get; private set; }
+
     public override void _PhysicsProcess(double delta)
     {
+        var startedUsec = Time.GetTicksUsec();
         if (_pending is { } impact)
         {
             _reaction.Register(impact.Kind, impact.Part, impact.GloveSide, impact.AttackerFacing);
@@ -93,6 +100,7 @@ public partial class OpponentController : Node
         // The CPU walks as the bout of the last tick left it (this node runs before the fight node, so the player's tick of this frame used the same X).
         var walked = 0.0;
         var blend = default(PoseBlend);
+        var punch = FighterState.Idle;
         if (AiSwitch.Enabled && _bout is not null)
         {
             var position = _root.Position;
@@ -101,6 +109,9 @@ public partial class OpponentController : Node
             walked = _bout.Cpu.X - _lastCpuX;
             _lastCpuX = _bout.Cpu.X;
             blend = PoseBlend.From(_bout.Cpu, _moves, _stance);
+
+            // The CPU's punch is posed like a missed player punch (spec "Known limits"): fixed extend, no arm solve, no glove stop on the player.
+            punch = _bout.Cpu.State;
         }
 
         var shift = Vector3.Zero;
@@ -108,7 +119,7 @@ public partial class OpponentController : Node
         {
             shift = _footwork.Tick(walked, blend, LastFootworkTick);
             _footworkShown = true;
-            _animator.Apply(blend, shift, _footwork.Lean, null, reaction);
+            _animator.Apply(blend, shift, _footwork.Lean, null, reaction, punch: punch);
         }
         else if (reaction is not null)
         {
@@ -124,6 +135,7 @@ public partial class OpponentController : Node
         _reactionShown = reaction is not null;
         Struck = new StruckPose((_facing * shift.X) - (hit.RockBackH * _height), shift.Y, hit.TorsoPitchDeg, hit.HeadPitchDeg);
         _tick++;
+        LastTickUsec = Time.GetTicksUsec() - startedUsec;
     }
 
     private void OnImpact(ContactImpact impact)
