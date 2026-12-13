@@ -2,3 +2,4 @@
 - 2026-12-13 developer: PARTIAL — hit its 60-turn limit with code in the tree and no report; resumed to finish and report
 - 2026-12-13 developer: DONE — step 1b built; tests 1426 pass, smoke PASS 237 s; AC10/AC22 smoke tick bound cut; diff far over 400 lines (G1 re-check due); ESCALATE game-designer: tick bound unmeetable in headless smoke, plan cadence 2.06 s vs spec 2.5-3.5 s
 - 2026-12-13 G1 re-check: client approved shipping step 1b as one PR (diff 957 lines). Open items to carry into the PR: plan cadence 2.06 s vs spec 2.5-3.5 s; smoke tick-time bound not enforced
+- 2026-12-13 qa: PASS — 0 defects, 4 findings (cadence 2.058 s vs spec 2.5-3.5 s; smoke longest tick 15.5 ms printed not enforced; 2 low); 1490 tests pass, smoke PASS 237 s
