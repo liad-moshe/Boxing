@@ -28,7 +28,6 @@ public partial class Smoke
     {
         try
         {
-            if (OS.GetEnvironment("SMOKE_ONLY_AI") == "1") { await Timed("ai", AiScript); GameSession.Clear(); await Timed("ai-attack", AiAttackScript); _finished = true; GD.Print("SMOKE: PASS (ai only)"); GetTree().Quit(0); return; } // TEMP
 
             // AC19 / AC20: the Character Select stance line (before the ring runs, so keys cannot disturb the fight).
             await Timed("select", SelectScript);

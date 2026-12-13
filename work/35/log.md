@@ -1,2 +1,3 @@
 - 2026-12-13 intake: step 1b of #35, route table trimmed (designer and boxing skipped, spec approved); roles developer, qa, kb-keeper; no G1
 - 2026-12-13 developer: PARTIAL — hit its 60-turn limit with code in the tree and no report; resumed to finish and report
+- 2026-12-13 developer: DONE — step 1b built; tests 1426 pass, smoke PASS 237 s; AC10/AC22 smoke tick bound cut; diff far over 400 lines (G1 re-check due); ESCALATE game-designer: tick bound unmeetable in headless smoke, plan cadence 2.06 s vs spec 2.5-3.5 s
