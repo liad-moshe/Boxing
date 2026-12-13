@@ -1,0 +1,1 @@
+- 2026-12-13 intake: step 1b of #35, route table trimmed (designer and boxing skipped, spec approved); roles developer, qa, kb-keeper; no G1
