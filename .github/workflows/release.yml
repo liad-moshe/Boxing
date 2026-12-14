@@ -69,7 +69,7 @@ jobs:
       - name: Headless smoke test
         run: |
           set +e
-          out="$(timeout 300 godot --headless --path . res://game/scenes/smoke/Smoke.tscn 2>&1)"
+          out="$(timeout 300 godot --headless --fixed-fps 60 --path . res://game/scenes/smoke/Smoke.tscn 2>&1)"
           code=$?
           set -e
           echo "$out"
