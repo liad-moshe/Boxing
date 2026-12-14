@@ -22,7 +22,10 @@ public class BoutTests
         _output = output;
     }
 
-    private static Bout NewBout(Func<double, double, double>? probe = null) => new(Moves, Ai, Roster.PlayerX, Roster.OpponentX, probe);
+    /// <summary>The step 1a tests ask about walking and standing, so their CPU never attacks (the attack tests are in AiAttackTests).</summary>
+    private static readonly AiTuning NoAttack = Ai with { AttackChance = 0 };
+
+    private static Bout NewBout(Func<double, double, double>? probe = null) => new(Moves, NoAttack, Roster.PlayerX, Roster.OpponentX, probe);
 
     /// <summary>A 3 minute script of 45-tick segments: walking both ways, every punch (body and head), guard and slips. Presses happen on a segment's first tick.</summary>
     private static FighterInput Script(int tick)
@@ -174,7 +177,8 @@ public class BoutTests
     [Fact]
     public void ThreeMinutesOfTheWholeBoutRunInsideTheCoreBudget()
     {
-        var bout = NewBout();
+        // The CPU attacks here (step 1b): every tell, plan and recovery is inside the budget.
+        var bout = new Bout(Moves, Ai, Roster.PlayerX, Roster.OpponentX);
         bout.Tick(default);
         var watch = Stopwatch.StartNew();
         for (var tick = 0; tick < ThreeMinutes; tick++)

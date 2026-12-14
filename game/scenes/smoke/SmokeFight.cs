@@ -28,6 +28,7 @@ public partial class Smoke
     {
         try
         {
+
             // AC19 / AC20: the Character Select stance line (before the ring runs, so keys cannot disturb the fight).
             await Timed("select", SelectScript);
 
@@ -65,6 +66,10 @@ public partial class Smoke
 
             // Issue #35 step 1a: the AI opponent walks in (AC11, AC12).
             await Timed("ai", AiScript);
+            GameSession.Clear();
+
+            // Issue #35 step 1b: the opponent attacks (AC20 to AC22).
+            await Timed("ai-attack", AiAttackScript);
             GameSession.Clear();
 
             Expect(_turnSize.ContainsKey(Stance.Orthodox) && _turnSize.ContainsKey(Stance.Southpaw), "cross torso turn was not measured for both stances");

@@ -20,6 +20,9 @@ public partial class FightController : Node
     private static readonly Color AimHeadColor = new(1f, 1f, 1f);
     private static readonly Color AimBodyColor = new(1f, 0.82f, 0.2f);
 
+    /// <summary>The warm red of the "Hit by CPU: ..." text (issue #35 step 1b), so it never reads as the player's own white Contact text.</summary>
+    public static readonly Color HitTakenColor = new(1f, 0.35f, 0.25f);
+
     private MoveSet _moves = null!;
     private Stance _stance;
     private Node3D _playerRoot = null!;
@@ -39,6 +42,9 @@ public partial class FightController : Node
     private Label _comboLabel = null!;
     private Label _hintLabel = null!;
     private Label _aimLabel = null!;
+    private HitReaction _hitReaction = null!;
+    private ContactBanner _hitTakenBanner = null!;
+    private Label _hitTakenLabel = null!;
     private double _attackerHeight;
     private double _attackerWidth;
     private Vector3 _upperOffset;
@@ -67,6 +73,15 @@ public partial class FightController : Node
     /// <summary>The "Combo: &lt;name&gt;" label (issue #27), directly under the Contact text, visible while the combo banner is.</summary>
     public Label ComboLabel => _comboLabel;
 
+    /// <summary>The "Hit by CPU: ..." label (issue #35 step 1b), directly under the combo text, visible while its banner is.</summary>
+    public Label HitTakenLabel => _hitTakenLabel;
+
+    /// <summary>The player's hit reaction amounts of the last physics tick (smoke and tests); all zero unless a CPU punch landed lately.</summary>
+    public ReactionPose LastReaction { get; private set; }
+
+    /// <summary>How long the last physics tick of this node took in microseconds (smoke, AC22 of issue #35).</summary>
+    public ulong LastTickUsec { get; private set; }
+
     /// <summary>The controls hint label at the bottom of the screen.</summary>
     public Label HintLabel => _hintLabel;
 
@@ -88,6 +103,8 @@ public partial class FightController : Node
         _lastX = Fighter.X;
         _banner = new ContactBanner(moves.ContactTextFrames);
         _comboBanner = new ContactBanner(moves.ComboLabelFrames);
+        _hitTakenBanner = new ContactBanner(moves.ContactTextFrames);
+        _hitReaction = new HitReaction(hit.Reaction);
         _animator = new FighterAnimator(playerRoot, player, roster, moves, 1f, stance);
         _hit = hit;
         Fighter.HeadReach = CanReachHead;
@@ -118,6 +135,13 @@ public partial class FightController : Node
         _comboLabel.Visible = false;
         hud.AddChild(_comboLabel);
 
+        // Directly under the combo text, in warm red: a CPU punch that landed on the player (issue #35 step 1b).
+        _hitTakenLabel = MakeLabel("HitTakenLabel", string.Empty, 32);
+        _hitTakenLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 120);
+        _hitTakenLabel.AddThemeColorOverride("font_color", HitTakenColor);
+        _hitTakenLabel.Visible = false;
+        hud.AddChild(_hitTakenLabel);
+
         _hintLabel = MakeLabel("ControlsHint", HintText, 20);
         _hintLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide, Control.LayoutPresetMode.Minsize, 16);
         _hintLabel.GrowVertical = Control.GrowDirection.Begin;
@@ -132,6 +156,8 @@ public partial class FightController : Node
 
     public override void _PhysicsProcess(double delta)
     {
+        var startedUsec = Time.GetTicksUsec();
+
         // Fresh presses only: IsActionJustPressed ignores key repeat and held keys.
         var input = new FighterInput(
             MoveAxis: (Input.IsActionPressed(InputActions.FightForward) ? 1 : 0) - (Input.IsActionPressed(InputActions.FightBack) ? 1 : 0),
@@ -152,6 +178,7 @@ public partial class FightController : Node
 
         _banner.Tick();
         _comboBanner.Tick();
+        _hitTakenBanner.Tick();
         if (AiSwitch.Enabled)
         {
             Bout.Tick(input);
@@ -172,6 +199,21 @@ public partial class FightController : Node
             GD.Print($"Contact: {Fighter.Contact} (gap {Fighter.OpponentX - Fighter.X:0.00} m)");
             ContactLanded?.Invoke(Fighter.Contact);
         }
+
+        // A CPU punch landed on the player (issue #35 step 1b): the red text and the player's hit reaction. No hitstun: the fighter's state is untouched.
+        if (Bout.CpuHit is { } taken)
+        {
+            _hitTakenBanner.ShowHitTaken(taken.Kind);
+            GD.Print($"Hit by CPU: {taken.Kind} ({taken.Target}, gap {Bout.Gap:0.00} m)");
+            if (HitReactionSwitch.Enabled)
+            {
+                _hitReaction.Register(taken.Kind, taken.Target == PunchTarget.Head ? StruckPart.Head : StruckPart.Torso, StanceRules.PunchSide(Bout.Cpu.State, _opponent.Stance), -1);
+            }
+        }
+
+        var hitPose = _hitReaction.Step();
+        LastReaction = hitPose;
+        ReactionPose? reaction = hitPose.HeadPitchDeg != 0 || hitPose.HeadYawDeg != 0 || hitPose.TorsoPitchDeg != 0 || hitPose.RockBackH != 0 ? hitPose : null;
 
         // Only X changes; the root's Y and Z stay where the ring put them.
         var position = _playerRoot.Position;
@@ -199,7 +241,7 @@ public partial class FightController : Node
 
         _upperOffset = offset;
         var (landing, squash, missLift, missDip) = LandedPunchLook(offset, blend);
-        _animator.Apply(blend, offset, lean, landing, null, squash, missLift, Fighter.State, missDip);
+        _animator.Apply(blend, offset, lean, landing, reaction, squash, missLift, Fighter.State, missDip);
 
         _tick++;
 
@@ -207,6 +249,9 @@ public partial class FightController : Node
         _contactLabel.Visible = _banner.IsVisible;
         _comboLabel.Text = _comboBanner.Text;
         _comboLabel.Visible = _comboBanner.IsVisible;
+        _hitTakenLabel.Text = _hitTakenBanner.Text;
+        _hitTakenLabel.Visible = _hitTakenBanner.IsVisible;
+        LastTickUsec = Time.GetTicksUsec() - startedUsec;
     }
 
     /// <summary>

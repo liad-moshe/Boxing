@@ -39,6 +39,9 @@ public sealed record AiTuning(
     double CoreBudgetMs,
     double MaxTickMs)
 {
+    /// <summary>The active frame count of the jab and the cross from the move data, so a follow-up delay of 0 can be pressed on the last Active tick before Recovery (set by <see cref="Parse"/>).</summary>
+    public IReadOnlyDictionary<FighterState, int> PunchActiveFrames { get; init; } = new Dictionary<FighterState, int>();
+
     /// <summary>Parses and validates; <paramref name="moves"/> supplies the reach values and the combo table the plans are checked against.</summary>
     public static AiTuning Parse(string json, MoveSet moves)
     {
@@ -112,7 +115,14 @@ public sealed record AiTuning(
                 counterState,
                 Whole(defence, "cooldownFrames", "defence", 0, 120),
                 Num(checks, "coreBudgetMs", "checks", double.Epsilon, double.MaxValue),
-                Num(checks, "maxTickMs", "checks", double.Epsilon, double.MaxValue));
+                Num(checks, "maxTickMs", "checks", double.Epsilon, double.MaxValue))
+            {
+                PunchActiveFrames = new Dictionary<FighterState, int>
+                {
+                    [FighterState.Jab] = moves.Get(FighterState.Jab).ActiveFrames,
+                    [FighterState.Cross] = moves.Get(FighterState.Cross).ActiveFrames,
+                },
+            };
         }
     }
 

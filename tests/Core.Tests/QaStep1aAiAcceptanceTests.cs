@@ -13,7 +13,8 @@ namespace Boxing.Core.Tests;
 public class QaStep1aAiAcceptanceTests
 {
     private static readonly MoveSet Moves = TestData.Moves();
-    private static readonly AiTuning Ai = TestData.Ai();
+    // Step 1a behaviour: the CPU never attacks (the step 1b tests are in AiAttackTests).
+    private static readonly AiTuning Ai = TestData.Ai() with { AttackChance = 0 };
     private static readonly FighterRoster Roster = TestData.Roster();
     private static readonly double Step = Moves.WalkSpeedMps / Moves.TickRate;
 
@@ -174,19 +175,7 @@ public class QaStep1aAiAcceptanceTests
         Assert.Throws<AiDataException>(() => AiTuning.Parse("{ not json", Moves));
     }
 
-    // ---------------------------------------------------------------- AC2
-
-    [Fact]
-    public void Qa_AC2_ThereIsNoDrawInStep1a_SoTheBrainsGeneratorIsStillAtItsFirstNumberAfterThreeMinutes()
-    {
-        var bout = NewBout();
-        for (var tick = 0; tick < 10800; tick++)
-        {
-            bout.Tick(tick % 90 < 30 ? new FighterInput(MoveAxis: tick % 180 < 90 ? 1 : -1) : Sim.Press(FighterState.Jab));
-        }
-
-        Assert.Equal(new AiRandom(Ai.RandomSeed).Next(), bout.Brain.Random.Next());
-    }
+    // (AC2's "no draw in step 1a" no longer holds: the brain draws its attack rolls from step 1b; see AiAttackTests AC13.)
 
     // ---------------------------------------------------------------- AC4
 

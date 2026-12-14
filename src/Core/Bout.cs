@@ -2,6 +2,9 @@ using System;
 
 namespace Boxing.Core;
 
+/// <summary>A CPU punch that reached the player on one tick: the punch and the height it was aimed at (step 1b: every Contact is Landed).</summary>
+public readonly record struct CpuHit(ContactKind Kind, PunchTarget Target);
+
 /// <summary>
 /// The fight between the player and the CPU, ticked once per physics tick (docs/specs/ai-opponent.md rule B3). The CPU is a second
 /// <see cref="PlayerFighter"/> built from the same <see cref="MoveSet"/> in mirrored coordinates (its X is minus its world X), driven by an
@@ -39,6 +42,9 @@ public sealed class Bout
     /// <summary>The input the brain gave the CPU on the latest tick.</summary>
     public FighterInput CpuInput { get; private set; }
 
+    /// <summary>The CPU's punch that landed on the player on the latest tick, or null (the root-gap rule, no head-reach check: rule P1).</summary>
+    public CpuHit? CpuHit { get; private set; }
+
     public void Tick(FighterInput playerInput)
     {
         _tick++;
@@ -49,7 +55,8 @@ public sealed class Bout
         CpuInput = Brain.Decide(view);
         Cpu.Tick(CpuInput, -Player.X);
 
-        // Hit outcome (step 2 later): every Contact is Landed today.
+        // Hit outcome (step 2 later): every Contact is Landed today, for both fighters.
+        CpuHit = Cpu.Contact != ContactKind.None && Cpu.Target is { } target ? new CpuHit(Cpu.Contact, target) : null;
         _playerPunchLanded = Player.Contact != ContactKind.None;
     }
 }
