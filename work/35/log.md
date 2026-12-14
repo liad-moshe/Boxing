@@ -1,0 +1,1 @@
+- 2026-12-15 intake: issue #35 step 2 (defence rules), route table trimmed (approved spec): developer, qa, kb-keeper; designer, boxing, tech-artist skipped; G1 not asked
