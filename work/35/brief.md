@@ -34,3 +34,6 @@ none
 - Existing smoke sections that assume a CPU that never defends must keep passing (use the AI-off or a scripted-defence-off hook where needed); keep smoke additions small (CI limit; smoke now runs at fixed 60 fps).
 - Files likely touched: src/Core (AiBrain, Bout), game/scripts (opponent adapter, FightController), game/scenes/smoke/*, tests/Core.Tests, docs/kb (kb-keeper).
 - Size: spec estimate 100 to 150 production / 150 to 200 test lines. If the diff is far above ~400 lines, report it: the Producer re-asks G1.
+
+## Size note (2026-12-15)
+Developer reported a raw diff of about 830 lines (production about 150 in AiBrain/AiTuning, tests about 590 in one new file, smoke about 85). Systems touched: Core AI + smoke (2, within 3). Not re-asked at G1, same as step 2 (PR #43); flagged under Risks in the PR briefing.

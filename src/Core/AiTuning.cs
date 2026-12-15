@@ -42,7 +42,16 @@ public sealed record AiTuning(
     /// <summary>The active frame count of the jab and the cross from the move data, so a follow-up delay of 0 can be pressed on the last Active tick before Recovery (set by <see cref="Parse"/>).</summary>
     public IReadOnlyDictionary<FighterState, int> PunchActiveFrames { get; init; } = new Dictionary<FighterState, int>();
 
-    /// <summary>Parses and validates; <paramref name="moves"/> supplies the reach values and the combo table the plans are checked against.</summary>
+    /// <summary>The reach of every punch from the move data, so the brain can compare the one gap with the reach of the punch it reads (set by <see cref="Parse"/>).</summary>
+    public IReadOnlyDictionary<FighterState, double> PunchReachM { get; init; } = new Dictionary<FighterState, double>();
+
+    /// <summary>
+    /// For each slip: the number of ticks after the slip's press tick on which a punch pressed is the first the slip's counter window allows (startup + punchCancelFromActiveFrame - 1;
+    /// the press tick is the slip's startup frame 1), from the move data (set by <see cref="Parse"/>).
+    /// </summary>
+    public IReadOnlyDictionary<FighterState, int> SlipCounterPressTicks { get; init; } = new Dictionary<FighterState, int>();
+
+    /// <summary>Parses and validates;<paramref name="moves"/> supplies the reach values and the combo table the plans are checked against.</summary>
     public static AiTuning Parse(string json, MoveSet moves)
     {
         JsonDocument doc;
@@ -122,9 +131,25 @@ public sealed record AiTuning(
                     [FighterState.Jab] = moves.Get(FighterState.Jab).ActiveFrames,
                     [FighterState.Cross] = moves.Get(FighterState.Cross).ActiveFrames,
                 },
+                PunchReachM = new Dictionary<FighterState, double>
+                {
+                    [FighterState.Jab] = moves.Get(FighterState.Jab).ReachM,
+                    [FighterState.Cross] = moves.Get(FighterState.Cross).ReachM,
+                    [FighterState.LeadHook] = moves.Get(FighterState.LeadHook).ReachM,
+                    [FighterState.RearHook] = moves.Get(FighterState.RearHook).ReachM,
+                    [FighterState.LeadUppercut] = moves.Get(FighterState.LeadUppercut).ReachM,
+                    [FighterState.RearUppercut] = moves.Get(FighterState.RearUppercut).ReachM,
+                },
+                SlipCounterPressTicks = new Dictionary<FighterState, int>
+                {
+                    [FighterState.SlipLeft] = SlipCounterTicks(moves.Get(FighterState.SlipLeft)),
+                    [FighterState.SlipRight] = SlipCounterTicks(moves.Get(FighterState.SlipRight)),
+                },
             };
         }
     }
+
+    private static int SlipCounterTicks(MoveDef slip) => slip.StartupFrames + slip.PunchCancelFromActiveFrame - 1;
 
     private static IReadOnlyList<AiPlan> ParsePlans(JsonElement list, MoveSet moves)
     {

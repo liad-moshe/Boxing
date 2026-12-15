@@ -22,18 +22,19 @@ public partial class Smoke
             await Timed($"ai-defence/{plan}", () => plan == "One-Two" ? PlayerGuardsOneTwo() : PlayerSlipsJab());
         }
 
-        GameSession.AiOverride = shipped with { AttackChance = 0 };
+        // A scripted guard stands in for the CPU here, so the real brain's own defences (step 3) are off for this one.
+        GameSession.AiOverride = shipped with { AttackChance = 0, GuardChance = 0, SlipChance = 0 };
         await Timed("ai-defence/cpu-guards", CpuGuardsJab);
         GameSession.AiOverride = null;
         AiSwitch.Enabled = false;
         GD.Print("SMOKE: ai-defence ok");
     }
 
-    private async Task<(FightController Fight, FightCamera Camera, OpponentController Controller)> DefenceRing()
+    private async Task<(FightController Fight, FightCamera Camera, OpponentController Controller)> DefenceRing(Stance cpuStance = Stance.Orthodox)
     {
         GameSession.PlayerId = "anvil";
         GameSession.OpponentId = "ghost";
-        await ReloadMain(Stance.Orthodox, Stance.Orthodox);
+        await ReloadMain(Stance.Orthodox, cpuStance);
         HitReactionSwitch.Enabled = true;
         FootworkSwitch.Enabled = true;
         AiSwitch.Enabled = true;
