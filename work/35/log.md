@@ -1,0 +1,1 @@
+- 2026-12-15 intake: route table trimmed (step 3 of approved spec; designer, boxing, tech-artist skipped), no G1
