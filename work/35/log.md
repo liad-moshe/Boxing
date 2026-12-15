@@ -1,3 +1,4 @@
 - 2026-12-15 intake: issue #35 step 2 (defence rules), route table trimmed (approved spec): developer, qa, kb-keeper; designer, boxing, tech-artist skipped; G1 not asked
 - 2026-12-15 developer: DONE — Part H hit outcome (Core HitRules/Bout), adapter gating+texts, 22 tests, smoke section; build/test/smoke green; production ~110 lines, raw diff ~690 (tests 442, smoke 137), smoke 247 s of 300 s CI limit. Size re-check: production within spec estimate and 3 systems, so no G1 re-ask; disclosed in the PR.
 - 2026-12-15 qa: PASS — AC23-AC25 covered (9 mutations caught), build 0 warnings, 1512 tests, smoke PASS 247 s real-time / 15 s fixed-fps, drift scan 0 hits
+- 2026-12-15 kb-keeper: DONE — feature-map (1 added, 8 changed), ui-map (2 changed); input-map unchanged
