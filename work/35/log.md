@@ -1,3 +1,4 @@
 - 2026-12-15 intake: route table trimmed (step 3 of approved spec; designer, boxing, tech-artist skipped), no G1
 - 2026-12-15 developer: DONE — Part D in AiBrain (Defend state), AC26-AC30 tests+smoke, 1540 tests pass, smoke 16 s; diff ~830 raw lines (prod ~150), flagged not re-asked
 - 2026-12-15 qa: PASS — AC26-AC30 proven, 1603 tests pass, smoke 18 s, 39/40 mutants killed (survivor equivalent), 0 defects
+- 2026-12-15 kb-keeper: DONE — feature-map (2 added, 6 changed), ui-map (1 changed)
