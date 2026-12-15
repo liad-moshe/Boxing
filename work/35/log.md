@@ -1,1 +1,2 @@
 - 2026-12-15 intake: issue #35 step 2 (defence rules), route table trimmed (approved spec): developer, qa, kb-keeper; designer, boxing, tech-artist skipped; G1 not asked
+- 2026-12-15 developer: DONE — Part H hit outcome (Core HitRules/Bout), adapter gating+texts, 22 tests, smoke section; build/test/smoke green; production ~110 lines, raw diff ~690 (tests 442, smoke 137), smoke 247 s of 300 s CI limit. Size re-check: production within spec estimate and 3 systems, so no G1 re-ask; disclosed in the PR.

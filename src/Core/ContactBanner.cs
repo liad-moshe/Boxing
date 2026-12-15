@@ -20,20 +20,33 @@ public sealed class ContactBanner
 
     public string Text => IsVisible ? _text : string.Empty;
 
-    public void Show(ContactKind kind)
+    /// <summary>The player's punch: "Contact: Jab" when it landed, "Blocked: Jab" or "Slipped: Jab" when the CPU defended it (issue #35 step 2).</summary>
+    public void Show(ContactKind kind, HitOutcome outcome = HitOutcome.Landed)
     {
         if (kind != ContactKind.None)
         {
-            ShowText($"Contact: {PunchName(kind)}");
+            var prefix = outcome switch
+            {
+                HitOutcome.Blocked => "Blocked",
+                HitOutcome.Slipped => "Slipped",
+                _ => "Contact",
+            };
+            ShowText($"{prefix}: {PunchName(kind)}");
         }
     }
 
-    /// <summary>The text of a landed CPU punch (issue #35 step 1b): "Hit by CPU: Jab".</summary>
-    public void ShowHitTaken(ContactKind kind)
+    /// <summary>A CPU punch (issue #35): "Hit by CPU: Jab" when it landed, "You blocked: Jab" or "You slipped: Jab" when the player defended it.</summary>
+    public void ShowHitTaken(ContactKind kind, HitOutcome outcome = HitOutcome.Landed)
     {
         if (kind != ContactKind.None)
         {
-            ShowText($"Hit by CPU: {PunchName(kind)}");
+            var prefix = outcome switch
+            {
+                HitOutcome.Blocked => "You blocked",
+                HitOutcome.Slipped => "You slipped",
+                _ => "Hit by CPU",
+            };
+            ShowText($"{prefix}: {PunchName(kind)}");
         }
     }
 
