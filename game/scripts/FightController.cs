@@ -35,6 +35,7 @@ public partial class FightController : Node
     private HitReactionTuning _hit = null!;
     private OpponentController _opponent = null!;
     private int _ticksSinceContact = -1;
+    private HitOutcome _playerOutcome = HitOutcome.Landed;
     private BodySide _squashSide;
     private ContactBanner _banner = null!;
     private Label _contactLabel = null!;
@@ -75,6 +76,9 @@ public partial class FightController : Node
 
     /// <summary>The "Hit by CPU: ..." label (issue #35 step 1b), directly under the combo text, visible while its banner is.</summary>
     public Label HitTakenLabel => _hitTakenLabel;
+
+    /// <summary>The outcome (Part H) of the player's punch on the latest physics tick; Landed when there was no contact or the AI is off (smoke and tests).</summary>
+    public HitOutcome LastPlayerOutcome => _playerOutcome;
 
     /// <summary>The player's hit reaction amounts of the last physics tick (smoke and tests); all zero unless a CPU punch landed lately.</summary>
     public ReactionPose LastReaction { get; private set; }
@@ -193,19 +197,24 @@ public partial class FightController : Node
             _comboBanner.ShowText($"Combo: {comboName}");
         }
 
+        // Part H: the outcome of the player's punch on the CPU. Only a Landed one is a hit (reaction, squash, push-in); Blocked and Slipped only show their text.
+        _playerOutcome = AiSwitch.Enabled && Bout.PlayerStrike is { } playerStrike ? playerStrike.Outcome : HitOutcome.Landed;
         if (Fighter.Contact != ContactKind.None)
         {
-            _banner.Show(Fighter.Contact);
-            GD.Print($"Contact: {Fighter.Contact} (gap {Fighter.OpponentX - Fighter.X:0.00} m)");
-            ContactLanded?.Invoke(Fighter.Contact);
+            _banner.Show(Fighter.Contact, _playerOutcome);
+            GD.Print($"{_banner.Text} (gap {Fighter.OpponentX - Fighter.X:0.00} m)");
+            if (_playerOutcome == HitOutcome.Landed)
+            {
+                ContactLanded?.Invoke(Fighter.Contact);
+            }
         }
 
-        // A CPU punch landed on the player (issue #35 step 1b): the red text and the player's hit reaction. No hitstun: the fighter's state is untouched.
-        if (Bout.CpuHit is { } taken)
+        // A CPU punch reached the player (issue #35): the red text always, and the player's hit reaction only when it landed. No hitstun: the fighter's state is untouched.
+        if (Bout.CpuStrike is { } taken)
         {
-            _hitTakenBanner.ShowHitTaken(taken.Kind);
-            GD.Print($"Hit by CPU: {taken.Kind} ({taken.Target}, gap {Bout.Gap:0.00} m)");
-            if (HitReactionSwitch.Enabled)
+            _hitTakenBanner.ShowHitTaken(taken.Kind, taken.Outcome);
+            GD.Print($"{_hitTakenBanner.Text} ({taken.Target}, gap {Bout.Gap:0.00} m)");
+            if (taken.Outcome == HitOutcome.Landed && HitReactionSwitch.Enabled)
             {
                 _hitReaction.Register(taken.Kind, taken.Target == PunchTarget.Head ? StruckPart.Head : StruckPart.Torso, StanceRules.PunchSide(Bout.Cpu.State, _opponent.Stance), -1);
             }
@@ -287,7 +296,7 @@ public partial class FightController : Node
             hook = hook?.WithPlan(plan);
             landing = new LandingPunch(_contact, plan, new Clearance(Fighter.OpponentX - Fighter.X, _opponent.Struck), hook);
             LastPlan = plan;
-            if (Fighter.Contact != ContactKind.None && Fighter.PunchWillLand)
+            if (Fighter.Contact != ContactKind.None && Fighter.PunchWillLand && _playerOutcome == HitOutcome.Landed)
             {
                 _ticksSinceContact = 0;
                 _squashSide = side;

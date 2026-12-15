@@ -2,7 +2,7 @@ using System;
 
 namespace Boxing.Core;
 
-/// <summary>A CPU punch that reached the player on one tick: the punch and the height it was aimed at (step 1b: every Contact is Landed).</summary>
+/// <summary>A CPU punch that landed on the player on one tick: the punch and the height it was aimed at (a blocked or slipped punch is not a hit, see <see cref="Bout.CpuStrike"/>).</summary>
 public readonly record struct CpuHit(ContactKind Kind, PunchTarget Target);
 
 /// <summary>
@@ -42,8 +42,20 @@ public sealed class Bout
     /// <summary>The input the brain gave the CPU on the latest tick.</summary>
     public FighterInput CpuInput { get; private set; }
 
-    /// <summary>The CPU's punch that landed on the player on the latest tick, or null (the root-gap rule, no head-reach check: rule P1).</summary>
+    /// <summary>The CPU's punch that landed on the player on the latest tick, or null: only a Landed outcome counts (the root-gap rule, no head-reach check: rule P1).</summary>
     public CpuHit? CpuHit { get; private set; }
+
+    /// <summary>The player's punch that reached the CPU on the latest tick with its outcome (Part H), or null.</summary>
+    public Strike? PlayerStrike { get; private set; }
+
+    /// <summary>The CPU's punch that reached the player on the latest tick with its outcome (Part H), or null.</summary>
+    public Strike? CpuStrike { get; private set; }
+
+    /// <summary>
+    /// Test and smoke hook: when set, the CPU fighter is given this input instead of the brain's. The brain still runs on every tick (it sees the same view and its
+    /// state moves as usual), only its input is replaced. Null in the game.
+    /// </summary>
+    public Func<AiView, FighterInput>? CpuInputOverride { get; set; }
 
     public void Tick(FighterInput playerInput)
     {
@@ -52,11 +64,19 @@ public sealed class Bout
         Gap = _range(Player.X, CpuX);
         var view = new AiView(
             Gap, Cpu.State, Cpu.Phase, Cpu.PhaseFrame, Player.State, Player.Phase, Player.PhaseFrame, Player.Target, _tick, _playerPunchLanded);
-        CpuInput = Brain.Decide(view);
+        var decided = Brain.Decide(view);
+        CpuInput = CpuInputOverride is { } scripted ? scripted(view) : decided;
         Cpu.Tick(CpuInput, -Player.X);
 
-        // Hit outcome (step 2 later): every Contact is Landed today, for both fighters.
-        CpuHit = Cpu.Contact != ContactKind.None && Cpu.Target is { } target ? new CpuHit(Cpu.Contact, target) : null;
-        _playerPunchLanded = Player.Contact != ContactKind.None;
+        // B3 step 5: the outcome of each Contact of this tick, from the defender's state after both fighters ticked (Part H).
+        PlayerStrike = Resolve(Player, Cpu);
+        CpuStrike = Resolve(Cpu, Player);
+        CpuHit = CpuStrike is { Outcome: HitOutcome.Landed } landed ? new CpuHit(landed.Kind, landed.Target) : null;
+        _playerPunchLanded = PlayerStrike is { Outcome: HitOutcome.Landed };
     }
+
+    private static Strike? Resolve(PlayerFighter attacker, PlayerFighter defender) =>
+        attacker.Contact != ContactKind.None && attacker.Target is { } target
+            ? new Strike(attacker.Contact, target, HitRules.Decide(attacker.Contact, target, defender.IsBlocking, defender.IsEvading))
+            : null;
 }
