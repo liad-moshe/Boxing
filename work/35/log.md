@@ -2,3 +2,4 @@
 - 2026-12-16 G1: client approved route
 - 2026-12-16 game-designer: DONE — step 4 addendum (Part X, AC31-AC37) in docs/specs/ai-opponent.md; G2 pending, question C7
 - 2026-12-16 G2: client approved step 4 addendum; C7 yes
+- 2026-12-16 developer: BLOCKED (XD3) — Core HeadReachTable + AC31-34 tests done; Anvil CPU vs Ghost jab limit 0.83 < engageGapM 1.00; ESCALATE designer

@@ -28,7 +28,7 @@ public class BoutTests
     private static Bout NewBout(Func<double, double, double>? probe = null) => new(Moves, NoAttack, Roster.PlayerX, Roster.OpponentX, probe);
 
     /// <summary>A 3 minute script of 45-tick segments: walking both ways, every punch (body and head), guard and slips. Presses happen on a segment's first tick.</summary>
-    private static FighterInput Script(int tick)
+    internal static FighterInput Script(int tick)
     {
         var first = tick % 45 == 0;
         return (tick / 45 % 12) switch
