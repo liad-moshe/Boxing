@@ -34,10 +34,10 @@ public partial class Smoke
     {
         GameSession.PlayerId = "anvil";
         GameSession.OpponentId = "ghost";
+        AiSwitch.Enabled = true; // before the ring is built: the CPU's head-reach table is built at setup (step 4)
         await ReloadMain(Stance.Orthodox, cpuStance);
         HitReactionSwitch.Enabled = true;
         FootworkSwitch.Enabled = true;
-        AiSwitch.Enabled = true;
         var main = _main!;
         var camera = main.GetNode<FightCamera>("Camera");
         camera.ResetPeak();

@@ -4,3 +4,4 @@
 - 2026-12-16 G2: client approved step 4 addendum; C7 yes
 - 2026-12-16 developer: BLOCKED (XD3) — Core HeadReachTable + AC31-34 tests done; Anvil CPU vs Ghost jab limit 0.83 < engageGapM 1.00; ESCALATE designer
 - 2026-12-16 game-designer: DONE — XD3 resolved: approach.engageGapM 1.00 -> 0.80 (spec + data updated); remove Skip in HeadReachTableTests
+- 2026-12-17 developer: DONE — HeadReachTable, GloveSquashTracker, CPU arm plan (PoseAfterTick), smoke ai-glove; 1631 tests pass, smoke PASS (269 s local); engageGapM 0.80 adjustments to AC6 test

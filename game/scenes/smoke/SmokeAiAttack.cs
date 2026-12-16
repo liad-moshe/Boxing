@@ -42,10 +42,10 @@ public partial class Smoke
     {
         GameSession.PlayerId = "anvil";
         GameSession.OpponentId = "ghost";
+        AiSwitch.Enabled = true; // before the ring is built: the CPU's head-reach table is built at setup (step 4)
         await ReloadMain(Stance.Orthodox, cpuStance);
         HitReactionSwitch.Enabled = true;
         FootworkSwitch.Enabled = true;
-        AiSwitch.Enabled = true;
         var main = _main!;
         var fight = main.GetNode<FightController>("Fight");
         var camera = main.GetNode<FightCamera>("Camera");
@@ -77,14 +77,17 @@ public partial class Smoke
             if (!jabSeen && bout.Cpu.State == FighterState.Jab && bout.Cpu.Phase == MovePhase.Active && bout.Cpu.PhaseFrame == 2)
             {
                 jabSeen = true;
-                Expect((cpu.GetNode<Node3D>(lead).Position - restCpu[lead].Origin).X <= -minExtend, $"{cpuStance} CPU jab: the lead glove {lead} did not extend toward the player");
+                // Step 4: a punch in reach stops on the player, so it travels as far as the plan says (about half of it at least), not the fixed extension.
+                var jabTravel = (float)(main.GetNode<OpponentController>("OpponentFootwork").LastPlan?.TravelM ?? 0);
+                Expect(jabTravel > 0.02f && (cpu.GetNode<Node3D>(lead).Position - restCpu[lead].Origin).X <= -0.5f * jabTravel, $"{cpuStance} CPU jab: the lead glove {lead} did not extend toward the player (plan travel {jabTravel:0.000}, moved {(cpu.GetNode<Node3D>(lead).Position - restCpu[lead].Origin).X:0.000})");
                 Expect((cpu.GetNode<Node3D>(rear).Position - restCpu[rear].Origin).X >= -0.25f * minExtend, $"{cpuStance} CPU jab: the rear glove {rear} moved forward by {(cpu.GetNode<Node3D>(rear).Position - restCpu[rear].Origin).X:0.0000} m");
             }
 
             if (!crossSeen && bout.Cpu.State == FighterState.Cross && bout.Cpu.Phase == MovePhase.Active && bout.Cpu.PhaseFrame == 2)
             {
                 crossSeen = true;
-                Expect((cpu.GetNode<Node3D>(rear).Position - restCpu[rear].Origin).X <= -minExtend, $"{cpuStance} CPU cross: the rear glove {rear} did not extend toward the player");
+                var crossTravel = (float)(main.GetNode<OpponentController>("OpponentFootwork").LastPlan?.TravelM ?? 0);
+                Expect(crossTravel > 0.02f && (cpu.GetNode<Node3D>(rear).Position - restCpu[rear].Origin).X <= -0.5f * crossTravel, $"{cpuStance} CPU cross: the rear glove {rear} did not extend toward the player (plan travel {crossTravel:0.000}, moved {(cpu.GetNode<Node3D>(rear).Position - restCpu[rear].Origin).X:0.000})");
                 Expect((cpu.GetNode<Node3D>(lead).Position - restCpu[lead].Origin).X >= -0.25f * minExtend, $"{cpuStance} CPU cross: the lead glove {lead} moved forward");
                 _cpuCrossTurn[cpuStance] = Math.Abs((cpu.GetNode<Node3D>("ShoulderL").Position.X - cpu.GetNode<Node3D>("ShoulderR").Position.X) - restTurn);
                 Expect(_cpuCrossTurn[cpuStance] > 0.01f, $"{cpuStance} CPU cross: the torso did not turn");

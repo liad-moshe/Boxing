@@ -79,9 +79,8 @@ public class HeadReachTableTests
         Assert.Equal(4, calls);
     }
 
-    // AC31, last clause. OPEN (XD3): the shipped Anvil jab on Ghost reaches the head only to 0.83 m, below approach.engageGapM 1.00, so this fails on the shipped data.
-    // Skipped until the designer lowers engageGapM (the developer does not edit data); remove the Skip then.
-    [Theory(Skip = "XD3 open: anvil->ghost head jab limit 0.83 m is below approach.engageGapM 1.00 (work/35/plan.md); waiting for the designer")]
+    // AC31, last clause: a CPU that attacks from its engage gap can land its first head punch (XD3 resolved: engageGapM 0.80).
+    [Theory]
     [MemberData(nameof(Pairs))]
     public void EveryPlanThatStartsWithAHeadPunchCanLandFromTheEngageGap(string cpuId, string playerId, Stance stance)
     {

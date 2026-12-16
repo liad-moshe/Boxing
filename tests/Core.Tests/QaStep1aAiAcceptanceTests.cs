@@ -353,7 +353,8 @@ public class QaStep1aAiAcceptanceTests
     [Fact]
     public void Qa_AC6_ACpuHoldsItsGroundWhenThePlayerWalksInOnIt()
     {
-        var bout = NewBout();
+        // The delay is 120 ticks so that the player (2 m/s from a 3 m gap) is inside the engage gap (0.80 m since step 4) before it ends.
+        var bout = new Bout(Moves, Ai with { StartDelayFrames = 120 }, Roster.PlayerX, Roster.OpponentX);
         for (var tick = 0; tick < 700; tick++)
         {
             bout.Tick(new FighterInput(MoveAxis: 1));

@@ -33,6 +33,23 @@ public partial class OpponentController : Node
     private int _offset;
     private bool _footworkShown;
     private bool _reactionShown;
+    private PunchContact _contact = null!;
+    private GloveSquashTracker _squash = null!;
+    private Vector3 _shift;
+    private ReactionPose? _poseReaction;
+    private bool _posePending;
+
+    /// <summary>The CPU's head-reach table of this ring (null with the AI off): the limit per Head punch kind (smoke).</summary>
+    public HeadReachTable? HeadReach { get; private set; }
+
+    /// <summary>The CPU's plan of the last physics tick (smoke and tests); null when no CPU punch was in reach or the look is off.</summary>
+    public PunchPlan? LastPlan { get; private set; }
+
+    /// <summary>How many glove plans were solved for the CPU since setup: at most one per tick, only while a CPU punch is in reach (step 4 X2; smoke).</summary>
+    public int PlanSolves { get; private set; }
+
+    /// <summary>How many head-reach limit scans the setup builder made for this ring: 2 with the AI on, 0 with it off, never more (step 4 X4; smoke).</summary>
+    public int HeadReachSetupCalls { get; private set; }
 
     /// <summary>The tick number the bounce used on the last physics tick, including the phase offset (smoke and tests).</summary>
     public int LastFootworkTick { get; private set; }
@@ -47,7 +64,7 @@ public partial class OpponentController : Node
     public Stance Stance => _stance;
 
     /// <summary>Call before adding the node to the tree.</summary>
-    public void Setup(Node3D root, FighterDef opponent, FighterRoster roster, MoveSet moves, FootworkTuning footwork, Stance stance, HitReactionTuning hit)
+    public void Setup(Node3D root, FighterDef opponent, FighterRoster roster, MoveSet moves, FootworkTuning footwork, Stance stance, HitReactionTuning hit, FighterDef player)
     {
         _root = root;
         _moves = moves;
@@ -58,6 +75,10 @@ public partial class OpponentController : Node
         _offset = footwork.Idle.OpponentPhaseOffsetFrames;
         _height = (float)(roster.BaseHeight * opponent.Look.HeightScale);
         _facing = -1f;
+
+        // Step 4: the CPU's landing glove stops on the player's surface (the same Core geometry as the player's, facing -X).
+        _squash = new GloveSquashTracker(hit.Contact);
+        _contact = new PunchContact(hit.Contact, hit.Aim, BodySurface.Build(roster.Body, player.Look, roster.BaseHeight, roster.BaseWidth), -1.0, _animator.PivotY);
 
         // Run before the player's controller so the punch it plans this tick sees this tick's pose; a hit then starts the next tick (one tick of latency).
         ProcessPhysicsPriority = -1;
@@ -70,6 +91,70 @@ public partial class OpponentController : Node
         _bout = fight.Bout;
         _lastCpuX = _bout.Cpu.X;
         fight.ImpactLanded += OnImpact;
+
+        // Step 4 X4: the CPU's head-reach table, built once for this ring (one scan per CPU Head punch kind, never in a tick). A rule, so the look switch does not matter.
+        if (AiSwitch.Enabled)
+        {
+            HeadReach = HeadReachTable.Build(HeadReachTable.CpuHeadKinds, CpuHeadReachLimit);
+            _bout.Cpu.HeadReach = HeadReach.CanReach;
+        }
+    }
+
+    /// <summary>The setup scan for one kind: the CPU's rest arm for that kind's glove, the player's rest pose, the kind's turn with a zero offset (spec X4).</summary>
+    private double CpuHeadReachLimit(FighterState kind)
+    {
+        HeadReachSetupCalls++;
+        var yaw = PoseBlend.FullTurnDeg(kind, _moves.Visual, _stance);
+        return _contact.HeadReachLimit(_animator.RestArm(StanceRules.PunchSide(kind, _stance)), default, new UpperState(yaw, default), _moves.MinSeparationM, _moves.Get(kind).ReachM);
+    }
+
+    /// <summary>
+    /// The CPU's landing glove of this tick (step 4 X1 and X2): while its punch is in reach the plan is solved again from this tick's gap, the player's struck pose
+    /// and the CPU's own turn and bounce offset, as the player's adapter plans its own. At most one solve per tick; null otherwise.
+    /// </summary>
+    private LandingPunch? CpuLanding(Vector3 shift)
+    {
+        LastPlan = null;
+        if (!HitReactionSwitch.Enabled || _bout is null || _fight is null || !_bout.Cpu.PunchInReach)
+        {
+            return null;
+        }
+
+        var cpu = _bout.Cpu;
+        var side = StanceRules.PunchSide(cpu.State, _stance);
+        var upper = new UpperState(PoseBlend.FullTurnDeg(cpu.State, _moves.Visual, _stance), new Vec3(shift.X, shift.Y, shift.Z));
+        var plan = _contact.Plan(_animator.RestArm(side), _bout.Gap, _fight.Struck, upper, cpu.Target ?? PunchTarget.Head);
+        PlanSolves++;
+        LastPlan = plan;
+        if (_bout.CpuStrike is { Outcome: HitOutcome.Landed })
+        {
+            _squash.Start(side);
+        }
+
+        return new LandingPunch(_contact, plan, new Clearance(_bout.Gap, _fight.Struck));
+    }
+
+    /// <summary>
+    /// Poses the CPU's body for this frame from the bout state after this frame's tick (called by <see cref="FightController"/> at the end of its physics tick, step 4):
+    /// the CPU's punch, and the plan of a punch in reach (this tick's gap and the player's struck pose), with the squash of a landed one.
+    /// </summary>
+    public void PoseAfterTick()
+    {
+        if (!_posePending || _bout is null || _fight is null)
+        {
+            return;
+        }
+
+        var startedUsec = Time.GetTicksUsec();
+        _posePending = false;
+        var landing = CpuLanding(_shift);
+        if (!HitReactionSwitch.Enabled)
+        {
+            _squash.Stop();
+        }
+
+        _animator.Apply(PoseBlend.From(_bout.Cpu, _moves, _stance), _shift, _footwork.Lean, landing, _poseReaction, _squash.Step(), punch: _bout.Cpu.State);
+        LastTickUsec += Time.GetTicksUsec() - startedUsec;
     }
 
     public override void _ExitTree()
@@ -110,7 +195,7 @@ public partial class OpponentController : Node
             _lastCpuX = _bout.Cpu.X;
             blend = PoseBlend.From(_bout.Cpu, _moves, _stance);
 
-            // The CPU's punch is posed like a missed player punch (spec "Known limits"): fixed extend, no arm solve, no glove stop on the player.
+            // A CPU punch out of reach is posed like a missed player punch (fixed extend, no arm solve); one in reach stops on the player (CpuLanding, step 4).
             punch = _bout.Cpu.State;
         }
 
@@ -119,7 +204,18 @@ public partial class OpponentController : Node
         {
             shift = _footwork.Tick(walked, blend, LastFootworkTick);
             _footworkShown = true;
-            _animator.Apply(blend, shift, _footwork.Lean, null, reaction, punch: punch);
+            if (AiSwitch.Enabled && _bout is not null)
+            {
+                // With the AI on the arms are posed after the bout's tick of this frame (PoseAfterTick, called by the fight node), so a CPU punch is planned from the gap and
+                // the player's pose of the same tick even while the player walks.
+                _shift = shift;
+                _poseReaction = reaction;
+                _posePending = true;
+            }
+            else
+            {
+                _animator.Apply(blend, shift, _footwork.Lean, null, reaction, punch: punch);
+            }
         }
         else if (reaction is not null)
         {
