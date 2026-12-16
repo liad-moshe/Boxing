@@ -1,0 +1,1 @@
+- 2026-12-16 intake: route table trimmed (designer addendum, developer, qa, kb; boxing and tech-artist skipped), awaiting G1
