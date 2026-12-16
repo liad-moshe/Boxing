@@ -1,1 +1,3 @@
 - 2026-12-16 intake: route table trimmed (designer addendum, developer, qa, kb; boxing and tech-artist skipped), awaiting G1
+- 2026-12-16 G1: client approved route
+- 2026-12-16 game-designer: DONE — step 4 addendum (Part X, AC31-AC37) in docs/specs/ai-opponent.md; G2 pending, question C7
