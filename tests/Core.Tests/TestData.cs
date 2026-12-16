@@ -55,6 +55,9 @@ internal static class TestData
 
     public static AiTuning Ai() => AiTuning.Parse(AiText(), Moves());
 
+    /// <summary>The shipped tuning with the CPU's guard and slip chances at 0: a CPU that never defends, for the tests of steps 1a to 2 (the shipped data file is untouched).</summary>
+    public static AiTuning AiNoDefence() => Ai() with { GuardChance = 0, SlipChance = 0 };
+
     /// <summary>The shipped ai-opponent text with one edit applied to the parsed tree.</summary>
     public static string AiEdited(Action<JsonNode> edit)
     {

@@ -14,7 +14,7 @@ public class QaStep1aAiAcceptanceTests
 {
     private static readonly MoveSet Moves = TestData.Moves();
     // Step 1a behaviour: the CPU never attacks (the step 1b tests are in AiAttackTests).
-    private static readonly AiTuning Ai = TestData.Ai() with { AttackChance = 0 };
+    private static readonly AiTuning Ai = TestData.AiNoDefence() with { AttackChance = 0 };
     private static readonly FighterRoster Roster = TestData.Roster();
     private static readonly double Step = Moves.WalkSpeedMps / Moves.TickRate;
 

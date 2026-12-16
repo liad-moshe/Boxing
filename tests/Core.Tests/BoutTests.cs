@@ -13,7 +13,7 @@ public class BoutTests
 {
     private const int ThreeMinutes = 10800;
     private static readonly MoveSet Moves = TestData.Moves();
-    private static readonly AiTuning Ai = TestData.Ai();
+    private static readonly AiTuning Ai = TestData.AiNoDefence();
     private static readonly FighterRoster Roster = TestData.Roster();
     private readonly ITestOutputHelper _output;
 

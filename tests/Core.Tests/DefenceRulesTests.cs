@@ -12,7 +12,7 @@ namespace Boxing.Core.Tests;
 public class DefenceRulesTests
 {
     private static readonly MoveSet Moves = TestData.Moves();
-    private static readonly AiTuning Ai = TestData.Ai();
+    private static readonly AiTuning Ai = TestData.AiNoDefence();
     private static readonly FighterRoster Roster = TestData.Roster();
 
     private static readonly (ContactKind Kind, FighterState State)[] Punches =
