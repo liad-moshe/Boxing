@@ -1,9 +1,0 @@
-- 2026-12-16 intake: route table trimmed (designer addendum, developer, qa, kb; boxing and tech-artist skipped), awaiting G1
-- 2026-12-16 G1: client approved route
-- 2026-12-16 game-designer: DONE — step 4 addendum (Part X, AC31-AC37) in docs/specs/ai-opponent.md; G2 pending, question C7
-- 2026-12-16 G2: client approved step 4 addendum; C7 yes
-- 2026-12-16 developer: BLOCKED (XD3) — Core HeadReachTable + AC31-34 tests done; Anvil CPU vs Ghost jab limit 0.83 < engageGapM 1.00; ESCALATE designer
-- 2026-12-16 game-designer: DONE — XD3 resolved: approach.engageGapM 1.00 -> 0.80 (spec + data updated); remove Skip in HeadReachTableTests
-- 2026-12-17 developer: DONE — HeadReachTable, GloveSquashTracker, CPU arm plan (PoseAfterTick), smoke ai-glove; 1631 tests pass, smoke PASS (269 s local); engageGapM 0.80 adjustments to AC6 test
-- 2026-12-17 qa: PASS — 1654 tests, smoke PASS in 15 s wall-clock; 3 non-blocking smoke gaps (AC35 look-off compare, AC36 Southpaw reduced gaps, AC37 AC10 extension) accepted, disclosed in PR
-- 2026-12-17 kb-keeper: DONE — feature-map.md updated (3 rows added, 9 changed); input-map and ui-map unchanged
