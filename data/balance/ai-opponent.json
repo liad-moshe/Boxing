@@ -6,8 +6,8 @@
     "delayFrames": 60
   },
   "approach": {
-    "_comment": "Step 1a. engageGapM = the AI walks toward the player (at the normal walk speed of player-moves.json) while the gap is above this, then stops (Stalk). Must be > movement.minSeparationM and <= the reachM of the shortest punch in attack.plans (jab 1.10 today), so a plan thrown from the stop point can land. reengageMarginM = hysteresis: in Stalk the AI walks in again only once the gap is above engageGapM + this, so it does not jitter on the boundary. Ranges: engageGapM 0.85 to the shortest plan reach; reengageMarginM 0.02 to 0.30.",
-    "engageGapM": 1.00,
+    "_comment": "Step 1a. engageGapM = the AI walks toward the player (at the normal walk speed of player-moves.json) while the gap is above this, then stops (Stalk). Must be > movement.minSeparationM (0.75) and <= the reachM of the shortest punch in attack.plans (jab 1.10 today), so a plan thrown from the stop point can land. Step 4 (spec rule XD3, AC31): it must also be <= the HEAD-REACH LIMIT (the head-reach table of the CPU's first Head punch) of every roster pairing and both CPU stances; the lowest shipped limit is Anvil's jab on Ghost, 0.83 m, so the value is 0.80 (it was 1.00 until step 3; at 1.00 an Anvil CPU would short-miss every head jab and One-Two against Ghost). A new boxer or a body change that lowers a limit below this value must lower it again (a Core test prints the limits). reengageMarginM = hysteresis: in Stalk the AI walks in again only once the gap is above engageGapM + this, so it does not jitter on the boundary. Ranges: engageGapM above 0.75 (movement.minSeparationM) up to the lowest head-reach limit of the plans' first Head punches (0.83 today); reengageMarginM 0.02 to 0.30.",
+    "engageGapM": 0.80,
     "reengageMarginM": 0.10
   },
   "stalk": {
