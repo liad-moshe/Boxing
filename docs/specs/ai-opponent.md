@@ -1,6 +1,6 @@
 # Spec: AI opponent that fights back
 
-Status: steps 1a to 3: APPROVED (G2, 2026-12-13). Step 4 addendum (Part X, AC31 to AC37, extra X1): DRAFT, G2 PENDING.   Issue: #35
+Status: steps 1a to 3: APPROVED (G2, 2026-12-13). Step 4 addendum (Part X, AC31 to AC37, extra X1): APPROVED (G2, 2026-12-16; C7 answered yes).   Issue: #35
 
 Builds on docs/specs/player-controls.md (#10/#12), punch-contact.md (#21), head-body-punches.md (#24), boxer-footwork.md (#14) and punch-variety-and-pace.md (#27). It replaces the "idle opponent" of those specs; the amendments are listed at the end and are applied after G2. The earlier attempt (branch task/35-ai-opponent-fighting, PR #37) is not used.
 
@@ -253,7 +253,7 @@ None is built unless the client accepts it.
 
 **Step 4 addendum (G2 pending):**
 - **For the client (through the Producer):**
-  - C7. (Head-reach for the CPU) With the glove stop, the CPU's head jab and cross become a short miss at the far end of their reach, as yours already are, so the CPU is a little less dangerous at the very edge of its range. The test prints how much of the reach is lost; AC31 also requires that it still lands from its own engage distance. OK? Default: yes (same rule for both boxers). Alternative: keep the root-gap reach for its head punches and change only the glove look (then the CPU can hit you with a glove that visibly stops short).
+  - C7. (Head-reach for the CPU) With the glove stop, the CPU's head jab and cross become a short miss at the far end of their reach, as yours already are, so the CPU is a little less dangerous at the very edge of its range. The test prints how much of the reach is lost; AC31 also requires that it still lands from its own engage distance. OK? Default: yes (same rule for both boxers). Alternative: keep the root-gap reach for its head punches and change only the glove look (then the CPU can hit you with a glove that visibly stops short). Answered 2026-12-16: yes, same rule for both boxers.
 - **For the developer (no client answer needed; defaults given):**
   - XD1. The table's call needs the CPU's rest arm (`FighterAnimator.RestArm`) and the player's rest struck pose (`default StruckPose`). Default: build it in the adapter that owns the CPU's animator, at Setup, after both bodies exist, and hand the lookup to `Bout.Cpu.HeadReach` before the first tick.
   - XD2. (X6) Default: latch at the punch's start tick like the player's. If the developer finds the Startup is long enough for the walk (2 m/s: 3.3 cm per tick) to matter in play, report it; the alternative (ask the table on the first Active tick) changes `PlayerFighter` and is not done without the designer.
