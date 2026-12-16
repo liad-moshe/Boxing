@@ -6,3 +6,4 @@
 - 2026-12-16 game-designer: DONE — XD3 resolved: approach.engageGapM 1.00 -> 0.80 (spec + data updated); remove Skip in HeadReachTableTests
 - 2026-12-17 developer: DONE — HeadReachTable, GloveSquashTracker, CPU arm plan (PoseAfterTick), smoke ai-glove; 1631 tests pass, smoke PASS (269 s local); engageGapM 0.80 adjustments to AC6 test
 - 2026-12-17 qa: PASS — 1654 tests, smoke PASS in 15 s wall-clock; 3 non-blocking smoke gaps (AC35 look-off compare, AC36 Southpaw reduced gaps, AC37 AC10 extension) accepted, disclosed in PR
+- 2026-12-17 kb-keeper: DONE — feature-map.md updated (3 rows added, 9 changed); input-map and ui-map unchanged
