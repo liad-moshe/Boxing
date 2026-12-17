@@ -43,6 +43,10 @@ public sealed class PlayerFighter
     private PunchTarget _target;
     private bool _headReachable = true;
 
+    // Slice F1 (stamina): the extra Startup ticks and the damage multiplier of the condition the current punch started in, latched for the whole punch.
+    private int _startupExtra;
+    private double _damageMult = 1.0;
+
     // The reset of rule C7: the last tick of the window after an uncancelled punch end (0 = none). While _tickNumber <= this, only a named follow-up of
     // the chain's last punch may start; the chain is kept until something else starts.
     private int _resetLastTick;
@@ -78,12 +82,12 @@ public sealed class PlayerFighter
             }
 
             var def = _moves.Get(State);
-            if (_moveTick <= def.StartupFrames)
+            if (_moveTick <= StartupFrames)
             {
                 return MovePhase.Startup;
             }
 
-            return _moveTick <= def.StartupFrames + def.ActiveFrames ? MovePhase.Active : MovePhase.Recovery;
+            return _moveTick <= StartupFrames + def.ActiveFrames ? MovePhase.Active : MovePhase.Recovery;
         }
     }
 
@@ -96,12 +100,33 @@ public sealed class PlayerFighter
             return Phase switch
             {
                 MovePhase.Startup => _moveTick,
-                MovePhase.Active => _moveTick - def!.StartupFrames,
-                MovePhase.Recovery => _moveTick - def!.StartupFrames - def.ActiveFrames,
+                MovePhase.Active => _moveTick - StartupFrames,
+                MovePhase.Recovery => _moveTick - StartupFrames - def!.ActiveFrames,
                 _ => 0,
             };
         }
     }
+
+    /// <summary>
+    /// The Startup length of the current move in ticks: the move data's, plus the extra ticks of the condition the punch started in (slice F1; slips and
+    /// guard never get any). 0 when the state is not a timed move.
+    /// </summary>
+    public int StartupFrames => MoveSet.IsTimedMove(State) ? _moves.Get(State).StartupFrames + _startupExtra : 0;
+
+    /// <summary>The damage multiplier of the condition the current punch started in (1 when Fresh, with stamina off, or not punching); carried only, applied by slice F2.</summary>
+    public double PunchDamageMult => MoveSet.IsPunch(State) ? _damageMult : 1.0;
+
+    /// <summary>The stamina meter (slice F1), or null when stamina is off: then nothing below changes the fight.</summary>
+    public Stamina? Stamina { get; set; }
+
+    /// <summary>
+    /// True while a <see cref="Bout"/> ticks this fighter: the bout charges the outcome costs and then calls <see cref="SettleStamina"/> itself, so the costs of
+    /// a tick all come before its regen. Standalone, the fighter settles its meter at the end of its own tick.
+    /// </summary>
+    public bool DeferStaminaSettle { get; set; }
+
+    /// <summary>Ends the tick for the meter: regen (guard multiplier by the state now), then the condition. Called by the bout, or by <see cref="Tick(FighterInput)"/> standalone.</summary>
+    public void SettleStamina() => Stamina?.Settle(State is FighterState.GuardRaising or FighterState.Guarding);
 
     /// <summary>1-based tick inside GuardRaising (1 to raiseFrames); 0 in every other state.</summary>
     public int GuardFrame { get; private set; }
@@ -172,7 +197,7 @@ public sealed class PlayerFighter
         if (MoveSet.IsTimedMove(State))
         {
             _moveTick++;
-            if (_moveTick > _moves.Get(State).TotalFrames)
+            if (_moveTick > _moves.Get(State).TotalFrames + _startupExtra)
             {
                 if (MoveSet.IsPunch(State) && _moves.UnnamedResetFrames > 0)
                 {
@@ -247,6 +272,11 @@ public sealed class PlayerFighter
                 _contactReported = true;
                 Contact = ContactOf(State);
             }
+        }
+
+        if (!DeferStaminaSettle)
+        {
+            SettleStamina();
         }
     }
 
@@ -363,6 +393,7 @@ public sealed class PlayerFighter
     private void Begin(FighterState move, bool bodyHeld)
     {
         _bufferedMove = null;
+        SpendStaminaAndLatchCondition(move);
         var inReset = InReset;
         _resetLastTick = 0;
         if (IsSlip(move))
@@ -387,6 +418,25 @@ public sealed class PlayerFighter
 
         // The head-reach check is asked once, here, for a Head punch only; a Body punch always reaches.
         _headReachable = _target == PunchTarget.Body || HeadReach is null || !InReach(move) || HeadReach(move, OpponentX - X);
+    }
+
+    /// <summary>R2 and R5: the condition on this tick (before this action's own cost) decides a punch's extra Startup and carried damage multiplier; then the cost is paid.</summary>
+    private void SpendStaminaAndLatchCondition(FighterState move)
+    {
+        _startupExtra = 0;
+        _damageMult = 1.0;
+        if (Stamina is not { } stamina)
+        {
+            return;
+        }
+
+        if (!IsSlip(move))
+        {
+            _startupExtra = stamina.StartupExtraFrames;
+            _damageMult = stamina.DamageMult;
+        }
+
+        stamina.Spend(stamina.Costs.Of(move));
     }
 
     private void Start(FighterState move, int skippedStartupFrames)

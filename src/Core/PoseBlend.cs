@@ -86,7 +86,7 @@ public readonly record struct PoseBlend(
         var frame = fighter.PhaseFrame;
         return fighter.Phase switch
         {
-            MovePhase.Startup => frame / (double)def.StartupFrames,
+            MovePhase.Startup => frame / (double)fighter.StartupFrames,
             MovePhase.Active => 1.0,
             _ => (def.RecoveryFrames - frame + 1) / (double)(def.RecoveryFrames + 1),
         };

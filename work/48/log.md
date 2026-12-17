@@ -3,3 +3,4 @@
 - 2026-12-17 boxing-consultant: DONE — 14 findings (4 OK, 4 CHANGE, 6 ABSTRACTION), no blocker; wording fixes relayed to game-designer; bout-structure.md updated
 - 2026-12-17 game-designer: DONE — boxing wording fixes applied to stamina-condition.md; G2 pending
 - 2026-12-17 G2: client approved docs/specs/stamina-condition.md (Anvil/Ghost equal stamina 6 accepted for now)
+- 2026-12-17 developer: DONE — F1 built; build ok, 1753 tests pass, smoke PASS; diff ~1860 lines (prod ~560, tests+smoke ~1300), 3 systems -> ESCALATE diff size, G1 re-ask pending

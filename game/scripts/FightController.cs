@@ -48,6 +48,7 @@ public partial class FightController : Node
     private double _attackerHeight;
     private double _attackerWidth;
     private Vector3 _upperOffset;
+    private StaminaHud _staminaHud = null!;
 
     /// <summary>The player and the CPU with its brain (issue #35), ticked once per physics tick from here; the opponent controller reads it.</summary>
     public Bout Bout { get; private set; } = null!;
@@ -88,6 +89,9 @@ public partial class FightController : Node
     /// <summary>How long the last physics tick of this node took in microseconds (smoke, AC22 of issue #35).</summary>
     public ulong LastTickUsec { get; private set; }
 
+    /// <summary>The two stamina bars (slice F1), drawn from the bout's meters at the end of every physics tick.</summary>
+    public StaminaHud StaminaHud => _staminaHud;
+
     /// <summary>The controls hint label at the bottom of the screen.</summary>
     public Label HintLabel => _hintLabel;
 
@@ -104,7 +108,7 @@ public partial class FightController : Node
         _moves = moves;
         _stance = stance;
         _playerRoot = playerRoot;
-        Bout = new Bout(moves, GameSession.Ai, roster.PlayerX, roster.OpponentX);
+        Bout = new Bout(moves, GameSession.Ai, roster.PlayerX, roster.OpponentX, null, new StaminaSetup(GameSession.Stamina, player.Stats["stamina"], opponent.Stats["stamina"]));
         Fighter = Bout.Player;
         _lastX = Fighter.X;
         _banner = new ContactBanner(moves.ContactTextFrames);
@@ -130,6 +134,7 @@ public partial class FightController : Node
 
         var hud = new CanvasLayer { Name = "Hud" };
         AddChild(hud);
+        _staminaHud = new StaminaHud(hud, GameSession.Stamina);
 
         _contactLabel = MakeLabel("ContactLabel", string.Empty, 40);
         _contactLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 24);
@@ -148,6 +153,8 @@ public partial class FightController : Node
         _hitTakenLabel.AddThemeColorOverride("font_color", HitTakenColor);
         _hitTakenLabel.Visible = false;
         hud.AddChild(_hitTakenLabel);
+
+        _staminaHud.Refresh(Bout.Player.Stamina, Bout.Cpu.Stamina);
 
         _hintLabel = MakeLabel("ControlsHint", HintText, 20);
         _hintLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide, Control.LayoutPresetMode.Minsize, 16);
@@ -265,6 +272,7 @@ public partial class FightController : Node
         _comboLabel.Visible = _comboBanner.IsVisible;
         _hitTakenLabel.Text = _hitTakenBanner.Text;
         _hitTakenLabel.Visible = _hitTakenBanner.IsVisible;
+        _staminaHud.Refresh(Bout.Player.Stamina, Bout.Cpu.Stamina);
         LastTickUsec = Time.GetTicksUsec() - startedUsec;
     }
 

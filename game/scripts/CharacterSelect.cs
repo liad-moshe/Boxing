@@ -5,7 +5,7 @@ namespace Boxing.Game;
 
 /// <summary>
 /// Character select screen (two steps), built from code-only Controls. State lives in
-/// <see cref="CharacterSelectFlow"/>; the highlight in <see cref="MenuSelection"/>. Stats are display-only.
+/// <see cref="CharacterSelectFlow"/>; the highlight in <see cref="MenuSelection"/>. Only the stamina stat has a gameplay effect so far (issue #48, it sets the boxer's max stamina in the ring); the other stats are display-only.
 /// </summary>
 public partial class CharacterSelect : Control
 {
