@@ -1,0 +1,1 @@
+- 2026-12-17 intake: route design-only mechanic (designer opus -> boxing -> G2), pending G1
