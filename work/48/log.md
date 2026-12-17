@@ -1,2 +1,3 @@
 - 2026-12-17 intake: route table (full: designer, boxing, developer, qa, kb; tech-artist skipped); issue #48
 - 2026-12-17 game-designer: DONE — docs/specs/stamina-condition.md (DRAFT), fight-feel.json stamina block (enabled flag), design-notes; roadmap M1 wording fixed by Producer
+- 2026-12-17 boxing-consultant: DONE — 14 findings (4 OK, 4 CHANGE, 6 ABSTRACTION), no blocker; wording fixes relayed to game-designer; bout-structure.md updated
