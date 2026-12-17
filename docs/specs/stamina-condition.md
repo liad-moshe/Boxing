@@ -1,6 +1,6 @@
 # Spec: Stamina core and condition (slice F1)
 
-Status: DRAFT   Issue: #48
+Status: APPROVED   Issue: #48
 
 Slice F1 of docs/specs/fight-feel-architecture.md (APPROVED at G2, 2026-12-17; Part 4 "T7 Condition", AC1, AC33, AC34, Q4).
 This is the short slice spec that the architecture asks for: it carves F1 out, adds nothing to the design and points back
