@@ -1,0 +1,1 @@
+- 2026-12-17 intake: route table (full: designer, boxing, developer, qa, kb; tech-artist skipped); issue #48
