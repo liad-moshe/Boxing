@@ -214,23 +214,29 @@ data/balance/fighters.json (`stats.stamina`, `statMax`), data/balance/player-mov
 flow skip).
 Gap-fill done by this spec in the block (values and the labelled abstraction text untouched): the `enabled` switch and the
 ranges and key mapping in `_comment`. The shipped numbers were checked against the intent (a masher tires in a few seconds,
-a patient boxer never does; worked figures in work/48/design-notes.md) and need no change.
+a patient boxer never does) and need no change.
 
 ## Boxing notes
-Reviewed in the architecture's claim 9 (work/46/boxing-review.md; lasting note docs/boxing/bout-structure.md). This slice
-adds no new claim.
-- Lab fatigue lowered punch force, by about 4 percent overall and 7 to 8 percent for the cross and the lead hook [S24], and for
-  every punch type in another study [S23]. Punch speed was not measured in either, so nothing in the game, the HUD text, the
-  tips or the playtest wording says a tired boxer punches slower.
-- In real elite bouts punch volume stayed about the same over three rounds while rated fatigue and guard-drop time rose
-  [S25]. That supports "a punch can always be thrown" and the later guard droop cue (F8).
-GAMEPLAY ABSTRACTION: Tired and Exhausted damage multipliers (`tiredDamageMult`, `exhaustedDamageMult`, applied from F2) and
-extra Startup frames are exaggerated game penalties instead of a few percent of force loss [S23][S24] — the player must feel
-stamina. The extra Startup is a game choice with no boxing claim behind it.
-GAMEPLAY ABSTRACTION: a stamina meter with fixed costs per action and a regen per second instead of the unmeasured energy a
-real boxer spends [S23][S24][S25] — a readable pacing resource (pillar 1).
+Reviewed in the architecture's claim 9; lasting note: docs/boxing/bout-structure.md. This slice adds no new claim.
+- Lab fatigue (a rowing task [S23], a leg circuit [S24], not a bout) lowered punch force, by about 4 percent overall and 7 to 8
+  percent for the cross and the lead hook [S24], and for every punch type in another study [S23]. Fist speed was not measured in
+  either [S23][S24]; [S23] also reports a longer time to reach given force levels after fatigue, which is force build-up after a
+  rowing task, not hand speed. So nothing in the game, the HUD text, the tips or the playtest wording says a tired boxer punches
+  slower.
+- In real elite amateur bouts, punch volume stayed about the same over three rounds while rated fatigue rose every round, and
+  guard-drop time rose from round 1 to round 2 (the authors say this may be pacing) [S25]. That supports "a punch can always
+  be thrown" and the later guard droop cue (F8).
+GAMEPLAY ABSTRACTION: `tiredDamageMult` and `exhaustedDamageMult` (applied from F2) are exaggerated versions of the measured
+force loss of a few percent [S23][S24] — the player must feel stamina.
+GAMEPLAY ABSTRACTION: Tired and Exhausted add Startup frames, but no allowed source measured any fatigue effect on punch speed
+[S23][S24] — a game-only penalty so a spent boxer is visibly slower to start; it is not a boxing claim.
+GAMEPLAY ABSTRACTION: a stamina meter with fixed costs per action (heavier punches cost more, slips cost too, by design) and a
+regen per second instead of the unmeasured energy a real boxer spends [S23][S24][S25] — a readable pacing resource (pillar 1).
+GAMEPLAY ABSTRACTION: a button-masher throws about a punch per second or more and tires in seconds, while real elite amateurs
+threw about 20 to 21 punches a minute [S17][S18] — costs are scaled to the game's pace, not to real output.
 GAMEPLAY ABSTRACTION: the guard recovers stamina at `guardRegenMult` of the normal rate and a blocked punch costs
-`costs.blockedHit` — no allowed source gives either; they make holding the guard a trade-off instead of free safety.
+`costs.blockedHit` instead of any measured energy cost of guarding (no allowed source found; [S25] only shows guard-drop time
+rising with rated fatigue) — makes holding the guard a trade-off instead of free safety.
 GAMEPLAY ABSTRACTION: the stamina stat gives `perStatPointShare` more or less max stamina per point instead of any measured
 endurance — makes the roster stat count (Q4).
 GAMEPLAY ABSTRACTION: both boxers share one set of costs, regen and thresholds; only the stat changes max stamina (symmetry).
