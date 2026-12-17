@@ -30,3 +30,9 @@ G1 (route) · G2 (spec). G3 not applicable (nothing to playtest); G4 = client me
 - Every slice small enough for one task (about 400 lines, at most 3 systems).
 - The reference clip is a copyrighted film; the spec cites it generically and copies no names, likenesses or scenes.
 - Files likely touched: docs/specs/fight-feel-architecture.md, data/balance/ (drafts), work/46/*
+
+## Updates
+- 2026-12-17 G1 approved (Route OK). G2 approved (client: "Spec OK, all recs": Q1 A, Q2 accept, Q3 3x90 s, Q4 yes, Q5 M3, Q6 accept, Q7 symmetric surge with switch).
+- Extra role run: game-designer (sonnet, no override) applied the 9 boxing ADJUST rows, then recorded G2 decisions.
+- Skipped: developer, qa, kb-keeper. `git diff --name-only main...HEAD` shows no src/, game/ or project.godot change; no code to build or test. JSON parse check done by the Producer.
+- Producer edits: docs/roadmap.md (M3 "Full Bout"), docs/vision.md (camera decision 2026-12-17).

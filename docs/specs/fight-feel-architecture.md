@@ -1,6 +1,14 @@
 # Spec: Fight-feel architecture (camera states, range and ropes, momentum, fatigue and rounds)
 
-Status: DRAFT   Issue: #46
+Status: APPROVED (G2, client, 2026-12-17)   Issue: #46
+
+G2 decisions (client, 2026-12-17): the client approved this spec and accepted the recommendation on every question.
+Q1 option A (side-on base; Pocket side-on; Chase a bounded three-quarter angle, yaw <= 30 deg; low angle and cutaways only
+while paused; one data flag turns all layers off). Q2 accept: declined extras X1 (gap zoom, as the Pocket state) and X3
+(shake, pocket-only) of #16 are re-opened. Q3 rounds of 3 x 90 s. Q4 stats go live (reach, power, chin, stamina; speed and
+defense stay display-only). Q5 add milestone M3 "Full Bout" to docs/roadmap.md (the Producer edits it) and assign slices F10
+to F21 to it. Q6 accept both rule changes (longer Recovery on missed power punches, jab exempt; hit-stop pauses the round
+clock). Q7 symmetric surge with `surge.enabled` as a switch, built in F15 and judged at the F15 playtest (G3).
 
 This is an architecture spec. It is built in the follow-up slices listed in "Phased slicing" at the end. Each slice
 gets its own task, its own G2 on the part it builds (an amendment to this spec, or a short slice spec that points
@@ -570,33 +578,25 @@ before slice F13 (ropes), F14 (clinch) and F17 (corner). Until then these are ga
 - Difficulty levels, career, settings menu, rebinding, gamepad, save data (unchanged roadmap skips).
 - Any external asset: crowd, corner, stool, swelling and audio are primitives, shaders and synthesised sound.
 
-## QUESTIONS
-For the client (relayed by the Producer):
-- Q1 (camera vs the "Camera: side-on" decision, 2026-11-21). **Recommended A:** keep side-on as the base; Pocket is
-  side-on (just closer); Chase is a bounded three-quarter angle (yaw <= 30 deg, <= 2.5 s, screen sides never swap,
-  off on narrow windows); low angle and cutaways only while the fight is paused; one data flag turns all layers off.
-  **B:** true over-the-shoulder chase (yaw up to about 75 deg), closer to the reference clip, which would amend the
-  side-on decision in vision.md. **C:** side-on only, no Chase.
-- Q2 (reverses #16 G2 declines). The Pocket state revives declined extra X1 (gap zoom) as a discrete state with
-  hysteresis, and impact shake revives declined X3 as a pocket-only, <= 3 cm, no-roll shake. **Recommended:** accept
-  both as specified; alternative: keep both declined and rely on punch-in and hit-stop only.
-- Q3 (round format). **Recommended:** 3 rounds of 90 s (about 5 min with corners, pillar 3). Alternatives: 3 x 180 s,
-  or 12 x 180 s as a later "full bout" mode.
-- Q4 (stats become live). Reach, power, chin and stamina stats start changing play (small per-point effects; speed
-  and defense stay display-only for now). **Recommended:** yes; alternative: keep stats display-only and give both boxers
-  identical numbers.
-- Q5 (milestones). Rounds, corners, clinch, knockdowns and tactical footwork are on the M1 skip-list and M2 is look and
-  sound only, so 12 slices need a new **M3 "Full Bout"** in docs/roadmap.md (Producer). **Recommended:** add M3.
-- Q6 (rule changes to shipped moves). Missed power punches get longer Recovery (jab exempt) and hit-stop pauses the
-  round clock. **Recommended:** accept; both keep the fight readable and punish mashing.
-- Q7 (the surge "waking the beast"). The boxing review warned that waking a dominant boxer when you land on him teaches
-  that landing clean is bad. It is now a comeback burst driven by the surging boxer's own fury (hurt taken, pressure
-  survived), shown by a 0.6 s telegraph, cancelled by any clean landing (which scores normally), with no penalty to the
-  lander. A trade-off remains: a long unanswered flurry still builds the victim's fury, so sustained dominance meets a
-  telegraphed comeback. **Recommended:** keep it symmetric (both boxers) with `surge.enabled` as a switch, build it in
-  slice F15, and judge it at that slice's playtest (G3); if it still feels like landing is punished, ship F15 with
-  `enabled` false or CPU-only (`symmetric` false). Alternative: drop surge and rely on momentum, composure and heart.
+## Resolved questions
+All seven were answered by the client at G2 (2026-12-17), each as recommended.
+- Q1 (camera vs the "Camera: side-on" decision, 2026-11-21): **option A.** Side-on stays the base; Pocket is side-on
+  (just closer); Chase is a bounded three-quarter angle (yaw <= 30 deg, <= 2.5 s, screen sides never swap, off on narrow
+  windows); low angle and cutaways only while the fight is paused; one data flag turns all layers off. (B, a true
+  over-the-shoulder chase, and C, no Chase, were not chosen.)
+- Q2 (reverses #16 G2 declines): **accept.** Pocket revives declined extra X1 (gap zoom) as a discrete state with
+  hysteresis; impact shake revives declined X3 as a pocket-only, <= 3 cm, no-roll shake.
+- Q3 (round format): **3 rounds of 90 s** (about 5 min with corners, pillar 3).
+- Q4 (stats become live): **yes.** Reach, power, chin and stamina change play with small per-point effects; speed and
+  defense stay display-only for now.
+- Q5 (milestones): **add M3 "Full Bout"** to docs/roadmap.md for slices F10 to F21 (the Producer edits the roadmap).
+- Q6 (rule changes to shipped moves): **accept both.** Missed power punches get longer Recovery (jab exempt); hit-stop
+  pauses the round clock.
+- Q7 (the surge "waking the beast"): **symmetric (both boxers) with `surge.enabled` as a switch**, built in slice F15 and
+  judged at the F15 playtest (G3). If it still feels like landing is punished, ship F15 with `enabled` false or CPU-only
+  (`symmetric` false).
 
+Follow-ups for other roles (unchanged):
 For the Producer: existing specs need amendments when their slice lands: dynamic-fight-camera.md (yaw allowed in
 Chase only; X1/X3), ai-opponent.md (AI uses counters, clinch, pivot, escalation), player-controls.md (F, R),
 punch-variety-and-pace.md (whiff Recovery). The roadmap M1 skip-list still lists hooks, uppercuts and body shots,
@@ -617,27 +617,30 @@ Five things the client checks by hand at each slice's G3 (each slice keeps the i
 ## Phased slicing
 Ordered. Each slice is one task: about 400 lines of diff, at most 3 systems, and it owns the ACs listed. "Types" follow
 docs/process/routing.md. "BC" = boxing-consultant needed, "TA" = tech-artist needed (M2+ only).
+Milestones (Q5, client G2 2026-12-17): F1 to F4 are M1, F5 to F9 are M2, and the 12 slices F10 to F21 are all assigned to the
+new **M3 "Full Bout"** (the Producer adds M3 to docs/roadmap.md). Slices F5 (shake) and F6 (Pocket) re-open the declined
+#16 extras X3 and X1 with the client's G2 approval (Q2).
 | # | Slice | Type | Parts | Depends on | Milestone | TA | BC | Systems (max 3) | ACs |
 |---|---|---|---|---|---|---|---|---|---|
 | F1 | Stamina core and condition | New combat mechanic | 4 | — | M1 (roadmap item) | no | yes (9) | Core stamina; Bout/fighter costs; HUD bar | AC1, AC33, AC34 |
 | F2 | Health, wear, KO and points decision (one round) | New combat mechanic | 3, 4 | F1 | M1 (roadmap item) | no | yes (10) | Core health; Bout end + scoring; HUD/end text | AC1, AC28, AC34, AC41 (single round) |
 | F3 | Range bands and live reach | New combat mechanic | 2 | — | M1 | no | yes (8) | Core band; reach from stats; AI engage check | AC1, AC12, AC13 |
 | F4 | Overcommit and counters | New combat mechanic | 3 | F2 | M1 | no | yes (7) | Core whiff/counter; fighter Recovery; banner | AC1, AC21, AC22, AC23 |
-| F5 | Impact: hit-stop, exchange, shake, cue events | New combat mechanic | 3 | F3, F4 | M2 | yes | no | Core hit-stop + events; camera shake; adapter | AC2, AC29, AC30, AC31, AC32 |
-| F6 | Camera framing: context input, Mid/Pocket | Visual feature | 1 | F3 | M2 | yes | no | camera rig; camera tuning; adapter | AC2, AC3, AC4, AC5, AC6, AC7 |
+| F5 | Impact: hit-stop, exchange, shake (re-opens declined #16 extra X3, client G2 2026-12-17), cue events | New combat mechanic | 3 | F3, F4 | M2 | yes | no | Core hit-stop + events; camera shake; adapter | AC2, AC29, AC30, AC31, AC32 |
+| F6 | Camera framing: context input, Mid/Pocket (Pocket re-opens declined #16 extra X1 gap zoom, client G2 2026-12-17) | Visual feature | 1 | F3 | M2 | yes | no | camera rig; camera tuning; adapter | AC2, AC3, AC4, AC5, AC6, AC7 |
 | F7 | Chase camera layer (after Q1) | Visual feature | 1 | F6 | M2 | yes | no | camera rig; retreat tracker; tests | AC6, AC7, AC8, AC9, AC10 |
 | F8 | Fatigue and damage sensory visuals | Visual feature | 4 | F1, F2 | M2 | yes | no | cue functions; animator/footwork; shader | AC2, AC44 |
 | F9 | Synthesised audio cues | Visual feature | 3, 4 | F5 | M2 | yes | no | audio synth; cue player; crowd bed | AC2, AC30 (S/P) |
-| F10 | Multiple rounds, per-round scoring, escalation | New combat mechanic | 4 | F2 | M3 (proposed) | no | yes (6, 10) | BoutFlow; scoring; AI escalation | AC41, AC43 |
-| F11 | Body work effects and guard drop (small, optional) | New combat mechanic | 3 | F1, F2 | M3 (proposed; body shots are on the M1 skip-list though #24 shipped targeting) | no | yes (2; done, labelled game effect) | Core body damage; fighter speed/guard; tests | AC27, AC48 |
-| F12 | Stopping jab and slip-step | New combat mechanic | 2 | F3 | M3 (proposed) | no | yes (8) | fighter walk; Bout events; tests | AC14, AC15 |
-| F13 | Ropes, pinned, pivot-out (R) | New combat mechanic | 2 | F1, F3 | M3 (proposed) | no | yes (4; needs S3 text copy first) | Core rope state; pivot move; input | AC16, AC17, AC18 |
-| F14 | Clinch (F) | New combat mechanic | 2 | F1, F3 | M3 (proposed) | if visual | yes (1; needs S16/S20 text copy first) | Core clinch; Bout/fighter lock; pose | AC19, AC20 |
-| F15 | Momentum, fury and telegraphed surge (after Q7) | New combat mechanic | 3 | F2, F4 | M3 (proposed) | no | no | Core momentum; fury and surge; AI hooks | AC24, AC25, AC26, AC47 |
-| F16 | Knockdown, count, get-up (forgiving every round) | New combat mechanic | 4 | F2, F10 | M3 (proposed) | if visual | yes (5; done, mercy rule is a game rule) | Core knockdown; BoutFlow pause; get-up input/pose | AC38, AC39, AC40, AC45, AC46 |
-| F17 | Corner between rounds | New combat mechanic | 4 | F10 | M3 (proposed) | yes | yes (11; World Boxing text copy first) | Corner recovery; corner scene primitives; advice line | AC42 |
-| F18 | Knockdown and cutaway cameras | Visual feature | 1 | F6, F16, F17 | M3 (proposed) | yes | no | camera rig; cutaway shots; tests | AC6, AC11 |
-| F19 | Eye swelling and partial vision | New combat mechanic | 4 | F2, F17 | M3 (proposed) | yes | yes (3) | Core swelling; AI tell/defence; vignette | AC35 |
-| F20 | Composure and heart (second wind) | New combat mechanic | 3, 4 | F4, F15 | M3 (proposed) | no | no | Core composure; heart; cue event | AC36, AC37 |
-| F21 | AI tactics: counters, clinch, pivot, surge use | New combat mechanic | 2, 3 | F4, F13, F14, F15 | M3 (proposed) | no | yes (4, 7; done, F13/F14 text re-check) | AiBrain; ai-opponent.json; tests | AC23, AC45 (re-run) |
+| F10 | Multiple rounds, per-round scoring, escalation | New combat mechanic | 4 | F2 | M3 Full Bout | no | yes (6, 10) | BoutFlow; scoring; AI escalation | AC41, AC43 |
+| F11 | Body work effects and guard drop (small, optional) | New combat mechanic | 3 | F1, F2 | M3 Full Bout (body shots are on the M1 skip-list though #24 shipped targeting) | no | yes (2; done, labelled game effect) | Core body damage; fighter speed/guard; tests | AC27, AC48 |
+| F12 | Stopping jab and slip-step | New combat mechanic | 2 | F3 | M3 Full Bout | no | yes (8) | fighter walk; Bout events; tests | AC14, AC15 |
+| F13 | Ropes, pinned, pivot-out (R) | New combat mechanic | 2 | F1, F3 | M3 Full Bout | no | yes (4; needs S3 text copy first) | Core rope state; pivot move; input | AC16, AC17, AC18 |
+| F14 | Clinch (F) | New combat mechanic | 2 | F1, F3 | M3 Full Bout | if visual | yes (1; needs S16/S20 text copy first) | Core clinch; Bout/fighter lock; pose | AC19, AC20 |
+| F15 | Momentum, fury and telegraphed surge (after Q7) | New combat mechanic | 3 | F2, F4 | M3 Full Bout | no | no | Core momentum; fury and surge; AI hooks | AC24, AC25, AC26, AC47 |
+| F16 | Knockdown, count, get-up (forgiving every round) | New combat mechanic | 4 | F2, F10 | M3 Full Bout | if visual | yes (5; done, mercy rule is a game rule) | Core knockdown; BoutFlow pause; get-up input/pose | AC38, AC39, AC40, AC45, AC46 |
+| F17 | Corner between rounds | New combat mechanic | 4 | F10 | M3 Full Bout | yes | yes (11; World Boxing text copy first) | Corner recovery; corner scene primitives; advice line | AC42 |
+| F18 | Knockdown and cutaway cameras | Visual feature | 1 | F6, F16, F17 | M3 Full Bout | yes | no | camera rig; cutaway shots; tests | AC6, AC11 |
+| F19 | Eye swelling and partial vision | New combat mechanic | 4 | F2, F17 | M3 Full Bout | yes | yes (3) | Core swelling; AI tell/defence; vignette | AC35 |
+| F20 | Composure and heart (second wind) | New combat mechanic | 3, 4 | F4, F15 | M3 Full Bout | no | no | Core composure; heart; cue event | AC36, AC37 |
+| F21 | AI tactics: counters, clinch, pivot, surge use | New combat mechanic | 2, 3 | F4, F13, F14, F15 | M3 Full Bout | no | yes (4, 7; done, F13/F14 text re-check) | AiBrain; ai-opponent.json; tests | AC23, AC45 (re-run) |
 Each mechanic slice ships with a minimal CPU use of its mechanic only where an AC needs it; richer CPU behaviour is F21.

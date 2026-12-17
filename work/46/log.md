@@ -2,3 +2,4 @@
 - 2026-12-17 game-designer: NEEDS-CLIENT — spec fight-feel-architecture.md (45 ACs, 21 slices F1-F21), draft fight-feel.json; Q1-Q6 open for G2; 11 claims for boxing review
 - 2026-12-17 boxing-consultant: DONE — 33 findings (12 SUPPORTED, 9 ADJUST, 12 ABSTRACTION-OK); new sources S21-S26, docs/boxing/bout-structure.md; some PDF rulebooks unreadable so unverified; ESCALATE surge rule to designer
 - 2026-12-17 game-designer (revision, sonnet): DONE — 9/9 ADJUST applied, surge reworked (fury+telegraph), AC46-48 added, Q7 added; spec ready for G2
+- 2026-12-17 G2: approved by client, all Q1-Q7 recommendations. Designer marked spec APPROVED. Roadmap M3 + vision decision added by Producer. developer/qa/kb skipped (no code). Next: ship

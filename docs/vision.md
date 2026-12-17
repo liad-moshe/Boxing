@@ -28,6 +28,9 @@ boxing to start, and real boxing knowledge pays off.
 ## Client decisions
 - 2026-11-21 — **Camera: side-on**, like a classic fighting game. Both boxers stay in view, which keeps
   distance and timing readable (pillar 1).
+- 2026-12-17 — **Camera: side-on stays the base.** Closer pocket framing, a short bounded over-the-shoulder
+  chase, and low-angle and corner cutaways are allowed as layers on top of it (never replacing it, and they
+  can all be switched off). Approved with docs/specs/fight-feel-architecture.md (issue #46).
 - 2026-11-21 — **Default difficulty: forgiving.** New players should get to read the opponent and learn
   the fundamentals before being punished for mistakes.
 
