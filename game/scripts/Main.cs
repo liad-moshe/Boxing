@@ -60,7 +60,7 @@ public partial class Main : Node3D
         var footwork = GameSession.Footwork;
         var hitReaction = GameSession.HitReaction;
         var opponentController = new OpponentController { Name = "OpponentFootwork" };
-        opponentController.Setup(GetNode<Node3D>("OpponentFighter"), opponent, roster, moves, footwork, opponentStance, hitReaction);
+        opponentController.Setup(GetNode<Node3D>("OpponentFighter"), opponent, roster, moves, footwork, opponentStance, hitReaction, player);
 
         // The ring is the fight: the player's boxer is controllable from the first physics tick.
         var fight = new FightController { Name = "Fight" };

@@ -34,9 +34,8 @@ public partial class FightController : Node
     private PunchContact _contact = null!;
     private HitReactionTuning _hit = null!;
     private OpponentController _opponent = null!;
-    private int _ticksSinceContact = -1;
+    private GloveSquashTracker _squash = null!;
     private HitOutcome _playerOutcome = HitOutcome.Landed;
-    private BodySide _squashSide;
     private ContactBanner _banner = null!;
     private Label _contactLabel = null!;
     private ContactBanner _comboBanner = null!;
@@ -83,6 +82,9 @@ public partial class FightController : Node
     /// <summary>The player's hit reaction amounts of the last physics tick (smoke and tests); all zero unless a CPU punch landed lately.</summary>
     public ReactionPose LastReaction { get; private set; }
 
+    /// <summary>The player's upper body as posed on the last physics tick, in the player's own forward coordinates (what the CPU's landing glove aims at, step 4 X3; the opponent node reads it one tick old).</summary>
+    public StruckPose Struck { get; private set; }
+
     /// <summary>How long the last physics tick of this node took in microseconds (smoke, AC22 of issue #35).</summary>
     public ulong LastTickUsec { get; private set; }
 
@@ -111,6 +113,7 @@ public partial class FightController : Node
         _hitReaction = new HitReaction(hit.Reaction);
         _animator = new FighterAnimator(playerRoot, player, roster, moves, 1f, stance);
         _hit = hit;
+        _squash = new GloveSquashTracker(hit.Contact);
         Fighter.HeadReach = CanReachHead;
         _opponent = opponentController;
         _attackerHeight = roster.BaseHeight * player.Look.HeightScale;
@@ -249,10 +252,12 @@ public partial class FightController : Node
         }
 
         _upperOffset = offset;
+        Struck = new StruckPose(offset.X - (hitPose.RockBackH * _attackerHeight), offset.Y, hitPose.TorsoPitchDeg, hitPose.HeadPitchDeg);
         var (landing, squash, missLift, missDip) = LandedPunchLook(offset, blend);
         _animator.Apply(blend, offset, lean, landing, reaction, squash, missLift, Fighter.State, missDip);
 
         _tick++;
+        _opponent.PoseAfterTick();
 
         _contactLabel.Text = _banner.Text;
         _contactLabel.Visible = _banner.IsVisible;
@@ -273,7 +278,7 @@ public partial class FightController : Node
         if (!HitReactionSwitch.Enabled)
         {
             LastPlan = null;
-            _ticksSinceContact = -1;
+            _squash.Stop();
             return (null, null, 0.0, null);
         }
 
@@ -298,22 +303,12 @@ public partial class FightController : Node
             LastPlan = plan;
             if (Fighter.Contact != ContactKind.None && Fighter.PunchWillLand && _playerOutcome == HitOutcome.Landed)
             {
-                _ticksSinceContact = 0;
-                _squashSide = side;
+                _squash.Start(side);
                 ImpactLanded?.Invoke(new ContactImpact(Fighter.Contact, plan.Part, side, 1));
             }
         }
 
-        GloveSquashState? squash = null;
-        if (_ticksSinceContact >= 0)
-        {
-            var c = _hit.Contact;
-            var total = c.SquashAttackFrames + c.SquashHoldFrames + c.SquashReturnFrames;
-            squash = new GloveSquashState(_squashSide, GloveSquash.Scale(c, _ticksSinceContact));
-            _ticksSinceContact = _ticksSinceContact + 1 >= total ? -1 : _ticksSinceContact + 1;
-        }
-
-        return (landing, squash, missLift, missDip);
+        return (landing, _squash.Step(), missLift, missDip);
     }
 
     /// <summary>

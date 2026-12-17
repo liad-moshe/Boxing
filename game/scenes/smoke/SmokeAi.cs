@@ -15,7 +15,8 @@ public partial class Smoke
     {
         // The walk-in checks are step 1a's: with no attack roll passing, the CPU only walks, holds and follows (SmokeAiAttack.cs has the attacks).
         GameSession.AiOverride = GameSession.Ai with { AttackChance = 0 };
-        var (_, opponent, fight, _) = await Fresh("anvil", "ghost", Stance.Orthodox, look: true, footwork: true);
+        var (_, opponent, fight, offController) = await Fresh("anvil", "ghost", Stance.Orthodox, look: true, footwork: true);
+        Expect(offController.HeadReach is null && offController.HeadReachSetupCalls == 0, "AiSwitch off: a CPU head-reach table was built (AC31)");
         var player = _main!.GetNode<Node3D>("PlayerFighter");
         var camera = _main.GetNode<FightCamera>("Camera");
         var roster = GameSession.Roster;

@@ -70,7 +70,9 @@ public partial class Smoke
         await WaitUntil(() => fight.Bout.Cpu.State == FighterState.Cross && fight.Bout.Cpu.Phase == MovePhase.Active && fight.Bout.Cpu.PhaseFrame == 2, 40, "the CPU counter cross");
         Expect(fight.Bout.Cpu.ChainLength == 1 && fight.Bout.Brain.State == AiState.Recover, "the counter was not a chain of one followed by Recover");
         var minExtend = 0.5f * (float)moves.Visual.PunchExtendH * height;
-        Expect((cpu.GetNode<Node3D>(rear).Position - rest[rear].Origin).X <= -minExtend, $"the counter's rear glove {rear} did not extend toward the player");
+        // Step 4: a counter in reach stops on the player, so it travels as far as its plan says (at least half of it), not the fixed extension.
+        var travel = (float)(_main!.GetNode<OpponentController>("OpponentFootwork").LastPlan?.TravelM ?? 0);
+        Expect(travel > 0.02f && (cpu.GetNode<Node3D>(rear).Position - rest[rear].Origin).X <= -0.5f * travel, $"the counter's rear glove {rear} did not extend toward the player (plan travel {travel:0.000}, moved {(cpu.GetNode<Node3D>(rear).Position - rest[rear].Origin).X:0.000})");
         Expect((cpu.GetNode<Node3D>(lead).Position - rest[lead].Origin).X >= -0.25f * minExtend, $"the counter moved the lead glove {lead}");
     }
 }
