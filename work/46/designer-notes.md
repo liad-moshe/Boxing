@@ -20,6 +20,14 @@
 - Clinch with inside punching allowed: rejected for now (needs referee rules; the clinch is a reset tool).
 - Per-boxer momentum meters: rejected (two numbers to read, harder to make "swings" visible).
 
+## Revision after boxing review (2026-12-17)
+All 9 ADJUST rows applied (holding/break, body drain, swollen eye, corner, ropes, three-knockdown rule, reach/style, fatigue, evenMargin); the 12 ABSTRACTION-OK rows now each have a GAMEPLAY ABSTRACTION line or [S#]. Key changes:
+- Three-knockdown rule relabelled as a game rule (not ABC); `mercyRuleEnabled` switch. Fatigue penalties labelled exaggerated, "slower punches" dropped as a claim. Body drain, swelling vision, corner care, rope angles, clinch break shown as game effects. `evenMargin` 1 -> 0 (10-10 only on exactly equal totals), score floor 6 added.
+- Forgiving by default: get-up extra cost now counts knockdowns in the current round only and is capped (`maxExtraHits`); AC45 covers every round, new AC46 (first knockdown of any round costs `hitsNeeded`), AC48 (wear and body damage fully optional). Wear 0.35 -> 0.15 with a 25 percent cap; body losses reduced and corner heals half the body damage (0.15 -> 0.5).
+- Surge reworked. Old: a dominant boxer woke when the opponent landed a Counter or power punch on him (teaches that landing is bad). New: per-boxer fury grows from his own hurt and survived pressure, triggers a 36-tick telegraph (cue, no punching, can guard), any clean landing in the telegraph cancels the surge and scores normally, no damage boost, no penalty to the lander (AC47 tests it against a run with surge off). Momentum no longer feeds surge. Rejected: a pure random surge (unreadable); surge triggered by low composure alone (needs F20, which comes after F15).
+- Residual trade-off kept as Q7 with a recommendation (symmetric, `enabled` switch, judge at the F15 playtest).
+- Source gaps recorded in the spec: holding/break, ABC current edition, rope claims are unverified until text copies exist (needed before F13, F14, F17).
+
 ## Open
-- Q1 to Q6 in the spec. 11 claims for boxing review.
+- Q1 to Q7 in the spec. 11 claims for boxing review.
 - Roadmap: 12 slices need a proposed M3 "Full Bout". The M1 skip-list is stale (hooks, uppercuts and body targeting are shipped).

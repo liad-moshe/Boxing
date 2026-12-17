@@ -31,10 +31,11 @@ body, not by mashing.
 ## Architecture (one-way data flow)
 1. **Rules (src/Core, deterministic, tick-based):** `Bout` grows new pure components, one per slice: Stamina, Health
    (+ wear), BodyDamage, EyeSwelling, Composure, Momentum/Surge, RangeBand, RopeState/Pivot, Clinch, Overcommit/Counter,
-   Knockdown, BoutFlow (rounds, corner, decision), Scoring. Names are the developer's call.
+   Knockdown, BoutFlow (rounds, corner, decision), Scoring. Names are the developer's call. Surge is driven by a
+   per-boxer Fury meter (T6), not by momentum.
 2. **Snapshot + events:** after each tick the bout exposes a read-only `FightContext` (band, gap, pinned flags, clinch
-   state, conditions, momentum, flow phase, knockdown progress, exchange flag) and a list of `FightEvent`s (Landed,
-   Blocked, Slipped, Whiff, Counter, ClinchStart/Break, PivotStart, SurgeStart/End, KnockdownStart, Rise, Bell,
+   state, conditions, momentum, fury, flow phase, knockdown progress, exchange flag) and a list of `FightEvent`s (Landed,
+   Blocked, Slipped, Whiff, Counter, ClinchStart/Break, PivotStart, SurgeTelegraph/Start/End/Cancel, KnockdownStart, Rise, Bell,
    RoundEnd, BoutEnd, SecondWind).
 3. **Presentation (render time, never writes rules):** camera rig, audio cue player, sensory cues and HUD read only
    the snapshot and the events. **Rule:** a presentation slice must leave the bout's tick trace identical (AC2).
@@ -99,16 +100,22 @@ Invariants: while the bout ticks there is no cut, camera speed <= `camera.liveMa
 | Band | Enter (moving nearer) | Leave to farther band | Meaning |
 |---|---|---|---|
 | Pocket | gap <= `rangeBands.pocketMaxM` | gap > pocketMaxM + `hysteresisM` | hooks and uppercuts land; exchanges happen here |
-| Mid | gap <= `midMaxM` | gap > midMaxM + `hysteresisM` | straights land; the out-boxer's range |
+| Mid | gap <= `midMaxM` | gap > midMaxM + `hysteresisM` | straights land; the long range |
 | Outside | otherwise | — | nothing lands; `stamina.restRegenMult` applies |
 
 ### Reach versus pressure (rules are symmetric; the stats make the difference)
-- **Live reach:** each punch's reach is scaled by the reach stat (`reach.*`). Ghost (7) out-reaches Anvil (5) by about 3%.
+Design intent, not boxing fact: the game wants a long-range way to play and a way inside for the shorter boxer. Style
+labels (out-boxer, pressure fighter) are not sourced and never appear in player-facing text.
+- **Live reach:** each punch's reach is scaled by the reach stat (`reach.*`). Ghost (7) out-reaches Anvil (5) by about 3%,
+  the same order as the few centimetres of reach edge seen in heavyweight title-holders, an association only [S26]. The
+  game never says reach wins fights.
 - **Stopping jab:** a landed head jab on a boxer who walked forward in the last `stoppingJab.walkWindowFrames` ignores
-  his walk for `staggerFrames` (he can still punch, guard, slip). Careless entries are punished.
+  his walk for `staggerFrames` (he can still punch, guard, slip). Careless entries are punished. The sourced part is that
+  a jab disrupts the opponent's action [S3][S19][S2]; the freeze is a game rule.
 - **Slip-step:** after a Slipped outcome, a forward walk started within `slipStep.windowFrames` moves at
-  `speedMult` x walk speed for `stepFrames`. Clean slips get the shorter boxer inside.
-- **Body work** (Part 3) is the pressure fighter's long-term tool.
+  `speedMult` x walk speed for `stepFrames`. Design intent: a clean slip gives the shorter boxer a way inside (a slip
+  followed by a counter is sourced [S2][S19]; a slip that closes distance is not).
+- **Body work** (Part 3) is a long-term target; the game makes it worthwhile for patient pressure play (game rule).
 
 ### T3. Rope state (per boxer) and pivot
 | State | Enter | Leave | Effects |
@@ -121,8 +128,14 @@ Invariants: while the bout ticks there is no cut, camera speed <= `camera.liveMa
 
 GAMEPLAY ABSTRACTION: the rope zone is the end of the 1-D fight line and stands for ropes and corners alike, instead of
 a 2-D ring with distinct sides and corners — the fight is one line seen side-on.
-GAMEPLAY ABSTRACTION: a pivot slides both boxers back toward the centre instead of a lateral turn along the ropes —
-no depth axis, and the player keeps his side of the screen.
+GAMEPLAY ABSTRACTION: a pivot slides both boxers back toward the centre instead of a lateral turn along the ropes (a
+real escape is a turn along the ropes, not a slide to the middle) — no depth axis, and the player keeps his side of the
+screen.
+GAMEPLAY ABSTRACTION: Pinned (more guard stamina drain, slower regen, fewer escape options) is a game rule. Sourced: the
+referee is taught to move closer when boxers work near the ropes and the ropes are kept tight for safety [S22]; the
+AIBA manual has a section on boxing on the ropes and in the corner [S3], not yet read. "Fewer escape angles and more
+punishment on the ropes" and "a pivot is the taught escape" are therefore design intent, unverified until S3 is read
+(needed before slice F13). Tips call Pinned a game state.
 
 ### T4. Clinch (one per bout at a time)
 | State | Enter | Leave | Rules |
@@ -132,6 +145,14 @@ no depth axis, and the player keeps his side of the screen.
 | Clinched | reach done | `maxHoldFrames`; clincher F; held boxer F after `minHoldFrames` (costs `pushOffCost`) | no punch starts for either (presses dropped, not buffered); no walking; gap = minSeparation; clincher regen x `clincherRegenMult`; momentum decays x `momentumDecayMult` |
 | Breaking | any Clinched exit | after `breakFrames` | both slide to `breakGapM`; no punch until `breakLockFrames` after the break began; "BREAK" text |
 | Cooldown | break done | `cooldownFrames` | no new clinch by that boxer; the clincher's clinches beyond `freePerRound` cost `overusePenaltyMomentum` |
+
+Sourced: holding is among the three most common fouls and referees break clinches [S22]; elite amateurs clinch and drop
+the guard more in round 2 than in round 1, read as pacing [S25], which supports clinching as a way to rest and the
+`freePerRound` / overuse cost. NOT sourced (unverified until the referee manual S16 and the World Boxing rulebook S20
+are read as text, needed before slice F14): that holding is a foul "when used to stop punching", that both boxers step
+back on the break, and that no hitting is allowed on the break. These are game rules.
+GAMEPLAY ABSTRACTION: the clinch break is a timer or either boxer's key, with a short punch lock, instead of a referee
+command [S22] — no referee figure, a short readable reset.
 
 ---
 
@@ -147,18 +168,39 @@ A punch that **lands** on a boxer in WhiffRecovery or PowerStartup is a **Counte
 reaction x `reactionMult` (still under the hit-reaction stack cap), banner "Counter!", momentum `counterBonus`. The jab
 never whiff-extends: it stays the safe probe. Mashing power punches out of range creates a stream of counter
 windows the CPU can take (F21) and burns `stamina.costs.whiffExtra`.
+Sourced: coaches teach returning to a balanced stance after punching [S19] and landing a counter after a defence
+[S2][S3][S19]; a jab landed before an incoming hook disrupts the attack [S3][S19]; winners threw fewer air punches [S25].
+No source gives a vulnerability window. GAMEPLAY ABSTRACTION: a fixed extra Recovery and a damage bonus instead of the
+unmeasured loss of balance [S19] — teaches patience without a new meter. The jab is exempt (it can be countered in real
+boxing too, but exempting it keeps the safe probe).
 
-### T6. Momentum and surge
+### T6. Momentum, fury and surge
 Momentum mu is one signed bout value (`momentum.*`, + favours the player) that moves on landed punches, counters,
-defence and whiffs, swings harder for the underdog, and decays to 0.
+defence and whiffs, swings harder for the underdog, and decays to 0. It drives the crowd, the AI and the pinned-attacker
+bonus; it no longer drives surge.
+
+**Fury and surge (reworked after the boxing review).** The first draft woke a dominant boxer when the opponent landed
+on him. That teaches that landing clean is bad, the opposite of real judging, where clean punching is rewarded
+[S15][S20][S21]. The surge is now a comeback burst driven by the **surging boxer's own state**, never by the opponent's
+landing on a winner. GAMEPLAY ABSTRACTION: fury and surge are game meters, not boxing quantities.
+Fury (per boxer, 0..`surge.furyMax`) grows when he is hurt or survives pressure (`surge.furyGain`: a head punch taken,
+a power head punch, a Counter taken, each punch he guards or slips), is capped per round (`maxGainPerRound`), decays
+over time (faster Outside), and does not grow while his health share is below `minHealthShare` (too hurt to rage; the
+heart / second wind covers that case, F20).
 | Surge state (per boxer) | Enter | Leave | Effect |
 |---|---|---|---|
-| Calm | default | — | — |
-| Dominant | mu from his side >= `surge.minMomentum` | below it | none by itself |
-| Surging ("waking the beast") | Dominant, health share >= `minHealthShare`, not yet this round (`perRound`), cooldown over, and he is stung: the opponent lands a Counter or a power head punch | `durationSeconds`, or `endAfterWhiffs` whiffs | Startup - `startupSkipFrames` (never below 1); stamina costs x `staminaCostMult`; CPU: attack chance x `aiAttackChanceMult`, tell `aiTellFrames` (>= `aiTellFloorFrames`); each whiff + `whiffExtraRecoveryFrames` |
-| SurgeCooldown | surge ends | `cooldownSeconds` | — |
-Design intent: landing on a dominant boxer is right, but it wakes him; a composed player guards or slips the storm,
-lets him whiff twice and counters. Every surge has a visible and audible start cue (Part 4).
+| Calm | default | — | fury builds and decays; no effect |
+| Telegraph ("the beast stirs") | fury >= `furyTrigger`, health share >= `minHealthShare`, not yet this round (`perRound`), cooldown over | `telegraphFrames` elapse -> Surging; any opponent punch Lands on him -> Cancelled | he cannot start a punch (he can still guard and slip); visible and audible cue (Part 4), at least 24 ticks so it is readable |
+| Cancelled | a punch lands on him in the Telegraph, or a power head punch during Surging | immediately -> Calm | fury = `cancelFuryShare` x max; the lander scores and is credited normally and gains `cancelBonusMomentum`; no cooldown |
+| Surging | Telegraph elapsed | `durationSeconds`, or `endAfterWhiffs` whiffs | Startup - `startupSkipFrames` (never below 1); stamina costs x `staminaCostMult`; his damage is NOT raised; CPU: attack chance x `aiAttackChanceMult`, tell `aiTellFrames` (>= `aiTellFloorFrames`); each whiff + `whiffExtraRecoveryFrames` |
+| SurgeCooldown | surge ends or is cancelled by whiffs | `cooldownSeconds` | fury = `postSurgeFuryShare` x max |
+Design intent: the beast is woken by what has happened to the boxer himself (a flurry he survived, a hurt he took),
+shows it before it acts, and can be countered. A composed player has three answers: land a clean punch in the telegraph
+(it cancels the surge and scores), step Outside while the burst times out, or guard or slip the storm, let him whiff
+twice and counter. A clean landing is never penalised: scoring, damage, momentum and Counter rules ignore the surge
+state. Residual trade-off (Q7): a long unanswered flurry still raises the victim's fury, so sustained dominance
+eventually meets a telegraphed comeback; fury caps, decay and the cancel reward keep that fair. `surge.enabled` false
+removes the mechanic; `symmetric` false gives it to the CPU only.
 
 ### Pocket exchange and impact weight (presentation)
 - **Exchange:** active while band = Pocket and both boxers started a punch within `exchange.windowFrames`.
@@ -175,9 +217,14 @@ lets him whiff twice and counters. Every surge has a visible and audible start c
 ### Body work versus head hunting
 | Target | Immediate | Long-term |
 |---|---|---|
-| Head | health damage (`health.headDamage`), eye swelling (F19), hit-stop, knockdown risk | wear lowers max health |
-| Body | `bodyHealthShare` of health damage; `bodyDamage.perLand` | lower max stamina, regen and walk speed; above `guardDropThreshold` a body punch on a held guard drops it for `guardDropFrames` (head open) |
+| Head | health damage (`health.headDamage`), eye swelling (F19), hit-stop, knockdown risk | wear lowers max health (small, capped, optional) |
+| Body | `bodyHealthShare` of health damage; `bodyDamage.perLand` | lower max stamina, regen and walk speed (small, healed in the corner, optional via `bodyDamage.enabled`); above `guardDropThreshold` a body punch on a held guard drops it for `guardDropFrames` (head open) |
 The body-then-head plan is real coaching: body punches bring the hands down, then the boxer goes to the head [S1][S2].
+That is the only sourced link. GAMEPLAY ABSTRACTION: the game makes the body a long-term target, with lost stamina,
+regen and walk speed, instead of any measured effect of body punches (no allowed source says body punches drain stamina
+or slow footwork) — gives pressure play a purpose. A damage threshold drops the guard for a fixed time instead of
+repeated body work gradually lowering the hands [S1][S2] — readable cause and effect. Tips and HUD text call these game
+effects, never facts.
 
 ---
 
@@ -191,21 +238,35 @@ The body-then-head plan is real coaching: body punches bring the hands down, the
 | Exhausted | share < `exhaustedShare` | share >= exhaustedShare + hysteresis | Startup + `exhaustedStartupExtraFrames`; damage x `exhaustedDamageMult` |
 Punches can always be thrown (forgiving). Recovery windows: regen x `restRegenMult` Outside while not punching, x
 `clinch.clincherRegenMult` while clinching; so smart spacing is how you breathe.
+Sourced: lab fatigue lowered punch force, by about 4 percent overall and 7 to 8 percent for the cross and lead hook
+[S24], and for every punch type in another study [S23]; punch speed was not measured in either, so the game does not
+claim that tired boxers punch slower. In real elite bouts punch volume stayed about constant over three rounds while
+rated fatigue and guard-drop time rose [S25], which supports "punches always allowed" and guard droop as the cue.
+GAMEPLAY ABSTRACTION: Tired x`tiredDamageMult` and Exhausted x`exhaustedDamageMult` damage, plus extra Startup frames,
+are exaggerated penalties instead of a few percent of force [S23][S24] — the player must feel stamina. Extra Startup is a
+game choice with no boxing claim behind it.
 
 ### Damage layers
 | Layer | Grows from | Recovers | Effect |
 |---|---|---|---|
 | Health | landed punches (`health.*`, power vs chin stats) | corner: `corner.healthRecoverShare` of missing, up to worn max | 0 -> KO (F2) / knockdown (from F16) |
-| Wear (max health) | `health.wearShare` of every loss | never in the bout | late rounds are more dangerous |
-| Body damage | body punches | corner: `bodyRecoverShare` | stamina, regen, walk speed, guard drop |
-| Eye swelling (per eye) | head punches from the hand facing that eye | corner: `eyeDamage.cornerReduce` | blind side (below) |
+| Wear (max health) | `health.wearShare` of every loss, never more than `wearMaxLossShare` of the base max; `wearShare` 0 = off | never in the bout | late rounds are a little more dangerous (small, capped, optional) |
+| Body damage | body punches (optional: `bodyDamage.enabled`) | corner: `bodyRecoverShare` (half) | stamina, regen, walk speed (small), guard drop |
+| Eye swelling (per eye) | head punches from the hand facing that eye | corner: `eyeDamage.cornerReduce` | swollen side (below) |
 | Composure | defence, counters, rest (+); hits, whiff streaks (-) | rest | low: whiffs + `lowExtraRecoveryFrames` |
+GAMEPLAY ABSTRACTION: wear, body damage and swelling accumulate as set meters instead of the unmeasured loss of a
+boxer's resilience — gives rounds an arc. Wear and body damage are softened so a player who is already losing is not
+ground down: both are small, capped or healed in the corner, and can be switched off in data.
 
-**Eye damage and partial vision (F19).** Swelling >= `obstructThreshold` makes that side blind. Player blind: CPU plans
-opening with the blind-side hand get a shorter tell (up to `maxTellReductionFrames`, never below `tellFloorFrames`),
+**Eye swelling (F19).** GAMEPLAY ABSTRACTION: swelling shortens the other side's tells and dims the screen edge instead of
+any measured vision loss — gives damage a visible, readable cost. No allowed source describes swelling cutting vision;
+real referees weigh a physician's view on a cut, and judges must not be swayed by swelling alone [S22], so swelling
+never changes round scores. Swelling >= `obstructThreshold` marks that side swollen. Player swollen: CPU plans
+opening with the swollen-side hand get a shorter tell (up to `maxTellReductionFrames`, never below `tellFloorFrames`),
 and a code-generated edge vignette (<= `vignetteMaxStrength`) darkens the screen edges but never the central band
-(`centralBandShare`) where both boxers are framed, so readability survives. CPU blind: its guard and slip chances
-against blind-side punches x `aiBlindDefenceMult`, so targeting the swollen side pays.
+(`centralBandShare`) where both boxers are framed, so readability survives. CPU swollen: its guard and slip chances
+against swollen-side punches x `aiBlindDefenceMult`, so targeting the swollen side pays. Tips call it a game effect, not
+what a real boxer sees.
 
 **Heart / second wind (F20).** Once per bout: health share <= `heart.lowHealthShare` and composure >= `minComposure`,
 then landing a Counter (a slip-counter counts) restores stamina and a little health and swings momentum. Only
@@ -215,11 +276,22 @@ composed defence earns a comeback; mashing lowers composure and never triggers i
 | State | Enter | Leave | Rules |
 |---|---|---|---|
 | Standing | default | health 0 -> Down | — |
-| Down | health 0 (hit-stop `knockdownFrames`, momentum `knockdownSwing`) | immediately -> Counting; the `maxPerRound`-th knockdown in a round -> KO | bout paused; the other boxer walks to his end |
-| Counting | — | get-up done -> Rising; count reaches `countTo` -> KO | one number every `countIntervalSeconds`; player: pulse every `pulseIntervalSeconds`, S within `windowSeconds` of a peak +1, any other press -`missPenalty` (floor 0), needs `hitsNeeded` + `extraHitsPerKnockdown` per earlier knockdown; CPU: one seeded roll (`cpuRiseBase`, chin, `perKnockdownPenalty`) |
+| Down | health 0 (hit-stop `knockdownFrames`, momentum `knockdownSwing`) | immediately -> Counting; with `mercyRuleEnabled`, the `maxPerRound`-th knockdown in a round -> KO | bout paused; the other boxer walks to his end |
+| Counting | — | get-up done -> Rising; count reaches `countTo` -> KO | one number every `countIntervalSeconds`; player: pulse every `pulseIntervalSeconds`, S within `windowSeconds` of a peak +1, any other press -`missPenalty` (floor 0), needs `hitsNeeded` + min(`maxExtraHits`, `extraHitsPerKnockdown` per earlier knockdown **in this round**); CPU: one seeded roll (`cpuRiseBase`, chin, `perKnockdownPenalty` per earlier knockdown in this round) |
 | Rising | get-up done | count >= `earliestResumeCount` -> Standing | health = `healthOnRiseShare` x max; camera rises with progress |
 | KO | count out or round limit | — | BoutEnd |
 Pressing S every tick loses progress (misses outnumber hits), so mashing never gets you up; rhythm does.
+Forgiving by default: the extra get-up cost resets every round and is capped, so the first knockdown of every round costs
+exactly `hitsNeeded`; wear and body damage never make the get-up harder.
+Sourced: the standing boxer goes to the farthest neutral corner and the count stops if he leaves it [S22]; a mandatory
+eight count follows every knockdown [S21]; a boxer who rises before ten is checked before the bout continues [S22]; the
+bell does not save a knocked-down boxer [S21][S22] (the game pauses the clock for the same result). The ABC unified
+rules have no three-knockdown rule and no standing eight count [S21].
+GAMEPLAY ABSTRACTION: three knockdowns in a round end the bout instead of the ABC rule, which has no such limit [S21] —
+a mercy rule for short sessions. It is a game rule; "varies by commission" is unsourced and not claimed.
+GAMEPLAY ABSTRACTION: a rhythm get-up on S and a count of `countIntervalSeconds` per number instead of a referee's count
+and condition check [S22]; the real seconds per count was not found in a readable source, so the game does not call its
+count shortened — an earned rise and short sessions.
 
 ### T9. Bout flow
 | Phase | Enter | Leave | Notes |
@@ -232,6 +304,20 @@ Pressing S every tick loses progress (misses outnumber hits), so mashing never g
 | Corner | after RoundEnd, not the last round | `corner.durationSeconds`, or Enter after `minSeconds` | all recovery applied at entry, skip or not; one advice line (from the round's stats, e.g. "Work the body" if body landings were low); damage check shot |
 | Decision | last RoundEnd | — | points; equal = draw |
 | BoutEnd | KO or Decision | Escape / rematch key (existing menu flow) | |
+Sourced: the chief second runs the corner and is the only person in it who can stop the bout [S22]; rest is 1 minute [S21].
+GAMEPLAY ABSTRACTION: recovery shares (health, stamina, body, swelling) and one advice line are set game rules instead of
+what real seconds do or may use, which was not found in a readable source — a readable between-round reset. Rounds of
+`rounds.durationSeconds` (90 s) with a ~10 s corner replace 3-minute rounds with 1-minute rests [S21] — short sessions
+(pillar 3). Round counts per level were not found in a readable source; `rounds.count` is a game value, not a rule. The
+bell does not end a knockdown count (clock paused during the count) [S21][S22].
+GAMEPLAY ABSTRACTION: health 0 is a knockdown or KO, with no referee or doctor stoppage, although real bouts also end
+when a boxer cannot protect himself, when a bout is one-sided or on physician advice [S22] — one readable bar, no referee
+figure (pillar 1).
+Scoring: ten-point must system, three judges [S21]; 10-9 for a close to clear round, 10-10 very rare [S22]; one knockdown
+makes a round 10-8, two 10-7, more than two 10-6, never lower [S22]. The game takes a flat `knockdownDeduct` from the
+loser's 9, floor `roundFloorPoints`, and gives 10-10 only on exactly equal totals (`evenMargin` 0). GAMEPLAY ABSTRACTION:
+one scorer counting weighted landed punches instead of three judges weighing clean punching, defence and tactics [S15][S20];
+accuracy, not volume, separated winners from losers [S25], so a hit-share element would be closer (optional, not required).
 
 ### Round-to-round escalation (`rounds.escalation`, one entry per round)
 | Round | Intent | Levers |
@@ -239,6 +325,8 @@ Pressing S every tick loses progress (misses outnumber hits), so mashing never g
 | Early | test distance and timing | CPU attack chance x0.85, body plans x0.7; full corner recovery |
 | Middle | pressure shifts, body/head mix | body plans x1.5; corner recovery shrinks |
 | Late | exhaustion, damage stakes, all-out | attack chance x1.2; wear and swelling carry over; crowd intensity up |
+GAMEPLAY ABSTRACTION: later rounds raise CPU aggression and carry damage instead of the measured near-constant punch volume
+[S25] — a clear arc in a 3-round game. Real fatigue does build over rounds [S25].
 
 ### Sensory cues over UI (F8, F9, F19; M2 look decided with tech-artist)
 | Driver | Visual (code-generated) | Audio cue | Camera |
@@ -247,7 +335,9 @@ Pressing S every tick loses progress (misses outnumber hits), so mashing never g
 | Low health | slower head recovery, wobble on rise | `heartbeat` below `heartbeatBelowHealthShare` | — |
 | Body damage | hunched torso lean | — | — |
 | Eye swelling | brow/eye mesh scaled up to `swellingMaxScale`, darker tint (shader) | — | damageCheck cutaway; vignette |
-| Momentum / surge | surger's rim tint (shader) | `surge`, `exchangeCrowd` scaled by mu and `crowdIntensity` | — |
+| Fury (rising) | faint rim tint that grows with fury (shader) | quiet low rumble | — |
+| Surge telegraph / surge | hunched shoulders and a rim flash for the whole telegraph, then a steady rim tint while surging | `surge` roar then drum | — |
+| Momentum | — | `exchangeCrowd` scaled by mu and `crowdIntensity` | — |
 | Exchange / counter | squash, lurch, reaction | snap / thud / crack / whoosh | hit-stop, shake, punch-in |
 | Round / count | — | `bell`, `count` | cutaways, low angle |
 HUD: `sensory.hudMode` (bars or minimal); every state above must be readable with the HUD hidden.
@@ -323,16 +413,30 @@ dt = 1/60 for camera tests; seeded bouts use `randomSeed`.
   is countered at least 3 times as often.
 - AC24. **Given** a sequence of events, **then** mu moves by the `momentum.*` amounts (x `underdogMult` for the
   underdog), decays by `decayPerSecond` toward 0 without crossing it, and stays within +-`limit`.
-- AC25. **Given** B Dominant with health share >= `minHealthShare`, **when** A lands a Counter or power head punch,
-  **then** B is Surging for `durationSeconds` (once per round); not when B is not Dominant or is in cooldown.
+- AC25. **Given** B's fury, **when** B takes head punches, power punches or Counters, or guards or slips a punch, **then**
+  fury rises by the `furyGain` amounts, never past `maxGainPerRound` in a round or `furyMax`, decays by
+  `furyDecayPerSecond` (x `restDecayMult` Outside) toward 0, and does not rise while B's health share is below
+  `minHealthShare`. **Given** fury >= `furyTrigger`, health share >= `minHealthShare`, no surge yet this round and
+  cooldown over, **then** B enters Telegraph for exactly `telegraphFrames` (>= 24), cannot start a punch in it but can
+  guard and slip, and a SurgeTelegraph event with the cue name is emitted on its first tick; **then** Surging follows for
+  `durationSeconds`. Not when any condition fails; and no surge ever starts on the same tick as an opponent's landing.
 - AC26. **Given** B Surging, **then** his Startup is shorter by `startupSkipFrames` (>= 1 tick), his costs x
-  `staminaCostMult`, a CPU's tell >= `aiTellFloorFrames`; **when** he whiffs `endAfterWhiffs` times, **then** the surge
-  ends and each of those whiffs had `whiffExtraRecoveryFrames` more Recovery.
+  `staminaCostMult`, his damage multiplier is unchanged, a CPU's tell >= `aiTellFloorFrames`; **when** he whiffs
+  `endAfterWhiffs` times, **then** the surge ends and each of those whiffs had `whiffExtraRecoveryFrames` more Recovery.
+- AC47. (Fair landing) **Given** B in Telegraph or Surging, **when** A's punch lands on B during the Telegraph (or a power
+  head punch lands during Surging), **then** the surge is Cancelled, B's fury is `cancelFuryShare` x max, and A's landed
+  punch scores, deals damage and moves momentum exactly as it would against a Calm B (plus `cancelBonusMomentum`).
+  **Given** the same seeded bout run with `surge.enabled` false, **then** A's score, damage dealt and momentum from each
+  of those landings are identical; in no case does a landing by A lower A's score, damage, momentum or stamina because B
+  is, or is about to be, Surging.
 - AC27. **Given** body damage d, **then** max stamina, regen and walk speed equal their bases x (1 - loss x d / max);
+  **given** `bodyDamage.enabled` false, **then** those three stay at base (the guard drop below still works);
   **given** d >= `guardDropThreshold`, **when** a body punch lands on a held guard, **then** the guard is down for
   `guardDropFrames` and a head punch in that time is Landed.
 - AC28. **Given** a Landed head punch, **then** health falls by `health.headDamage[kind]` with the power, chin, condition and
-  counter multipliers, and max health by `wearShare` of that loss; a body punch takes `bodyHealthShare` of it.
+  counter multipliers, and max health by `wearShare` of that loss; a body punch takes `bodyHealthShare` of it;
+  **given** any run of losses, **then** max health never falls below (1 - `wearMaxLossShare`) x base max; **given**
+  `wearShare` 0, **then** max health never changes.
 - AC29. **Given** the band is Pocket and both boxers started a punch within `exchange.windowFrames`, **then** the
   exchange flag is set; it clears on the first tick either condition fails.
 - AC30. **Given** each event kind, **then** exactly one FightEvent with the matching `impact.audioCues` name is emitted on
@@ -352,9 +456,10 @@ dt = 1/60 for camera tests; seeded bouts use `randomSeed`.
 - AC34. **Given** a stat (stamina, power, chin), **then** its effect uses (stat - `neutralStat`) x its per-point value;
   with both stats at neutral, both boxers are identical.
 - AC35. **Given** player eye swelling >= `obstructThreshold` on one side, **then** CPU tells of plans opening with the
-  blind-side hand are shorter by swelling-scaled frames, never below `tellFloorFrames`; the vignette function returns 0
-  inside `centralBandShare` and at most `vignetteMaxStrength` anywhere. **Given** the CPU's eye obstructed, **then** its
-  guard and slip chances against blind-side punches are x `aiBlindDefenceMult`.
+  swollen-side hand are shorter by swelling-scaled frames, never below `tellFloorFrames`; the vignette function returns 0
+  inside `centralBandShare` and at most `vignetteMaxStrength` anywhere; round scores are the same with and without
+  swelling. **Given** the CPU's eye swollen, **then** its guard and slip chances against swollen-side punches are x
+  `aiBlindDefenceMult`.
 - AC36. **Given** composure events, **then** composure moves by the `composure.*` amounts, clamped, and below `lowShare`
   each whiff adds `lowExtraRecoveryFrames`.
 - AC37. **Given** health share <= `heart.lowHealthShare`, composure >= `minComposure`, heart unused, **when** the boxer
@@ -365,10 +470,15 @@ dt = 1/60 for camera tests; seeded bouts use `randomSeed`.
   `missPenalty`; reaching the needed presses before `countTo` gives Rising, resuming no earlier than
   `earliestResumeCount` with `healthOnRiseShare` x max health; otherwise KO.
 - AC39. **Given** a player who presses S every tick (or every 3 ticks) during the count, **then** he never gets up.
-- AC40. **Given** the `maxPerRound`-th knockdown in one round, **then** KO at once; **given** the CPU down, **then** its
-  rise is one seeded roll with the `knockdown` chance formula (same seed, same result).
+- AC40. (game rule, not an ABC rule) **Given** `mercyRuleEnabled` and the `maxPerRound`-th knockdown in one round, **then**
+  KO at once; **given** `mercyRuleEnabled` false, **then** no knockdown count of any size ends the bout except a count
+  reaching `countTo`; **given** the CPU down, **then** its rise is one seeded roll with the `knockdown` chance formula
+  (same seed, same result).
 - AC41. **Given** a bout, **then** it runs `rounds.count` rounds of `durationSeconds`, each round end scores per
   `scoring.*`, a Corner follows every round but the last, and the last ends in a Decision (or a draw) unless a KO came first.
+  **Given** a round with exactly equal totals, **then** it scores 10-10 (`evenMargin` 0); **given** totals differing by 1 or
+  more, **then** it is 10-9 for the higher; **given** n knockdowns suffered, **then** the loser's round is
+  max(`roundFloorPoints`, `loserPoints` - n x `knockdownDeduct`), so one knockdown gives 10-8 and never below 10-6.
 - AC42. **Given** a Corner, **then** recovery (health, stamina by `betweenRoundsStaminaShare`, body, eyes) is applied once at
   entry and is identical whether Enter is pressed after `minSeconds` or not; fight keys do nothing; it ends by
   `durationSeconds`.
@@ -376,48 +486,80 @@ dt = 1/60 for camera tests; seeded bouts use `randomSeed`.
   arrays' length must equal `rounds.count` (else parse fails).
 - AC44. **Given** each sensory cue function, **then** it returns 0 for a fresh boxer, never decreases as its driver
   worsens, and never exceeds its cap; guard droop never takes the guard below `visual.guardGloveRaiseH`'s minimum.
-- AC45. (Forgiving) **Given** a player who only holds guard and walks back for round 1, **when** 10 seeds run against
-  the shipped CPU, **then** the player is never knocked down in round 1.
+- AC45. (Forgiving, every round) **Given** a player who only holds guard and walks back, **when** 10 seeds run a full
+  bout against the shipped CPU with escalation, wear, body damage and corner recovery all on, **then** the player is
+  never knocked down in any round 1 to `rounds.count`, and is never KO'd by the mercy rule.
+- AC46. (Forgiving get-up) **Given** a player's first knockdown in any round n (including after knockdowns in earlier
+  rounds), **then** the needed presses are exactly `hitsNeeded`; **given** later knockdowns in the same round, the extra
+  cost is `extraHitsPerKnockdown` per earlier knockdown in that round, never above `maxExtraHits`; the CPU's
+  `perKnockdownPenalty` likewise counts only this round.
+- AC48. (Optional long-term damage) **Given** `health.wearShare` 0 and `bodyDamage.enabled` false, **when** a full
+  seeded bout runs, **then** max health, max stamina, regen and walk speed are at base at every tick, and every other
+  AC still passes.
 
 ## Balance values
 All numbers: `data/balance/fight-feel.json` (DRAFT) → blocks `rangeBands`, `reach`, `stoppingJab`, `slipStep`, `ropes`,
-`pivot`, `clinch`, `overcommit`, `counter`, `momentum`, `surge`, `exchange`, `impact` (`hitStop`, `shake`,
-`audioCues`), `stamina`, `health`, `bodyDamage`, `eyeDamage`, `composure`, `heart`, `knockdown`, `rounds`
+`pivot`, `clinch`, `overcommit`, `counter`, `momentum`, `surge` (fury, telegraph), `exchange`, `impact` (`hitStop`, `shake`,
+`audioCues`), `stamina`, `health` (`wearShare`, `wearMaxLossShare`), `bodyDamage` (`enabled`), `eyeDamage`, `composure`,
+`heart`, `knockdown` (`maxExtraHits`, `mercyRuleEnabled`), `rounds`
 (`escalation`), `corner`, `scoring`, `camera` (`pocket`, `chase`, `knockdownLow`, `cutaway`), `sensory`. Each block's
 `_comment` documents its keys, ranges and owning slice. Read-only references: camera.json (`intro.end*`, `follow.*`,
 `punchIn.*`), player-moves.json (`movement.*`, reach, frames), ai-opponent.json (`stalk.attackChance`,
 `attack.tellFrames`, `defence.*`), fighters.json (stats), hit-reaction.json (`reaction.stackCapShare`).
 
 ## Boxing notes
-- Body punches bring the opponent's hands down, then the boxer switches to the head [S1][S2].
+Reviewed by boxing-consultant (work/46/boxing-review.md; lasting note docs/boxing/bout-structure.md; sources S21 to S26).
+- Body punches bring the opponent's hands down, then the boxer switches to the head [S1][S2]. Nothing else about body
+  work is sourced (stamina or footwork loss is a game effect).
 - The jab finds and keeps the range and disrupts the opponent's action [S3][S19][S2]; no allowed source says it stops
-  an opponent coming in (see review list).
+  an opponent coming in.
 - A defence is followed by a counter, e.g. a slip then a punch [S2][S19][S3]. Covering up is the last resort against a
   flurry [S1].
 - Step back just out of reach and return once the punch falls short [S2][S3][S19].
-GAMEPLAY ABSTRACTION: a stopping jab freezes the walk for a few ticks instead of a real boxer's choice to keep coming —
-a readable cost for careless entries.
-GAMEPLAY ABSTRACTION: no punch can be thrown in a clinch and the break is automatic instead of a referee managing holding
-and inside work — keeps the clinch a short, readable reset.
-GAMEPLAY ABSTRACTION: knockdowns use a get-up rhythm and a shortened count (0.7 s per number) instead of a real count —
-short sessions and an earned rise.
-GAMEPLAY ABSTRACTION: momentum, surge, composure and heart are game meters, not measured boxing quantities — they make
-swings readable.
-GAMEPLAY ABSTRACTION: corners last about 10 s and are skippable instead of a full rest period — short sessions.
-GAMEPLAY ABSTRACTION: round scoring counts weighted landed punches instead of judges' criteria [S20][S15] — readable.
+- Rounds: 3-minute rounds, 1-minute rest, ten-point must system with three judges [S21]; a knockdown makes a round
+  10-8 / 10-7 / 10-6 at most, 10-10 very rare [S22]; a mandatory eight count follows every knockdown, no standing eight
+  count and no three-knockdown rule in the ABC unified rules [S21]; the bell does not save a knocked-down boxer [S21][S22].
+- Fatigue lowers punch force a few percent in labs [S23][S24]; real punch volume stays about constant while guard-drop
+  rises [S25]; accuracy, not volume, separated winners [S25]. Reach edge in heavyweight champions is an association [S26].
+- Holding is a foul and referees break clinches [S22]; elite amateurs clinch more as a bout goes on [S25].
 
-### Claims for boxing review (boxing-consultant, before each owning slice)
-1. Clinch: holding is a foul when used to stop punching; the referee breaks it and both step back; no hitting on the break (F14).
-2. Body punches drain stamina and slow footwork over a fight (F11) (hands-down part is cited above).
-3. A swollen eye narrows vision on that side and makes punches from that side harder to see; corners treat swelling between rounds (F19, F17).
-4. On the ropes or in a corner a boxer has fewer escape angles and takes more punishment; pivoting or turning off the ropes is a taught escape (F13).
-5. Knockdown procedure: count to ten, mandatory eight count, standing boxer to a neutral corner, three-knockdown rule (varies by commission) (F16).
-6. Round structure: professional 3-minute rounds with 1-minute rests; amateur rounds; round counts (F10).
-7. Missed power punches leave a boxer off balance and open to counters; counters landing on a boxer coming in (F4).
-8. Reach advantage and the out-boxer vs pressure-fighter contrast; slipping inside to close distance (F3, F12).
-9. Fatigue lowers punch speed and force (F1).
-10. 10-point must scoring and knockdown deductions (F10).
-11. Corner work between rounds: coaching, damage checks, recovery (F17).
+GAMEPLAY ABSTRACTION: a stopping jab freezes the walk for a few ticks instead of a real boxer's choice to keep coming
+[S3][S19][S2] — a readable cost for careless entries.
+GAMEPLAY ABSTRACTION: no punch can be thrown in a clinch and the break is a timer or key instead of a referee command or
+managed holding [S22] — keeps the clinch a short, readable reset.
+GAMEPLAY ABSTRACTION: three knockdowns in a round end the bout instead of the ABC rule that has no such limit [S21] — a
+mercy rule for short sessions.
+GAMEPLAY ABSTRACTION: knockdowns use a get-up rhythm and a count of `countIntervalSeconds` per number instead of a
+referee's count and fitness check [S22] — short sessions and an earned rise.
+GAMEPLAY ABSTRACTION: momentum, fury, surge, composure and heart are game meters, not measured boxing quantities (judges
+score punches, not momentum [S15][S20]) — they make swings readable.
+GAMEPLAY ABSTRACTION: rounds of 90 s with about 10 s skippable corners instead of 3-minute rounds with 1-minute rests
+[S21] — short sessions.
+GAMEPLAY ABSTRACTION: round scoring counts weighted landed punches from one scorer instead of three judges weighing
+clean punching, defence and tactics [S21][S20][S15] — readable and testable.
+GAMEPLAY ABSTRACTION: exaggerated Tired and Exhausted penalties instead of a few percent of force loss [S23][S24] — the
+player must feel stamina.
+GAMEPLAY ABSTRACTION: wear, body damage and eye swelling accumulate as set meters instead of the unmeasured loss of a
+boxer's resilience, with stamina, footwork and tell effects that are game rules — gives rounds an arc.
+GAMEPLAY ABSTRACTION: no referee or doctor stoppage [S22] — one readable bar, no referee figure.
+
+**Source gaps (unverified until text copies of the rulebooks are supplied).** The holding and break procedure, the current
+edition of the ABC unified rules (S21 and S22 are not confirmed current), the World Boxing amateur rules (round counts,
+standing count, what seconds may do) and the ropes section of the AIBA manual S3 are unverified. A text copy is needed
+before slice F13 (ropes), F14 (clinch) and F17 (corner). Until then these are game rules and tips must say so.
+
+### Claims reviewed (boxing-consultant; verdicts applied)
+1. Clinch break procedure (F14): holding a foul and breaks sourced [S22]; step-back and no-hit-on-break unverified, labelled.
+2. Body drain of stamina and footwork (F11): not sourced, now a labelled game effect; hands-down link kept [S1][S2].
+3. Swollen eye and vision, corner swelling care (F19, F17): not sourced, now labelled game effects.
+4. Ropes: fewer escape angles, pivot as taught escape (F13): softened to design intent; S3 section to be read.
+5. Knockdown procedure (F16): neutral corner, eight count sourced [S21][S22]; three-knockdown rule relabelled as a game rule.
+6. Round structure (F10): 3-minute rounds, 1-minute rests sourced [S21]; round counts not stated as a rule.
+7. Missed power punches and counters (F4): supported [S19][S2][S3][S25]; the extra Recovery is an abstraction.
+8. Reach and style contrast (F3, F12): reach [S26] association only; style labels and slip-step closing are design intent.
+9. Fatigue (F1): force loss only [S23][S24]; speed claim dropped; penalties labelled exaggerated.
+10. Ten-point scoring and knockdown deductions (F10): supported [S21][S22]; floor added; `evenMargin` set to 0.
+11. Corner work (F17): chief second and 1-minute rest sourced [S22][S21]; the rest are game rules.
 
 ## Out of scope
 - Any code, scene or test in task #46. Building any slice without its own task and G2.
@@ -447,12 +589,20 @@ For the client (relayed by the Producer):
   sound only, so 12 slices need a new **M3 "Full Bout"** in docs/roadmap.md (Producer). **Recommended:** add M3.
 - Q6 (rule changes to shipped moves). Missed power punches get longer Recovery (jab exempt) and hit-stop pauses the
   round clock. **Recommended:** accept; both keep the fight readable and punish mashing.
+- Q7 (the surge "waking the beast"). The boxing review warned that waking a dominant boxer when you land on him teaches
+  that landing clean is bad. It is now a comeback burst driven by the surging boxer's own fury (hurt taken, pressure
+  survived), shown by a 0.6 s telegraph, cancelled by any clean landing (which scores normally), with no penalty to the
+  lander. A trade-off remains: a long unanswered flurry still builds the victim's fury, so sustained dominance meets a
+  telegraphed comeback. **Recommended:** keep it symmetric (both boxers) with `surge.enabled` as a switch, build it in
+  slice F15, and judge it at that slice's playtest (G3); if it still feels like landing is punished, ship F15 with
+  `enabled` false or CPU-only (`symmetric` false). Alternative: drop surge and rely on momentum, composure and heart.
 
 For the Producer: existing specs need amendments when their slice lands: dynamic-fight-camera.md (yaw allowed in
 Chase only; X1/X3), ai-opponent.md (AI uses counters, clinch, pivot, escalation), player-controls.md (F, R),
 punch-variety-and-pace.md (whiff Recovery). The roadmap M1 skip-list still lists hooks, uppercuts and body shots,
 which are shipped.
-For boxing-consultant: the 11 claims above.
+For boxing-consultant: the 11 claims were reviewed (verdicts applied above); before slices F13, F14 and F17, re-check
+holding/break, ropes and corner against text copies of S16, S3 and S20 (see Source gaps).
 For tech-artist (M2+): pocket and chase framing, crowd/corner primitives, vignette and swelling shaders, rim tint,
 synthesised audio.
 
@@ -479,15 +629,15 @@ docs/process/routing.md. "BC" = boxing-consultant needed, "TA" = tech-artist nee
 | F8 | Fatigue and damage sensory visuals | Visual feature | 4 | F1, F2 | M2 | yes | no | cue functions; animator/footwork; shader | AC2, AC44 |
 | F9 | Synthesised audio cues | Visual feature | 3, 4 | F5 | M2 | yes | no | audio synth; cue player; crowd bed | AC2, AC30 (S/P) |
 | F10 | Multiple rounds, per-round scoring, escalation | New combat mechanic | 4 | F2 | M3 (proposed) | no | yes (6, 10) | BoutFlow; scoring; AI escalation | AC41, AC43 |
-| F11 | Body work effects and guard drop | New combat mechanic | 3 | F1, F2 | M3 (proposed; body shots are on the M1 skip-list though #24 shipped targeting) | no | yes (2) | Core body damage; fighter speed/guard; tests | AC27 |
+| F11 | Body work effects and guard drop (small, optional) | New combat mechanic | 3 | F1, F2 | M3 (proposed; body shots are on the M1 skip-list though #24 shipped targeting) | no | yes (2; done, labelled game effect) | Core body damage; fighter speed/guard; tests | AC27, AC48 |
 | F12 | Stopping jab and slip-step | New combat mechanic | 2 | F3 | M3 (proposed) | no | yes (8) | fighter walk; Bout events; tests | AC14, AC15 |
-| F13 | Ropes, pinned, pivot-out (R) | New combat mechanic | 2 | F1, F3 | M3 (proposed) | no | yes (4) | Core rope state; pivot move; input | AC16, AC17, AC18 |
-| F14 | Clinch (F) | New combat mechanic | 2 | F1, F3 | M3 (proposed) | if visual | yes (1) | Core clinch; Bout/fighter lock; pose | AC19, AC20 |
-| F15 | Momentum and surge | New combat mechanic | 3 | F2, F4 | M3 (proposed) | no | no | Core momentum; surge; AI hooks | AC24, AC25, AC26 |
-| F16 | Knockdown, count, get-up | New combat mechanic | 4 | F2, F10 | M3 (proposed) | if visual | yes (5) | Core knockdown; BoutFlow pause; get-up input/pose | AC38, AC39, AC40, AC45 |
-| F17 | Corner between rounds | New combat mechanic | 4 | F10 | M3 (proposed) | yes | yes (11) | Corner recovery; corner scene primitives; advice line | AC42 |
+| F13 | Ropes, pinned, pivot-out (R) | New combat mechanic | 2 | F1, F3 | M3 (proposed) | no | yes (4; needs S3 text copy first) | Core rope state; pivot move; input | AC16, AC17, AC18 |
+| F14 | Clinch (F) | New combat mechanic | 2 | F1, F3 | M3 (proposed) | if visual | yes (1; needs S16/S20 text copy first) | Core clinch; Bout/fighter lock; pose | AC19, AC20 |
+| F15 | Momentum, fury and telegraphed surge (after Q7) | New combat mechanic | 3 | F2, F4 | M3 (proposed) | no | no | Core momentum; fury and surge; AI hooks | AC24, AC25, AC26, AC47 |
+| F16 | Knockdown, count, get-up (forgiving every round) | New combat mechanic | 4 | F2, F10 | M3 (proposed) | if visual | yes (5; done, mercy rule is a game rule) | Core knockdown; BoutFlow pause; get-up input/pose | AC38, AC39, AC40, AC45, AC46 |
+| F17 | Corner between rounds | New combat mechanic | 4 | F10 | M3 (proposed) | yes | yes (11; World Boxing text copy first) | Corner recovery; corner scene primitives; advice line | AC42 |
 | F18 | Knockdown and cutaway cameras | Visual feature | 1 | F6, F16, F17 | M3 (proposed) | yes | no | camera rig; cutaway shots; tests | AC6, AC11 |
 | F19 | Eye swelling and partial vision | New combat mechanic | 4 | F2, F17 | M3 (proposed) | yes | yes (3) | Core swelling; AI tell/defence; vignette | AC35 |
 | F20 | Composure and heart (second wind) | New combat mechanic | 3, 4 | F4, F15 | M3 (proposed) | no | no | Core composure; heart; cue event | AC36, AC37 |
-| F21 | AI tactics: counters, clinch, pivot, surge use | New combat mechanic | 2, 3 | F4, F13, F14, F15 | M3 (proposed) | no | yes (4, 7) | AiBrain; ai-opponent.json; tests | AC23, AC45 (re-run) |
+| F21 | AI tactics: counters, clinch, pivot, surge use | New combat mechanic | 2, 3 | F4, F13, F14, F15 | M3 (proposed) | no | yes (4, 7; done, F13/F14 text re-check) | AiBrain; ai-opponent.json; tests | AC23, AC45 (re-run) |
 Each mechanic slice ships with a minimal CPU use of its mechanic only where an AC needs it; richer CPU behaviour is F21.
