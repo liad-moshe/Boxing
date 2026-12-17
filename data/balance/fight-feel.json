@@ -1,0 +1,350 @@
+{
+  "_comment": "DRAFT (issue #46, spec docs/specs/fight-feel-architecture.md). NO CODE READS THIS FILE YET. Each top-level block is parsed and validated by the follow-up slice named in its _comment (spec section 'Phased slicing'); until then it is a design record. Frame counts are physics ticks at player-moves.json tickRate (60 = 1 s). Keys ending in Seconds are real seconds. Distances are metres along the side-on X axis (the 'gap' is the root-to-root distance). Shares are 0..1. Every value is a GAMEPLAY ABSTRACTION tuning starting point, not measured boxing data; the slice's developer may tune about 20 percent and records final values here. Stat-driven keys read data/balance/fighters.json stats (1..statMax).",
+  "status": "DRAFT",
+
+  "rangeBands": {
+    "_comment": "Slice F3. Three bands of the gap. Pocket: gap <= pocketMaxM (rear hook reach 0.96, hooks and uppercuts land). Mid: gap <= midMaxM (cross reach 1.25, straights land). Outside: farther. Moving to a NEARER band happens at the boundary; moving to a FARTHER band only once the gap is above boundary + hysteresisM, so the band never flickers. Ranges: pocketMaxM above movement.minSeparationM + 0.1 and below midMaxM; midMaxM 1.0 to 1.6; hysteresisM 0.02 to 0.15.",
+    "pocketMaxM": 0.96,
+    "midMaxM": 1.25,
+    "hysteresisM": 0.05
+  },
+
+  "reach": {
+    "_comment": "Slice F3. Makes the display-only reach stat live: effective reachM of every punch = base reachM x (1 + clamp((stat - neutralStat) x perStatPointShare, -maxShare, +maxShare)). Ghost (7) +3 percent, Anvil (5) +0. Ranges: perStatPointShare 0 to 0.03; maxShare 0 to 0.08.",
+    "neutralStat": 5,
+    "perStatPointShare": 0.015,
+    "maxShare": 0.06
+  },
+
+  "stoppingJab": {
+    "_comment": "Slice F12. A head jab that LANDS on a boxer who walked forward on any of the last walkWindowFrames ticks stops his walk: his forward/back input is ignored for staggerFrames (he can still punch, guard and slip). The out-boxer's range tool. Ranges: walkWindowFrames 1 to 12; staggerFrames 0 to 20.",
+    "enabled": true,
+    "walkWindowFrames": 6,
+    "staggerFrames": 10
+  },
+
+  "slipStep": {
+    "_comment": "Slice F12. After a slip that EVADED a punch (outcome Slipped), a forward walk started within windowFrames of the slip ending moves at walkSpeedMps x speedMult for stepFrames (never past movement.minSeparationM). The pressure fighter's way inside. Ranges: windowFrames 0 to 20; stepFrames 0 to 30; speedMult 1 to 2.",
+    "enabled": true,
+    "windowFrames": 10,
+    "stepFrames": 12,
+    "speedMult": 1.6
+  },
+
+  "ropes": {
+    "_comment": "Slice F13. Rope zone: a boxer whose distance to his own walk bound (movement.minX for the player, its mirror for the CPU) is at most zoneM. Pinned: in the rope zone AND gap <= pinGapM for pinDwellFrames in a row; cleared when he leaves the zone or the gap is above pinGapM + rangeBands.hysteresisM. While pinned: stamina cost of each punch blocked by his guard x guardStaminaMult, his stamina regen x regenMult, the attacker's momentum gains x attackerMomentumMult. Ranges: zoneM 0.2 to 0.8; pinDwellFrames 0 to 30; multipliers 1 to 2 (regenMult 0.2 to 1).",
+    "zoneM": 0.45,
+    "pinGapM": 1.25,
+    "pinDwellFrames": 12,
+    "guardStaminaMult": 1.5,
+    "regenMult": 0.5,
+    "attackerMomentumMult": 1.25
+  },
+
+  "pivot": {
+    "_comment": "Slice F13. Pivot out (key R, only while Pinned). startupFrames: the pivoter stands, a head punch landing on him now cancels the pivot ('caught pivoting', counts as a Counter, stamina not refunded). Then over moveFrames BOTH boxers slide toward the ring centre by shiftM (smoothstep) and the gap grows by gapOpenM. shiftM must be > ropes.zoneM so the pivoter leaves the zone. Ranges: staminaCost 0 to 30; startupFrames 4 to 14; moveFrames 8 to 24; shiftM zoneM+0.1 to 1.5; gapOpenM 0 to 0.4; cooldownFrames 30 to 300.",
+    "staminaCost": 12,
+    "startupFrames": 8,
+    "moveFrames": 14,
+    "shiftM": 0.8,
+    "gapOpenM": 0.2,
+    "cooldownFrames": 90
+  },
+
+  "clinch": {
+    "_comment": "Slice F14. Tie-up (key F). Entry: the clincher is free (Idle, GuardRaising or Guarding), gap <= entryGapM, stamina >= staminaCost, cooldown over. Reaching lasts reachFrames; a punch that lands on him then fails it (stamina spent). Clinched: no punch starts for either boxer (presses are dropped, not buffered), no walking, gap held at movement.minSeparationM. Ends at maxHoldFrames, when the clincher presses F again, or when the held boxer presses F after minHoldFrames (push-off, pushOffCost). Break: both slide apart to breakGapM over breakFrames; no punch can start until breakLockFrames after the break began. Clinches beyond freePerRound in one round cost the clincher overusePenaltyMomentum. Ranges: entryGapM minSeparation to 1.1; reachFrames 3 to 12; minHoldFrames 0 to maxHoldFrames; maxHoldFrames 30 to 240; breakGapM midMaxM-0.1 to 1.6.",
+    "entryGapM": 1.0,
+    "staminaCost": 8,
+    "reachFrames": 6,
+    "minHoldFrames": 30,
+    "maxHoldFrames": 120,
+    "pushOffCost": 6,
+    "breakGapM": 1.3,
+    "breakFrames": 16,
+    "breakLockFrames": 20,
+    "cooldownFrames": 300,
+    "freePerRound": 2,
+    "overusePenaltyMomentum": 10,
+    "clincherRegenMult": 2.0,
+    "momentumDecayMult": 3.0
+  },
+
+  "overcommit": {
+    "_comment": "Slice F4. A whiff is a punch with no Contact or with the Slipped outcome (a short head miss is a whiff; Blocked is not). A whiffed power punch lasts extraRecoveryFrames longer in Recovery (the jab is exempt: it stays the safe tool). The whiffer's upper body lurches forward by lurchDeg (animation). Ranges: extra frames 0 to 8; lurchDeg 0 to 10.",
+    "extraRecoveryFrames": { "jab": 0, "cross": 3, "hook": 5, "uppercut": 5 },
+    "lurchDeg": 6
+  },
+
+  "counter": {
+    "_comment": "Slice F4. A punch that LANDS on a boxer who is in a whiff's Recovery (including the extra frames) or in the Startup of a power punch (cross, hook, uppercut) is a Counter: health and body damage x damageMult, hit reaction amounts x reactionMult (capped by hit-reaction.json stackCapShare), banner 'Counter!'. Ranges: damageMult 1 to 2; reactionMult 1 to 1.5.",
+    "damageMult": 1.4,
+    "reactionMult": 1.3
+  },
+
+  "momentum": {
+    "_comment": "Slice F15. One signed bout value mu in [-limit, +limit]; positive favours the player. Each event moves mu toward the boxer who earned it by its amount; the amount is x underdogMult when the earner is behind by at least dominantThreshold. mu decays toward 0 by decayPerSecond. knockdownSwing applies on a knockdown (toward the standing boxer). Presentation reads mu (crowd, music-free audio bed); rules read it only through surge and the AI.",
+    "limit": 100,
+    "decayPerSecond": 4,
+    "landJab": 2,
+    "landPower": 5,
+    "landBody": 3,
+    "counterBonus": 8,
+    "defenceSuccess": 3,
+    "whiffPenalty": 3,
+    "knockdownSwing": 40,
+    "dominantThreshold": 50,
+    "underdogMult": 1.5
+  },
+
+  "surge": {
+    "_comment": "Slice F15 ('waking the beast'). Boxer B surges when he is dominant (mu from his side >= minMomentum), his health share >= minHealthShare, he has not surged this round and his cooldown is over, and the opponent lands a Counter or a power punch to his head. Surging lasts durationSeconds: his punches skip startupSkipFrames more Startup (stacks with the flow bonus, never below 1 Startup tick), his stamina costs x staminaCostMult; a CPU surge multiplies stalk.attackChance by aiAttackChanceMult and uses aiTellFrames (never below aiTellFloorFrames). It ends early after endAfterWhiffs whiffs; each whiff while surging adds whiffExtraRecoveryFrames (the composed player's counter chance).",
+    "minMomentum": 50,
+    "minHealthShare": 0.25,
+    "perRound": 1,
+    "cooldownSeconds": 20,
+    "durationSeconds": 3.0,
+    "startupSkipFrames": 1,
+    "staminaCostMult": 0.6,
+    "aiAttackChanceMult": 2.0,
+    "aiTellFrames": 14,
+    "aiTellFloorFrames": 12,
+    "endAfterWhiffs": 2,
+    "whiffExtraRecoveryFrames": 3
+  },
+
+  "exchange": {
+    "_comment": "Slice F5. A pocket exchange is active while the band is Pocket and BOTH boxers started a punch within the last windowFrames. Presentation only: it scales hit-stop, shake, punch-in and audio.",
+    "windowFrames": 48,
+    "punchInMult": 1.3
+  },
+
+  "impact": {
+    "_comment": "Slice F5 (the sounds themselves: slice F9). hitStop: the WHOLE bout (both fighters, the AI, the round clock) is not ticked for this many ticks after a Landed punch; relative timing is unchanged (rule-neutral) and fresh presses during it are delivered on the next tick. maxFrames caps any one stop except a knockdown; no new stop starts until minGapFrames after the last ended (so a combo does not stutter). shake: translation-only camera offset (X and Y, never distance, yaw or roll), deterministic sum of sines at frequencyHz, decaying exponentially with decaySeconds; only during a pocket exchange, only on a Landed power punch or Counter; amplitude never above maxAmplitudeM. audioCues: event to cue NAME; the sounds are synthesised in code (AudioStreamGenerator) by slice F9 (M2), no files.",
+    "hitStop": {
+      "jabFrames": 0,
+      "powerFrames": 2,
+      "counterFrames": 3,
+      "pocketExtraFrames": 1,
+      "knockdownFrames": 8,
+      "maxFrames": 4,
+      "minGapFrames": 6
+    },
+    "shake": {
+      "enabled": true,
+      "amplitudeM": 0.012,
+      "counterAmplitudeM": 0.02,
+      "maxAmplitudeM": 0.03,
+      "frequencyHz": 18,
+      "decaySeconds": 0.12
+    },
+    "audioCues": {
+      "landHead": "sfx.punch.snapHead",
+      "landBody": "sfx.punch.thudBody",
+      "blocked": "sfx.punch.blockPad",
+      "whiffPower": "sfx.whiff.whoosh",
+      "counter": "sfx.punch.counterCrack",
+      "exchangeCrowd": "sfx.crowd.swell",
+      "breathing": "sfx.breath.heavy",
+      "heartbeat": "sfx.heart.thump",
+      "surge": "sfx.surge.drum",
+      "bell": "sfx.bell.round",
+      "count": "sfx.count.tick",
+      "corner": "sfx.corner.murmur",
+      "secondWind": "sfx.heart.rally"
+    }
+  },
+
+  "stamina": {
+    "_comment": "Slice F1 (roadmap M1). max = baseMax x (1 + (stamina stat - neutralStat) x perStatPointShare). Costs are spent when the action starts. Regen starts regenDelayFrames after the last cost; x restRegenMult in the Outside band while not punching; x guardRegenMult while guarding. Conditions (with hysteresis): Tired below tiredShare (exit above tiredShare + conditionHysteresis), Exhausted below exhaustedShare. A punch can ALWAYS be thrown (forgiving), even at 0, but Tired/Exhausted add Startup frames and lower damage.",
+    "baseMax": 100,
+    "neutralStat": 5,
+    "perStatPointShare": 0.04,
+    "costs": { "jab": 4, "cross": 7, "hook": 8, "uppercut": 8, "slip": 5, "blockedHit": 3, "whiffExtra": 3 },
+    "regenPerSecond": 10,
+    "regenDelayFrames": 30,
+    "restRegenMult": 1.8,
+    "guardRegenMult": 0.5,
+    "tiredShare": 0.35,
+    "exhaustedShare": 0.12,
+    "conditionHysteresis": 0.05,
+    "tiredStartupExtraFrames": 1,
+    "exhaustedStartupExtraFrames": 2,
+    "tiredDamageMult": 0.85,
+    "exhaustedDamageMult": 0.65
+  },
+
+  "health": {
+    "_comment": "Slice F2 (roadmap M1). Head damage per Landed head punch, x (1 + (attacker power - neutralStat) x powerPerPoint) x (1 - (defender chin - neutralStat) x chinPerPoint), x the stamina damage mult, x counter.damageMult. A body punch takes bodyHealthShare of that from health (the rest goes to bodyDamage). wearShare of every health loss also lowers the boxer's max health for the rest of the bout. Until slice F16 a boxer at 0 health is KO (roadmap M1); from F16 it is a knockdown.",
+    "max": 100,
+    "neutralStat": 5,
+    "headDamage": { "jab": 3, "cross": 6, "hook": 7, "uppercut": 7 },
+    "powerPerPoint": 0.06,
+    "chinPerPoint": 0.05,
+    "bodyHealthShare": 0.4,
+    "wearShare": 0.35
+  },
+
+  "bodyDamage": {
+    "_comment": "Slice F11. Per boxer, 0..max, only grows during a round. At full: max stamina x (1 - maxStaminaLossAtFull), regen x (1 - regenLossAtFull), walk speed x (1 - walkSpeedLossAtFull); linear in between. Guard drop: when bodyDamage >= guardDropThreshold, a body punch that lands on a boxer holding his guard lowers it for guardDropFrames (his head is open: head punches then Land, not Blocked).",
+    "max": 100,
+    "perLand": { "jab": 4, "cross": 7, "hook": 9, "uppercut": 8 },
+    "maxStaminaLossAtFull": 0.35,
+    "regenLossAtFull": 0.4,
+    "walkSpeedLossAtFull": 0.15,
+    "guardDropThreshold": 40,
+    "guardDropFrames": 24
+  },
+
+  "eyeDamage": {
+    "_comment": "Slice F19. Swelling per eye, 0..1. A Landed head punch adds perHeadLand[kind] (x counterMult for a Counter) to the defender's eye on the side the attacker's punching hand faces (left hand -> right eye). Obstructed when swelling >= obstructThreshold. Player obstructed: CPU plans that open with a punch from the hand on the blind side get their tell shortened linearly up to maxTellReductionFrames at swelling 1, never below tellFloorFrames; a vignette darkens the screen edges with strength up to vignetteMaxStrength, and the central band (centralBandShare of the width, where both boxers are framed) is never darkened. CPU obstructed: its guard and slip chances against punches from the blind side x aiBlindDefenceMult. The corner removes cornerReduce per break.",
+    "perHeadLand": { "jab": 0.03, "cross": 0.05, "hook": 0.06, "uppercut": 0.04 },
+    "counterMult": 1.5,
+    "obstructThreshold": 0.6,
+    "maxTellReductionFrames": 4,
+    "tellFloorFrames": 12,
+    "aiBlindDefenceMult": 0.5,
+    "vignetteMaxStrength": 0.35,
+    "centralBandShare": 0.6,
+    "cornerReduce": 0.15
+  },
+
+  "composure": {
+    "_comment": "Slice F20. Per boxer 0..max, starts at start. Falls when hit and when whiffing repeatedly; rises with successful defence, counters and rest. Below lowShare of max, every whiff adds lowExtraRecoveryFrames (panic).",
+    "max": 100,
+    "start": 70,
+    "headHitTaken": -4,
+    "powerHitTaken": -7,
+    "whiffStreakFree": 2,
+    "whiffStreakPenalty": -5,
+    "defenceSuccess": 5,
+    "counterLanded": 6,
+    "restPerSecond": 3,
+    "lowShare": 0.3,
+    "lowExtraRecoveryFrames": 2
+  },
+
+  "heart": {
+    "_comment": "Slice F20 (second wind). Available once per bout when health share <= lowHealthShare and composure >= minComposure. Triggered by landing a Counter (a slip-counter counts). Effect: stamina + staminaRestoreShare of max, health + healthRestoreShare of max health (never above the current max), momentum swing toward the boxer, cue for cueSeconds.",
+    "lowHealthShare": 0.3,
+    "minComposure": 50,
+    "perBout": 1,
+    "staminaRestoreShare": 0.5,
+    "healthRestoreShare": 0.08,
+    "momentumSwing": 30,
+    "cueSeconds": 1.2
+  },
+
+  "knockdown": {
+    "_comment": "Slice F16. Health 0 -> Down: the bout is paused, the standing boxer walks to his own end. The count advances one number every countIntervalSeconds up to countTo. Player get-up: a pulse every pulseIntervalSeconds; a fight_guard press within windowSeconds of a pulse peak is +1, any other press is -missPenalty (floor 0). Needed presses = hitsNeeded + extraHitsPerKnockdown x (knockdowns of this boxer so far - 1). When reached, the boxer is Rising and resumes at count earliestResumeCount or later with health = healthOnRiseShare x his max health. Count reaches countTo -> KO. The maxPerRound-th knockdown in one round -> KO at once. CPU get-up: one seeded roll, chance = cpuRiseBase + chinPerPoint x (chin - 5) - perKnockdownPenalty x (knockdowns so far - 1), clamped to 0..1.",
+    "countIntervalSeconds": 0.7,
+    "countTo": 10,
+    "earliestResumeCount": 8,
+    "pulseIntervalSeconds": 0.9,
+    "windowSeconds": 0.22,
+    "hitsNeeded": 4,
+    "extraHitsPerKnockdown": 1,
+    "missPenalty": 1,
+    "healthOnRiseShare": 0.35,
+    "maxPerRound": 3,
+    "cpuRiseBase": 0.85,
+    "chinPerPoint": 0.03,
+    "perKnockdownPenalty": 0.25
+  },
+
+  "rounds": {
+    "_comment": "Slice F10. count rounds of durationSeconds (Main.RoundSeconds 180 today; shorter keeps sessions short, client question Q3). escalation arrays have one entry per round (length must equal count): aiAttackChanceMult multiplies stalk.attackChance; aiBodyPlanWeightMult multiplies the weight of plans with a body punch; betweenRoundsStaminaShare is the share of missing stamina the corner restores after that round (last entry unused); crowdIntensity 0..1 drives the crowd bed (M2).",
+    "count": 3,
+    "durationSeconds": 90,
+    "escalation": {
+      "aiAttackChanceMult": [0.85, 1.0, 1.2],
+      "aiBodyPlanWeightMult": [0.7, 1.5, 1.0],
+      "betweenRoundsStaminaShare": [0.8, 0.65, 0.0],
+      "crowdIntensity": [0.3, 0.5, 0.85]
+    }
+  },
+
+  "corner": {
+    "_comment": "Slice F17. Between rounds. Lasts durationSeconds; menu_confirm (Enter) skips after minSeconds. The recovery is applied in full at the start of the corner whether or not it is skipped. healthRecoverShare of missing health (up to the worn max), bodyRecoverShare of body damage, eyeDamage.cornerReduce per eye. shots: the cutaway order and length; a skip jumps to the bell.",
+    "durationSeconds": 10,
+    "minSeconds": 2,
+    "healthRecoverShare": 0.5,
+    "bodyRecoverShare": 0.15,
+    "shots": [
+      { "shot": "ringside", "seconds": 1.5 },
+      { "shot": "corner", "seconds": 4.0 },
+      { "shot": "damageCheck", "seconds": 2.5 },
+      { "shot": "bellReady", "seconds": 2.0 }
+    ]
+  },
+
+  "scoring": {
+    "_comment": "Slice F2 (one round) and F10 (per round). Per round: each boxer's points = sum of weights of his Landed punches. The higher total wins the round winnerPoints to loserPoints; totals within evenMargin give winnerPoints each; each knockdown suffered deducts knockdownDeduct. Bout: total points; equal = draw.",
+    "jabWeight": 1,
+    "powerWeight": 2,
+    "bodyWeight": 1,
+    "counterBonus": 1,
+    "evenMargin": 1,
+    "winnerPoints": 10,
+    "loserPoints": 9,
+    "knockdownDeduct": 1
+  },
+
+  "camera": {
+    "_comment": "Slices F6 (mid, pocket), F7 (chase), F18 (knockdownLow, cutaway) (amends docs/specs/dynamic-fight-camera.md). The existing Follow pose (camera.json intro.end*, follow.*) is the 'mid' state and is not repeated here. cinematicLayersEnabled false = only IntroHold, IntroZoom and Mid (today's rig). minDwellSeconds: Mid, Pocket and Chase never change sooner than this after entering (knockdown and cutaways pre-empt). liveMaxSpeedMps and liveMaxYawDegPerSecond bound camera motion on every frame the bout ticks (no cut while the fight is live). pocket: side-on (no yaw), just closer and lower-looking; distanceM - punchIn.maxM must keep both boxers in frame at gap pocketMaxM + hysteresisM at 4:3. chase: bounded three-quarter angle behind the pursuer; yaw is reduced continuously if both boxers would leave the frame; off below minAspect. knockdownLow: low camera on the downed boxer; height rises with get-up progress up to riseShare of the way to mid.",
+    "cinematicLayersEnabled": true,
+    "minDwellSeconds": 0.8,
+    "liveMaxSpeedMps": 4.0,
+    "liveMaxYawDegPerSecond": 90,
+    "pocket": {
+      "distanceM": 2.55,
+      "heightM": 1.5,
+      "lookHeightM": 1.15,
+      "enterDwellSeconds": 0.35,
+      "exitDwellSeconds": 0.3,
+      "blendSeconds": 0.45,
+      "easing": "smoothstep"
+    },
+    "chase": {
+      "enabled": true,
+      "maxYawDeg": 30,
+      "distanceM": 2.9,
+      "heightM": 1.7,
+      "lookHeightM": 1.1,
+      "retreatMinM": 0.5,
+      "retreatWindowSeconds": 1.0,
+      "minLandsInWindow": 2,
+      "enterBlendSeconds": 0.5,
+      "exitBlendSeconds": 0.6,
+      "exitDwellSeconds": 0.3,
+      "maxSeconds": 2.5,
+      "cooldownSeconds": 6.0,
+      "minAspect": 1.5
+    },
+    "knockdownLow": {
+      "heightM": 0.45,
+      "lookHeightM": 1.05,
+      "distanceM": 2.7,
+      "maxYawDeg": 15,
+      "dropSeconds": 0.6,
+      "riseShare": 0.6,
+      "riseSeconds": 0.8
+    },
+    "cutaway": {
+      "knockdownRingsideSeconds": 1.0,
+      "roundEndRingsideSeconds": 1.5,
+      "boutEndSeconds": 3.0,
+      "roundStartHoldSeconds": 0.3
+    }
+  },
+
+  "sensory": {
+    "_comment": "Slice F8 (M2, tech-artist; swellingScale is used by F19). Each cue is a Core function of one driver value returning an intensity 0..1 (0 when fresh, non-decreasing in the driver, capped). breath: rate and loudness from missing stamina share. guardDroop: guard glove height loss (share of visual.guardGloveRaiseH, never below the minimum in player-moves.json). bounceCalm: footwork bounce amplitude loss. heartbeat: from missing health share below heartbeatBelowHealthShare. swellingScale: brow/eye mesh scale at swelling 1. hudMode: 'bars' always shows health and stamina bars; 'minimal' shows them only for hudFlashSeconds after they change (decided in M2 with tech-artist).",
+    "breathMaxRateHz": 1.6,
+    "guardDroopMaxShare": 0.35,
+    "bounceCalmMaxShare": 0.5,
+    "heartbeatBelowHealthShare": 0.35,
+    "swellingMaxScale": 1.8,
+    "hudMode": "bars",
+    "hudFlashSeconds": 1.5
+  }
+}

@@ -1,1 +1,2 @@
 - 2026-12-17 intake: route design-only mechanic (designer opus -> boxing -> G2), pending G1
+- 2026-12-17 game-designer: NEEDS-CLIENT — spec fight-feel-architecture.md (45 ACs, 21 slices F1-F21), draft fight-feel.json; Q1-Q6 open for G2; 11 claims for boxing review
