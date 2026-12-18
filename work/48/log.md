@@ -4,3 +4,4 @@
 - 2026-12-17 game-designer: DONE — boxing wording fixes applied to stamina-condition.md; G2 pending
 - 2026-12-17 G2: client approved docs/specs/stamina-condition.md (Anvil/Ghost equal stamina 6 accepted for now)
 - 2026-12-17 developer: DONE — F1 built; build ok, 1753 tests pass, smoke PASS; diff ~1860 lines (prod ~560, tests+smoke ~1300), 3 systems -> ESCALATE diff size, G1 re-ask pending
+- 2026-12-18 G1 re-ask: client accepted diff size (~1890 lines, 3 systems); continue to QA

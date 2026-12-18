@@ -27,3 +27,6 @@ none (game-designer stays on sonnet: the table allows opus for a new mechanic, b
 - About 400 lines of diff, at most 3 systems (Core stamina; Bout/fighter costs; HUD bar). Over that: re-classify and re-ask G1.
 - Pure logic in src/Core with xUnit tests; Godot nodes in game/ stay thin.
 - Files likely touched: src/Core (new Stamina), Bout/fighter code, game/ HUD, data/balance/fight-feel.json, docs/specs/, docs/kb/.
+
+## Diff-size note (2026-12-18)
+Developer diff ~1,890 added lines (production ~560, tests+smoke ~1,300), 3 systems. Over the ~400-line trigger; the task was already routed as a full mechanic, so the client was re-asked and chose to continue to QA as is.
