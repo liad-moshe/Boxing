@@ -6,3 +6,4 @@
 - 2026-12-17 developer: DONE — F1 built; build ok, 1753 tests pass, smoke PASS; diff ~1860 lines (prod ~560, tests+smoke ~1300), 3 systems -> ESCALATE diff size, G1 re-ask pending
 - 2026-12-18 G1 re-ask: client accepted diff size (~1890 lines, 3 systems); continue to QA
 - 2026-12-18 qa: PASS — 1755 tests pass, smoke PASS, 2 acceptance tests added for AC33.3/33.4 gap; 0 defects
+- 2026-12-18 kb-keeper: DONE — feature-map (+6/2 changed), ui-map (+4); input-map unchanged
