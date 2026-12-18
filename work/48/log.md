@@ -1,9 +1,0 @@
-- 2026-12-17 intake: route table (full: designer, boxing, developer, qa, kb; tech-artist skipped); issue #48
-- 2026-12-17 game-designer: DONE — docs/specs/stamina-condition.md (DRAFT), fight-feel.json stamina block (enabled flag), design-notes; roadmap M1 wording fixed by Producer
-- 2026-12-17 boxing-consultant: DONE — 14 findings (4 OK, 4 CHANGE, 6 ABSTRACTION), no blocker; wording fixes relayed to game-designer; bout-structure.md updated
-- 2026-12-17 game-designer: DONE — boxing wording fixes applied to stamina-condition.md; G2 pending
-- 2026-12-17 G2: client approved docs/specs/stamina-condition.md (Anvil/Ghost equal stamina 6 accepted for now)
-- 2026-12-17 developer: DONE — F1 built; build ok, 1753 tests pass, smoke PASS; diff ~1860 lines (prod ~560, tests+smoke ~1300), 3 systems -> ESCALATE diff size, G1 re-ask pending
-- 2026-12-18 G1 re-ask: client accepted diff size (~1890 lines, 3 systems); continue to QA
-- 2026-12-18 qa: PASS — 1755 tests pass, smoke PASS, 2 acceptance tests added for AC33.3/33.4 gap; 0 defects
-- 2026-12-18 kb-keeper: DONE — feature-map (+6/2 changed), ui-map (+4); input-map unchanged
