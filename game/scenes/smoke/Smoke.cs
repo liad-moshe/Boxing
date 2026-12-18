@@ -27,6 +27,8 @@ public partial class Smoke : Node
             // The pose checks of player-controls.md compare against the built stance, so they run with footwork off
             // (identical to before issue #14). FootworkScript switches it on for its own checks.
             FootworkSwitch.Enabled = false;
+            // Stamina (issue #48) spends on every action and lengthens a tired boxer's Startup; the older checks assume the build before it. StaminaScript switches it on.
+            GameSession.StaminaOverride = GameSession.Stamina with { Enabled = false };
             // The CPU walks when the AI is on; every older check assumes a still opponent (issue #35, rule B6). SmokeAi.cs switches it on for its own checks.
             AiSwitch.Enabled = false;
             // Issue #31: headless render frames follow the wall clock (hitches up to 0.15 s measured), so the camera is stepped by the physics

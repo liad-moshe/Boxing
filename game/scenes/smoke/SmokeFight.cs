@@ -84,6 +84,10 @@ public partial class Smoke
             await Timed("ai-glove", AiGloveScript);
             GameSession.Clear();
 
+            // Issue #48 slice F1: the stamina bars (AC-F1-6). Every earlier section ran with stamina off, as the build before F1.
+            await Timed("stamina", StaminaScript);
+            GameSession.Clear();
+
             Expect(_turnSize.ContainsKey(Stance.Orthodox) && _turnSize.ContainsKey(Stance.Southpaw), "cross torso turn was not measured for both stances");
             Expect(
                 Math.Abs(_turnSize[Stance.Orthodox] - _turnSize[Stance.Southpaw]) <= 0.05f * _turnSize[Stance.Orthodox],

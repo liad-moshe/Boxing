@@ -9,7 +9,7 @@ Goal: one complete, playable sparring round that proves the core loop is fun.
 - Two boxers built from procedural primitives (player and opponent).
 - Moves: **jab**, **cross**, **guard**, **slip**.
 - **Stamina**: punches and slips spend it, and it recovers over time. Low stamina makes punches weaker and
-  slower.
+  slower to start (a game penalty, not measured boxing; see docs/specs/stamina-condition.md).
 - **3-minute round timer.**
 - **Decision**: KO (the opponent's health is depleted) or a points decision when time runs out.
 - **Keyboard controls** (the key map lives in docs/kb/input-map.md once it exists in project.godot).
