@@ -1,0 +1,1 @@
+- 2026-12-19 playtest-feedback: PR #49 items 1-2; item 1 on this branch, item 2 -> issue #50
