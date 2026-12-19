@@ -10,7 +10,7 @@ values).
 
 ## Goal
 Give every boxer a stamina meter that actions spend and rest refills, with a Fresh / Tired / Exhausted condition that
-makes a spent boxer's punches start a little later, and show both meters on the HUD. Mashing now has a visible price and
+makes a spent boxer's punches start noticeably later, and show both meters on the HUD. Mashing now has a visible price and
 patient play pays, which is pillar 1 ("manages stamina beats spams punches"); no punch is ever refused (forgiving).
 
 ## Player story
@@ -93,6 +93,12 @@ At a boundary the comparison is exact as written, within 1e-9.
   and to chained and flow punches (net Startup = base + extra - flow skip). It never applies to slips or guard (a spent
   boxer can still defend). The condition used is the one on the start tick, **before** that punch's own cost, and it is
   latched for that punch (a change of condition mid-punch changes nothing).
+  The size is a feel choice (playtest fix 1, PR #49): the shipped values must be large enough that a player sees and
+  feels the later punch, about +50 ms when Tired and +100 ms when Exhausted (3 and 6 ticks at 60 ticks per second), so a
+  Fresh jab (5 ticks) becomes 8 and 11 ticks and the slowest punch (rear hook or rear uppercut, 8 ticks) 11 and 14 ticks.
+  The press itself is never delayed: the punch starts on the press tick and only its Startup is longer.
+  GAMEPLAY ABSTRACTION: a visibly longer wind-up when spent instead of any measured change of hand speed [S23][S24] — the
+  player must feel stamina; it is a game penalty, not a boxing claim.
 - **Damage multiplier, carried only:** each punch records the damage multiplier of the condition it started in
   (`tiredDamageMult`, `exhaustedDamageMult`, 1 for Fresh). F1 applies it to nothing (there is no damage until slice F2); it
   is read by F2.
@@ -214,7 +220,23 @@ data/balance/fighters.json (`stats.stamina`, `statMax`), data/balance/player-mov
 flow skip).
 Gap-fill done by this spec in the block (values and the labelled abstraction text untouched): the `enabled` switch and the
 ranges and key mapping in `_comment`. The shipped numbers were checked against the intent (a masher tires in a few seconds,
-a patient boxer never does) and need no change.
+a patient boxer never does) and need no change, except the two Startup values below.
+
+Playtest fix 1 (client playtest of PR #49, issue #48): `tiredStartupExtraFrames` 1 to 3 and `exhaustedStartupExtraFrames` 2
+to 6 (the parser's allowed ranges are unchanged: 0 to 4 and tired to 6). The old +17 ms and +33 ms were too small to notice.
+Effect per punch at 60 ticks per second (1 tick = 16.7 ms), Fresh Startup / Tired / Exhausted:
+| Punch | Startup in ticks | Startup in ms | Tired | Exhausted |
+|---|---|---|---|---|
+| Jab | 5 / 8 / 11 | 83 / 133 / 183 | +50 ms, +60% | +100 ms, +120% |
+| Cross, lead hook, lead uppercut | 7 / 10 / 13 | 117 / 167 / 217 | +50 ms, +43% | +100 ms, +86% |
+| Rear hook, rear uppercut (slowest) | 8 / 11 / 14 | 133 / 183 / 233 | +50 ms, +38% | +100 ms, +75% |
+A flow punch still loses `flowSkipFrames` (1 tick) from its Startup. Active and Recovery do not change, so the whole jab
+goes from 14 to 17 and 20 ticks and the whole rear hook from 24 to 27 and 30. Both values are data, the tests read them
+from the file, and 6 is the parser's ceiling for `exhaustedStartupExtraFrames`.
+Pillar-1 band check (AC-F1-4, hand estimate, QA confirms by running it): the masher's jab cycle grows from about 30 ticks
+(Fresh) to about 36 (Tired) and 42 (Exhausted), so it spends stamina a little slower once spent, but it still reaches Tired
+in about 4 s and Exhausted in about 6 s, inside the 8 s and 12 s limits. The two paced scripts stay Fresh, so their
+Startup never grows and they are unaffected.
 
 ## Boxing notes
 Reviewed in the architecture's claim 9; lasting note: docs/boxing/bout-structure.md. This slice adds no new claim.
@@ -256,7 +278,7 @@ GAMEPLAY ABSTRACTION: both boxers share one set of costs, regen and thresholds; 
 ## Playtest checklist
 Five things the client checks by hand at G3.
 1. Start a fight: a YOU bar (top-left) and a CPU bar (top-right) are both full and say FRESH; two small marks on each bar show where TIRED and EXHAUSTED begin.
-2. Tap the jab key (J) as fast as you can for about 6 seconds: every punch nibbles your bar, the word turns TIRED and then EXHAUSTED, your punches start a touch later than at the beginning, but every key press still throws a punch.
+2. Tap the jab key (J) as fast as you can for about 6 seconds: every punch nibbles your bar, the word turns TIRED and then EXHAUSTED, your punches take clearly longer to land than at the beginning (when EXHAUSTED the jab takes about twice as long to reach the target; watch the glove wind up more slowly), but every key press still throws a punch at once.
 3. Stop and stand still: after about half a second the bar starts to refill and the word returns to FRESH after a few seconds; do the same while holding guard (S) and it refills noticeably slower.
 4. Play patiently (one jab or one-two, then wait a moment): your bar always comes back to full before your next punch and you never see TIRED; slipping (Q or E) and blocking CPU punches with guard each take a small bite out of the bar.
 5. Watch the CPU bar: it drops when the CPU punches, slips or blocks and refills when it backs off, and its word changes too; go back to the menu and start New Game and both bars are full again.
