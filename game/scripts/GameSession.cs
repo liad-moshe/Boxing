@@ -18,12 +18,15 @@ public static class GameSession
 
     public const string AiPath = "res://data/balance/ai-opponent.json";
 
+    public const string FightFeelPath = "res://data/balance/fight-feel.json";
+
     private static FighterRoster? _roster;
     private static MoveSet? _moves;
     private static FootworkTuning? _footwork;
     private static CameraTuning? _camera;
     private static HitReactionTuning? _hitReaction;
     private static AiTuning? _ai;
+    private static StaminaTuning? _stamina;
 
     public static string? PlayerId { get; set; }
 
@@ -54,6 +57,12 @@ public static class GameSession
 
     /// <summary>Smoke hook only: a tuning used instead of the shipped file until set back to null.</summary>
     public static AiTuning? AiOverride { get; set; }
+
+    /// <summary>The stamina tuning (slice F1, the stamina block of fight-feel.json), loaded once and validated against the roster's stat ceiling. The smoke can replace it for the rings it builds next (<see cref="StaminaOverride"/>).</summary>
+    public static StaminaTuning Stamina => StaminaOverride ?? (_stamina ??= StaminaTuning.Parse(FileAccess.GetFileAsString(FightFeelPath), Roster.StatMax));
+
+    /// <summary>Smoke hook only: a tuning used instead of the shipped file until set back to null.</summary>
+    public static StaminaTuning? StaminaOverride { get; set; }
 
     public static void Clear()
     {

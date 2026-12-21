@@ -5,6 +5,9 @@ namespace Boxing.Core;
 /// <summary>A CPU punch that landed on the player on one tick: the punch and the height it was aimed at (a blocked or slipped punch is not a hit, see <see cref="Bout.CpuStrike"/>).</summary>
 public readonly record struct CpuHit(ContactKind Kind, PunchTarget Target);
 
+/// <summary>The stamina rules of a bout (slice F1): the tuning and the stamina stat of each boxer. A null setup, or <c>Tuning.Enabled</c> false, gives no meters at all.</summary>
+public readonly record struct StaminaSetup(StaminaTuning Tuning, int PlayerStat, int CpuStat);
+
 /// <summary>
 /// The fight between the player and the CPU, ticked once per physics tick (docs/specs/ai-opponent.md rule B3). The CPU is a second
 /// <see cref="PlayerFighter"/> built from the same <see cref="MoveSet"/> in mirrored coordinates (its X is minus its world X), driven by an
@@ -17,10 +20,17 @@ public sealed class Bout
     private int _tick;
 
     /// <param name="rangeProbe">Test hook replacing the root-gap computation (player X, CPU world X); null means the plain difference.</param>
-    public Bout(MoveSet moves, AiTuning ai, double playerX, double opponentX, Func<double, double, double>? rangeProbe = null)
+    /// <param name="stamina">Slice F1: each boxer's stamina meter (the CPU is under the same rules); null or disabled means none, and the bout is exactly as before F1.</param>
+    public Bout(MoveSet moves, AiTuning ai, double playerX, double opponentX, Func<double, double, double>? rangeProbe = null, StaminaSetup? stamina = null)
     {
         Player = new PlayerFighter(moves, playerX, opponentX);
         Cpu = new PlayerFighter(moves, -opponentX, -playerX);
+        if (stamina is { Tuning.Enabled: true } setup)
+        {
+            Player.Stamina = new Stamina(setup.Tuning, setup.PlayerStat, moves.TickRate);
+            Cpu.Stamina = new Stamina(setup.Tuning, setup.CpuStat, moves.TickRate);
+        }
+
         Brain = new AiBrain(ai);
         _range = rangeProbe ?? ((player, cpu) => cpu - player);
         Gap = opponentX - playerX;
@@ -60,6 +70,8 @@ public sealed class Bout
     public void Tick(FighterInput playerInput)
     {
         _tick++;
+        Player.DeferStaminaSettle = true;
+        Cpu.DeferStaminaSettle = true;
         Player.Tick(playerInput, CpuX);
         Gap = _range(Player.X, CpuX);
         var view = new AiView(
@@ -73,6 +85,22 @@ public sealed class Bout
         CpuStrike = Resolve(Cpu, Player);
         CpuHit = CpuStrike is { Outcome: HitOutcome.Landed } landed ? new CpuHit(landed.Kind, landed.Target) : null;
         _playerPunchLanded = PlayerStrike is { Outcome: HitOutcome.Landed };
+
+        // Slice F1 R2 and R3: the defender whose held guard blocked a punch pays blockedHit on the contact tick; then both meters end the tick (regen, condition).
+        if (PlayerStrike is { Outcome: HitOutcome.Blocked })
+        {
+            Cpu.Stamina?.Spend(Cpu.Stamina.Costs.BlockedHit);
+        }
+
+        if (CpuStrike is { Outcome: HitOutcome.Blocked })
+        {
+            Player.Stamina?.Spend(Player.Stamina.Costs.BlockedHit);
+        }
+
+        Player.SettleStamina();
+        Cpu.SettleStamina();
+        Player.DeferStaminaSettle = false;
+        Cpu.DeferStaminaSettle = false;
     }
 
     private static Strike? Resolve(PlayerFighter attacker, PlayerFighter defender) =>

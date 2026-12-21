@@ -66,6 +66,19 @@ internal static class TestData
         return root.ToJsonString();
     }
 
+    public static string FightFeelText() =>
+        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "data", "fight-feel.json"));
+
+    public static StaminaTuning Stamina() => StaminaTuning.Parse(FightFeelText(), Roster().StatMax);
+
+    /// <summary>The shipped fight-feel text with one edit applied to its parsed tree (the edit gets the root; use <c>root["stamina"]</c>).</summary>
+    public static string FightFeelEdited(Action<JsonNode> edit)
+    {
+        var root = JsonNode.Parse(FightFeelText())!;
+        edit(root);
+        return root.ToJsonString();
+    }
+
     public static FighterRoster Roster() => FighterRosterTests.Shipped();
 
     public static MoveSet Moves()
