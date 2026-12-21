@@ -13,8 +13,9 @@ existing `stamina.restRegenMult`.
 ## Goal
 Give the bout one shared range band (Pocket, Mid, Outside) that later slices (camera F6, exchange F5, ropes F13, clinch
 F14) read, make the reach stat change how far each boxer's punches land, and let a boxer who steps right out of range
-recover stamina faster. Distance becomes a resource: backing out is how you breathe, and the long-armed boxer has a small
-edge at the end of his range (pillar 1, readable fundamentals).
+recover stamina faster. Distance becomes a resource: backing out is how you get your stamina back faster in this game (a
+game rule, not a claim about boxing, see the abstraction lines in Boxing notes), and the long-armed boxer has a small edge
+at the end of his range (pillar 1, readable fundamentals).
 
 ## Player story
 As a player, I want backing well out of range to refill my stamina faster, and a long-armed boxer to reach a little
@@ -272,27 +273,39 @@ player's effective reach values as numbers at construction (no fighter reference
 ## Boxing notes
 Lasting notes: docs/boxing/defence-and-distance.md, docs/boxing/bout-structure.md. Claim 8 of the architecture covers this
 slice (reach association only; style labels are design intent).
-- Champions in heavyweight world-title bouts averaged about 3.6 cm more reach than their challengers (237 boxers,
-  1889 to 2019) [S26]. This is an association in one weight class, not proof that reach wins; the game's Ghost edge (about
-  3 to 4 cm) is of the same order, and no game text says reach wins fights.
+- Heavyweight world-title champions (1889 to 2019; 83 champions against 154 challengers, figures from media archives)
+  averaged about 3.6 cm more reach than the challengers as a group [S26][S30]. This is a group-mean association in one
+  weight class, not proof that reach wins and not a rule for any single boxer; the abstract gives no mean reach and does not
+  say how reach was measured, so the game claims no percentage and no conversion from arm span to punch reach. Ghost's edge
+  (about 2.5 to 3.75 cm, by punch) is set to be of the same size in centimetres, not calibrated to the study; no game text
+  says reach wins fights.
 - Stepping back just out of the opponent's reach, letting the punch fall short and coming back in is a taught defence
-  [S2][S3][S19]; the jab is taught to find and keep the range [S3][S19][S2]. That is the sourced basis for distance being
-  a resource; the bands themselves are game labels.
-GAMEPLAY ABSTRACTION: the gap is sorted into three named bands (Pocket, Mid, Outside) with fixed thresholds and a hysteresis
-lag instead of the continuous distance real boxers manage [S2][S3][S19] — readable states for the camera and later rules;
-the names are internal labels, not shown in F3 and not claimed as boxing terms.
-GAMEPLAY ABSTRACTION: a boxer out of range who is not punching recovers stamina `restRegenMult` times faster instead of
-any measured recovery at distance (no allowed source gives one) — smart spacing is how you breathe (T7), a readable reason
-to step out instead of standing in front of the opponent.
-GAMEPLAY ABSTRACTION: the reach stat scales every punch's reach by a small fixed share per point instead of a boxer's
-measured arm span; the reach edge is set to the same order as the champions' average edge in [S26] but is a tuning value
-— makes the roster stat count (client Q4) without deciding fights.
+  [S2][S3][S19]; the jab is taught to find and keep the range [S3][S19][S2]; elite amateur bouts show long-range straight
+  punching and short-range hooking as distinct ways of working [S18]. That is the whole sourced basis: distance matters for
+  defence and for choosing punches. These sources give no distances in metres, no named bands and nothing about recovering
+  stamina by moving away.
+GAMEPLAY ABSTRACTION: the gap is sorted into three named bands (Pocket, Mid, Outside) with fixed metre thresholds (set from
+the game's own punch reaches) and a hysteresis lag instead of the continuous distance real boxers manage [S2][S3][S19][S18]
+— readable states for the camera and later rules; the names are internal labels, not shown in F3 and not claimed as boxing terms.
+GAMEPLAY ABSTRACTION: a boxer out of range who is not punching recovers stamina `restRegenMult` times faster instead of a
+sourced recovery rule (no allowed source gives one; [S23][S24][S25] cover fatigue effects only) — a readable game reason to
+step out instead of standing in front of the opponent (T7); it is not offered as a fact about boxing.
+GAMEPLAY ABSTRACTION: the reach stat scales every punch's reach by a small fixed share per point instead of a boxer's measured
+arm span [S26][S30]; the edge is set to the same size in centimetres as the champions' group-average edge but is a tuning
+value, and the study's reach is a body measurement, not a punching distance — makes the roster stat count (client Q4) without
+deciding fights.
 GAMEPLAY ABSTRACTION: the visual arm length (`look.armLengthScale`) and the rule reach are separate values instead of one
-body — the look stays as approved, the rule stays small and testable.
+body — the look gives Ghost arms about 28 percent longer than Anvil's (1.15 vs 0.9) while the rule edge is about 3 percent
+instead of one body; the look stays as approved, the rule stays small and testable.
 GAMEPLAY ABSTRACTION: the band is the same for both boxers (one root gap) instead of each boxer's own effective range — the
 longer-armed boxer's edge lives in his reach, not in the band.
 
 ### Boxing claims for review (boxing-consultant)
+REVIEWED 2026-12-21 (work/53/boxing-review.md; registry row S30 added). Verdicts: 1 CHANGE (wording only), applied above in
+the Boxing notes bullet, the reach abstraction lines and the Q2 text; 2 OK (as limited: the sources support step-back
+defence and the jab for range, not metres, bands or recovery by moving away); 3 ABSTRACTION (no real-boxing claim once the
+Goal line and the abstraction line were reworded, applied above); 4 CHANGE, deferred: the roster style-label rewording is not part of F3 and is to be done
+in the next task that touches data/balance/fighters.json, and no later than F12 (see Q3).
 1. (Architecture claim 8) Live reach: "Ghost out-reaches Anvil by about 3 percent (3 to 4 cm), the same order as the reach
    edge of heavyweight champions over challengers, an association only [S26]". Check the wording and that nothing implies
    reach wins.
@@ -328,11 +341,20 @@ For the client (the Producer relays them at G2; each has a recommendation):
   Recommendation: **no**; it adds a fourth system (HUD) and is debug text, while the F6 camera is the real cue. If you want
   it, it can be a later one-line follow-up.
 - Q2. Size of the reach edge: the approved "about 3 percent" is only about 3 to 4 cm, which you will not see by eye.
-  Keep it (**recommended**: it matches the approved design and the source's order of size), or double it with one data
-  value (`reach.perStatPointShare` 0.03, Ghost +6 percent, about 7 cm)?
+  Keep it (**recommended**: it matches the approved design and the source's order of size, in centimetres), or double it
+  with one data value (`reach.perStatPointShare` 0.03, Ghost +6 percent, about 7 cm)?
+  Boxing-consultant answer (2026-12-21): realism-neutral. The source is a group mean and says nothing about an individual's
+  edge, so neither 3 nor 6 percent is refuted or supported; keeping about 3 percent keeps the "same size in centimetres"
+  wording true. If doubled, the Boxing notes and abstraction wording must change to "about twice the group-average edge in
+  [S26], a tuning value". Whether the edge is felt is a design call for the client.
 - Q3. Roster text: Character Select shows Ghost as "Out-boxer ... wins from a distance" and Anvil as "Slugger ... short
   arms", but the approved architecture says style labels are not sourced and never appear in player-facing text. Leave it
   for now (**recommended**: not part of F3, the boxing-consultant advises first) or reword it in a small follow-up?
+  Boxing-consultant answer (2026-12-21): reword soon, not blocking F3: in the next task that touches
+  data/balance/fighters.json and no later than F12, because "wins from a distance" promises a win path the game says it will
+  never claim. The archetype words may stay if the architecture rule is relaxed to "labels are fictional character flavour,
+  never offered as sourced boxing classifications". Suggested text (for the designer to approve in that task): Ghost "Long,
+  quick and slippery; likes to work at range."; Anvil "Heavy hands, stocky and durable; takes a punch to give one."
 For the Producer (no client answer needed):
 - Q4. Wiring `restRegenMult` (R3) is the simplest reading of T2 plus F1's "first used by slice F3"; the brief listed it as
   "confirm in spec". It is a few lines in the F1 stamina regen and gives the slice its only clearly visible effect. If the

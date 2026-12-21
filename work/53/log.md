@@ -1,3 +1,5 @@
 - 2026-12-21 intake: route table (new combat mechanic), slice F3, issue #53
 - 2026-12-21 G1: approved by client (route as briefed)
 - 2026-12-21 game-designer: DONE — docs/specs/range-bands-reach.md draft; midMaxM 1.25->1.33; Q1-Q5 open; ESCALATE boxing-consultant
+- 2026-12-21 boxing-consultant: DONE — work/53/boxing-review.md; S30 added; claim1 CHANGE, claim2 OK, claim3 ABSTRACTION, claim4 CHANGE (deferred)
+- 2026-12-21 game-designer (sonnet, wording): DONE — boxing wording applied to spec
