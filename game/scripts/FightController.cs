@@ -49,6 +49,8 @@ public partial class FightController : Node
     private double _attackerWidth;
     private Vector3 _upperOffset;
     private StaminaHud _staminaHud = null!;
+    private HealthHud _healthHud = null!;
+    private bool _frozen;
 
     /// <summary>The player and the CPU with its brain (issue #35), ticked once per physics tick from here; the opponent controller reads it.</summary>
     public Bout Bout { get; private set; } = null!;
@@ -92,6 +94,9 @@ public partial class FightController : Node
     /// <summary>The two stamina bars (slice F1), drawn from the bout's meters at the end of every physics tick.</summary>
     public StaminaHud StaminaHud => _staminaHud;
 
+    /// <summary>The two health bars, the round clock and the end text (slice F2), drawn from the bout at the end of every physics tick.</summary>
+    public HealthHud HealthHud => _healthHud;
+
     /// <summary>The controls hint label at the bottom of the screen.</summary>
     public Label HintLabel => _hintLabel;
 
@@ -108,7 +113,8 @@ public partial class FightController : Node
         _moves = moves;
         _stance = stance;
         _playerRoot = playerRoot;
-        Bout = new Bout(moves, GameSession.Ai, roster.PlayerX, roster.OpponentX, null, new StaminaSetup(GameSession.Stamina, player.Stats["stamina"], opponent.Stats["stamina"]));
+        Bout = new Bout(moves, GameSession.Ai, roster.PlayerX, roster.OpponentX, null, new StaminaSetup(GameSession.Stamina, player.Stats["stamina"], opponent.Stats["stamina"]),
+            new HealthSetup(GameSession.Rules, player.Stats["power"], player.Stats["chin"], opponent.Stats["power"], opponent.Stats["chin"]));
         Fighter = Bout.Player;
         _lastX = Fighter.X;
         _banner = new ContactBanner(moves.ContactTextFrames);
@@ -135,26 +141,28 @@ public partial class FightController : Node
         var hud = new CanvasLayer { Name = "Hud" };
         AddChild(hud);
         _staminaHud = new StaminaHud(hud, GameSession.Stamina);
+        _healthHud = new HealthHud(hud);
 
         _contactLabel = MakeLabel("ContactLabel", string.Empty, 40);
-        _contactLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 24);
+        _contactLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 24 + (int)HealthHud.ClockHeight);
         _contactLabel.Visible = false;
         hud.AddChild(_contactLabel);
 
         // Directly under the Contact text: a little smaller, the same outlined white style (issue #27).
         _comboLabel = MakeLabel("ComboLabel", string.Empty, 32);
-        _comboLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 78);
+        _comboLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 78 + (int)HealthHud.ClockHeight);
         _comboLabel.Visible = false;
         hud.AddChild(_comboLabel);
 
         // Directly under the combo text, in warm red: a CPU punch that landed on the player (issue #35 step 1b).
         _hitTakenLabel = MakeLabel("HitTakenLabel", string.Empty, 32);
-        _hitTakenLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 120);
+        _hitTakenLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 120 + (int)HealthHud.ClockHeight);
         _hitTakenLabel.AddThemeColorOverride("font_color", HitTakenColor);
         _hitTakenLabel.Visible = false;
         hud.AddChild(_hitTakenLabel);
 
         _staminaHud.Refresh(Bout.Player.Stamina, Bout.Cpu.Stamina);
+        _healthHud.Refresh(AiSwitch.Enabled ? Bout : null);
 
         _hintLabel = MakeLabel("ControlsHint", HintText, 20);
         _hintLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomWide, Control.LayoutPresetMode.Minsize, 16);
@@ -193,6 +201,8 @@ public partial class FightController : Node
         _banner.Tick();
         _comboBanner.Tick();
         _hitTakenBanner.Tick();
+        // Slice F2 R7: once the bout has ended nothing starts or moves; the strikes and the contact of the end tick are not read a second time.
+        _frozen = AiSwitch.Enabled && Bout.Result is not null;
         if (AiSwitch.Enabled)
         {
             Bout.Tick(input);
@@ -202,14 +212,14 @@ public partial class FightController : Node
             Fighter.Tick(input);
         }
 
-        if (Fighter.ComboName is { } comboName)
+        if (!_frozen && Fighter.ComboName is { } comboName)
         {
             _comboBanner.ShowText($"Combo: {comboName}");
         }
 
         // Part H: the outcome of the player's punch on the CPU. Only a Landed one is a hit (reaction, squash, push-in); Blocked and Slipped only show their text.
         _playerOutcome = AiSwitch.Enabled && Bout.PlayerStrike is { } playerStrike ? playerStrike.Outcome : HitOutcome.Landed;
-        if (Fighter.Contact != ContactKind.None)
+        if (Fighter.Contact != ContactKind.None && !_frozen)
         {
             _banner.Show(Fighter.Contact, _playerOutcome);
             GD.Print($"{_banner.Text} (gap {Fighter.OpponentX - Fighter.X:0.00} m)");
@@ -273,6 +283,7 @@ public partial class FightController : Node
         _hitTakenLabel.Text = _hitTakenBanner.Text;
         _hitTakenLabel.Visible = _hitTakenBanner.IsVisible;
         _staminaHud.Refresh(Bout.Player.Stamina, Bout.Cpu.Stamina);
+        _healthHud.Refresh(AiSwitch.Enabled ? Bout : null);
         LastTickUsec = Time.GetTicksUsec() - startedUsec;
     }
 
@@ -309,7 +320,7 @@ public partial class FightController : Node
             hook = hook?.WithPlan(plan);
             landing = new LandingPunch(_contact, plan, new Clearance(Fighter.OpponentX - Fighter.X, _opponent.Struck), hook);
             LastPlan = plan;
-            if (Fighter.Contact != ContactKind.None && Fighter.PunchWillLand && _playerOutcome == HitOutcome.Landed)
+            if (Fighter.Contact != ContactKind.None && !_frozen && Fighter.PunchWillLand && _playerOutcome == HitOutcome.Landed)
             {
                 _squash.Start(side);
                 ImpactLanded?.Invoke(new ContactImpact(Fighter.Contact, plan.Part, side, 1));
@@ -359,7 +370,7 @@ public partial class FightController : Node
 
     private static bool IsUppercut(FighterState move) => move is FighterState.LeadUppercut or FighterState.RearUppercut;
 
-    private static Label MakeLabel(string name, string text, int fontSize)
+    internal static Label MakeLabel(string name, string text, int fontSize)
     {
         var label = new Label
         {

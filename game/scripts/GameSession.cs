@@ -27,6 +27,7 @@ public static class GameSession
     private static HitReactionTuning? _hitReaction;
     private static AiTuning? _ai;
     private static StaminaTuning? _stamina;
+    private static HealthRules? _rules;
 
     public static string? PlayerId { get; set; }
 
@@ -63,6 +64,12 @@ public static class GameSession
 
     /// <summary>Smoke hook only: a tuning used instead of the shipped file until set back to null.</summary>
     public static StaminaTuning? StaminaOverride { get; set; }
+
+    /// <summary>The health, scoring and round-length blocks (slice F2, fight-feel.json), loaded once and validated against the roster's stat ceiling and the tick rate. The smoke can replace them for the rings it builds next (<see cref="RulesOverride"/>).</summary>
+    public static HealthRules Rules => RulesOverride ?? (_rules ??= HealthRules.Parse(FileAccess.GetFileAsString(FightFeelPath), Roster.StatMax, Moves.TickRate));
+
+    /// <summary>Smoke hook only: rules used instead of the shipped file until set back to null.</summary>
+    public static HealthRules? RulesOverride { get; set; }
 
     public static void Clear()
     {

@@ -29,6 +29,8 @@ public partial class Smoke : Node
             FootworkSwitch.Enabled = false;
             // Stamina (issue #48) spends on every action and lengthens a tired boxer's Startup; the older checks assume the build before it. StaminaScript switches it on.
             GameSession.StaminaOverride = GameSession.Stamina with { Enabled = false };
+            // Health (issue #51) ends the bout on a KO or time-up; the older checks assume the build before it. HealthScript switches it on.
+            GameSession.RulesOverride = GameSession.Rules with { Health = GameSession.Rules.Health with { Enabled = false } };
             // The CPU walks when the AI is on; every older check assumes a still opponent (issue #35, rule B6). SmokeAi.cs switches it on for its own checks.
             AiSwitch.Enabled = false;
             // Issue #31: headless render frames follow the wall clock (hitches up to 0.15 s measured), so the camera is stepped by the physics
@@ -120,7 +122,7 @@ public partial class Smoke : Node
                 return;
             }
 
-            if (_main is Main main && main.Clock.RemainingSeconds >= Main.RoundSeconds)
+            if (_main is Main main && main.Clock.RemainingSeconds >= main.Clock.DurationSeconds)
             {
                 Fail("RoundClock did not advance");
                 return;

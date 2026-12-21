@@ -10,14 +10,12 @@ namespace Boxing.Game;
 /// </summary>
 public partial class Main : Node3D
 {
-    public const double RoundSeconds = 180;
-
     private static readonly StringName BackAction = "ui_back";
 
     private bool _leaving;
 
     /// <summary>The round clock from Boxing.Core; proves the game assembly references pure logic.</summary>
-    public RoundClock Clock { get; } = new(RoundSeconds);
+    public RoundClock Clock { get; } = new(GameSession.Rules.BoutEnd.RoundSeconds);
 
     public override void _Ready()
     {

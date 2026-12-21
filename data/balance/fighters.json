@@ -1,5 +1,5 @@
 {
-  "_comment": "Fighter roster for character select (issue #5). Only the stamina stat is live so far (issue #48: it sets max stamina, see data/balance/fight-feel.json); the other stats are display-only for now. Values are on a 1..statMax scale. GAMEPLAY ABSTRACTION, not real boxing data.",
+  "_comment": "Fighter roster for character select (issue #5). Live stats: stamina (issue #48: it sets max stamina), power and chin (issue #51, slice F2: they scale the health damage a boxer deals and takes; see data/balance/fight-feel.json health block); speed, defense and reach are display-only for now (reach goes live in slice F3). Values are on a 1..statMax scale. GAMEPLAY ABSTRACTION, not real boxing data.",
   "statMax": 10,
   "statOrder": ["power", "speed", "stamina", "defense", "reach", "chin"],
   "statLabels": {
