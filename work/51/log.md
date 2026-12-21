@@ -6,3 +6,4 @@
 - 2026-12-21 developer: DONE — F2 built; build ok, 1862 tests pass, smoke PASS; diff ~730 non-test + ~820 test/smoke lines, 3 systems -> ESCALATE diff size, G1 re-ask pending
 - 2026-12-21 G1 re-ask: client accepted diff size (~1550 lines, 3 systems); continue to QA
 - 2026-12-21 qa: PASS — 0 defects; 1862+ tests, smoke PASS; added HealthQaTests; note: SmokeHealth literals 3600/60 (observation)
+- 2026-12-21 kb-keeper: DONE — feature-map (5 rows added, 9 changed), ui-map (3 added, 2 changed); input-map unchanged. Note: Main.Clock not read by any fight rule (documented as-is)
