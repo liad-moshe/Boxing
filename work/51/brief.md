@@ -23,3 +23,4 @@ G1 G2 G3 G4
 - Out of scope: multiple rounds (F10), knockdown/count (F16), body-work effects (F11), eye swelling (F19), heart (F20).
 - Note: open issue #50 (tired guard raise/slip) is separate from F2.
 - Files likely touched: src/Core (health, scoring), game/ Bout and HUD, data/balance, tests/.
+- Diff-size re-ask (2026-12-21): developer diff ~1550 lines (non-test ~730), 3 systems; G1 re-asked per routing.md.

@@ -79,6 +79,9 @@ internal static class TestData
         return root.ToJsonString();
     }
 
+    /// <summary>The F2 blocks (health, scoring, boutEnd) of the shipped fight-feel.json, parsed against the shipped roster and tick rate.</summary>
+    public static HealthRules Health() => HealthRules.Parse(FightFeelText(), Roster().StatMax, Moves().TickRate);
+
     public static FighterRoster Roster() => FighterRosterTests.Shipped();
 
     public static MoveSet Moves()

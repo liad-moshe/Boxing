@@ -88,6 +88,10 @@ public partial class Smoke
             await Timed("stamina", StaminaScript);
             GameSession.Clear();
 
+            // Issue #51 slice F2: the health bars, the round clock and the end text (AC-F2-6). Every earlier section ran with health off, as the build before F2.
+            await Timed("health", HealthScript);
+            GameSession.Clear();
+
             Expect(_turnSize.ContainsKey(Stance.Orthodox) && _turnSize.ContainsKey(Stance.Southpaw), "cross torso turn was not measured for both stances");
             Expect(
                 Math.Abs(_turnSize[Stance.Orthodox] - _turnSize[Stance.Southpaw]) <= 0.05f * _turnSize[Stance.Orthodox],

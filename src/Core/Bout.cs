@@ -8,6 +8,9 @@ public readonly record struct CpuHit(ContactKind Kind, PunchTarget Target);
 /// <summary>The stamina rules of a bout (slice F1): the tuning and the stamina stat of each boxer. A null setup, or <c>Tuning.Enabled</c> false, gives no meters at all.</summary>
 public readonly record struct StaminaSetup(StaminaTuning Tuning, int PlayerStat, int CpuStat);
 
+/// <summary>The health rules of a bout (slice F2): the parsed blocks and the power and chin stat of each boxer. A null setup, or <c>Rules.Health.Enabled</c> false, gives no health, no round end and no result.</summary>
+public readonly record struct HealthSetup(HealthRules Rules, int PlayerPower, int PlayerChin, int CpuPower, int CpuChin);
+
 /// <summary>
 /// The fight between the player and the CPU, ticked once per physics tick (docs/specs/ai-opponent.md rule B3). The CPU is a second
 /// <see cref="PlayerFighter"/> built from the same <see cref="MoveSet"/> in mirrored coordinates (its X is minus its world X), driven by an
@@ -18,11 +21,22 @@ public sealed class Bout
     private readonly Func<double, double, double> _range;
     private bool _playerPunchLanded;
     private int _tick;
+    private readonly HealthSetup? _health;
+    private readonly int _tickRate;
 
     /// <param name="rangeProbe">Test hook replacing the root-gap computation (player X, CPU world X); null means the plain difference.</param>
     /// <param name="stamina">Slice F1: each boxer's stamina meter (the CPU is under the same rules); null or disabled means none, and the bout is exactly as before F1.</param>
-    public Bout(MoveSet moves, AiTuning ai, double playerX, double opponentX, Func<double, double, double>? rangeProbe = null, StaminaSetup? stamina = null)
+    /// <param name="health">Slice F2: health, punch points, the round clock, KO and the points decision; null or disabled means none, and the bout never ends (exactly as before F2).</param>
+    public Bout(MoveSet moves, AiTuning ai, double playerX, double opponentX, Func<double, double, double>? rangeProbe = null, StaminaSetup? stamina = null, HealthSetup? health = null)
     {
+        _tickRate = moves.TickRate;
+        if (health is { Rules.Health.Enabled: true } rules)
+        {
+            _health = rules;
+            PlayerHealth = new Health(rules.Rules.Health);
+            CpuHealth = new Health(rules.Rules.Health);
+        }
+
         Player = new PlayerFighter(moves, playerX, opponentX);
         Cpu = new PlayerFighter(moves, -opponentX, -playerX);
         if (stamina is { Tuning.Enabled: true } setup)
@@ -67,8 +81,54 @@ public sealed class Bout
     /// </summary>
     public Func<AiView, FighterInput>? CpuInputOverride { get; set; }
 
+    /// <summary>The player's health (slice F2), or null when health is off.</summary>
+    public Health? PlayerHealth { get; }
+
+    /// <summary>The CPU's health (slice F2), or null when health is off.</summary>
+    public Health? CpuHealth { get; }
+
+    /// <summary>The player's punch points (R6): the weights of his Landed punches.</summary>
+    public double PlayerPunchPoints { get; private set; }
+
+    /// <summary>The CPU's punch points (R6).</summary>
+    public double CpuPunchPoints { get; private set; }
+
+    /// <summary>How the bout ended (R7, R8), or null while it runs and always when health is off. After it is set <see cref="Tick"/> changes nothing.</summary>
+    public BoutResult? Result { get; private set; }
+
+    /// <summary>Bout ticks run so far (the clock counts these, not render frames).</summary>
+    public int TicksElapsed => _tick;
+
+    /// <summary>The round length in bout ticks (R4); 0 when health is off.</summary>
+    public int RoundTicks => _health is { } h ? h.Rules.BoutEnd.RoundTicks(_tickRate) : 0;
+
+    /// <summary>The seconds left in the round (R4), or null when health is off.</summary>
+    public double? RemainingSeconds => _health is null ? null : (double)(RoundTicks - _tick) / _tickRate;
+
+    /// <summary>The clock text M:SS, or null when health is off.</summary>
+    public string? ClockText => RemainingSeconds is { } seconds ? BoutReadout.ClockText(seconds) : null;
+
+    /// <summary>The end-of-bout lines (R9), or null while the bout runs or when health is off.</summary>
+    public System.Collections.Generic.IReadOnlyList<string>? EndLines => Result is { } result && _health is { } h ? BoutReadout.EndLines(result, h.Rules.Scoring, _tickRate) : null;
+
+    /// <summary>Test and smoke hook: sets both punch-point totals.</summary>
+    public void SetPunchPoints(double player, double cpu)
+    {
+        PlayerPunchPoints = player;
+        CpuPunchPoints = cpu;
+    }
+
     public void Tick(FighterInput playerInput)
     {
+        if (Result is not null)
+        {
+            // R7: nothing moves after the end. The strikes of the end tick are cleared so adapters do not read them twice.
+            PlayerStrike = null;
+            CpuStrike = null;
+            CpuHit = null;
+            return;
+        }
+
         _tick++;
         Player.DeferStaminaSettle = true;
         Cpu.DeferStaminaSettle = true;
@@ -97,10 +157,47 @@ public sealed class Bout
             Player.Stamina?.Spend(Player.Stamina.Costs.BlockedHit);
         }
 
+        if (_health is { } rules)
+        {
+            ResolveHealth(rules);
+        }
+
         Player.SettleStamina();
         Cpu.SettleStamina();
         Player.DeferStaminaSettle = false;
         Cpu.DeferStaminaSettle = false;
+    }
+
+    /// <summary>Slice F2 R5 steps 2, 3 and 5: damage and punch points of this tick's Landed punches (both boxers' strikes), the KO check, then the clock and the time-up decision.</summary>
+    private void ResolveHealth(HealthSetup setup)
+    {
+        var health = setup.Rules.Health;
+        var scoring = setup.Rules.Scoring;
+        if (PlayerStrike is { Outcome: HitOutcome.Landed } byPlayer)
+        {
+            CpuHealth!.Lose(health.Damage(byPlayer.Kind, byPlayer.Target, setup.PlayerPower, setup.CpuChin, Player.PunchDamageMult));
+            PlayerPunchPoints += scoring.Weight(byPlayer.Kind, byPlayer.Target);
+        }
+
+        if (CpuStrike is { Outcome: HitOutcome.Landed } byCpu)
+        {
+            PlayerHealth!.Lose(health.Damage(byCpu.Kind, byCpu.Target, setup.CpuPower, setup.PlayerChin, Cpu.PunchDamageMult));
+            CpuPunchPoints += scoring.Weight(byCpu.Kind, byCpu.Target);
+        }
+
+        var playerDown = PlayerHealth!.IsEmpty;
+        var cpuDown = CpuHealth!.IsEmpty;
+        if (playerDown || cpuDown)
+        {
+            var winner = playerDown && cpuDown ? BoutWinner.None : playerDown ? BoutWinner.Cpu : BoutWinner.Player;
+            Result = new BoutResult(winner, winner == BoutWinner.None ? BoutMethod.DoubleKo : BoutMethod.Ko, _tick, 0, 0, PlayerPunchPoints, CpuPunchPoints);
+        }
+        else if (_tick >= RoundTicks)
+        {
+            var (playerCard, cpuCard) = scoring.Card(PlayerPunchPoints, CpuPunchPoints);
+            var winner = playerCard == cpuCard ? BoutWinner.None : playerCard > cpuCard ? BoutWinner.Player : BoutWinner.Cpu;
+            Result = new BoutResult(winner, BoutMethod.Decision, _tick, playerCard, cpuCard, PlayerPunchPoints, CpuPunchPoints);
+        }
     }
 
     private static Strike? Resolve(PlayerFighter attacker, PlayerFighter defender) =>
