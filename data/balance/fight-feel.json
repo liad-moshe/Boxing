@@ -1,5 +1,5 @@
 {
-  "_comment": "DRAFT (issue #46, spec docs/specs/fight-feel-architecture.md). Only the stamina block is read by code so far (slice F1, issue #48, StaminaTuning.Parse); every other top-level block is parsed and validated by the follow-up slice named in its _comment (spec section 'Phased slicing') and until then is a design record. Frame counts are physics ticks at player-moves.json tickRate (60 = 1 s). Keys ending in Seconds are real seconds. Distances are metres along the side-on X axis (the 'gap' is the root-to-root distance). Shares are 0..1. Every value is a GAMEPLAY ABSTRACTION tuning starting point, not measured boxing data (revised after the boxing review, work/46/boxing-review.md; sources S21 to S26); the slice's developer may tune about 20 percent and records final values here. Stat-driven keys read data/balance/fighters.json stats (1..statMax).",
+  "_comment": "DRAFT (issue #46, spec docs/specs/fight-feel-architecture.md). Read by code so far: the stamina block (slice F1, issue #48, StaminaTuning.Parse); the health, scoring and boutEnd blocks (slice F2, issue #51, docs/specs/health-ko-points.md). Every other top-level block is parsed and validated by the follow-up slice named in its _comment (spec section 'Phased slicing') and until then is a design record. Frame counts are physics ticks at player-moves.json tickRate (60 = 1 s). Keys ending in Seconds are real seconds. Distances are metres along the side-on X axis (the 'gap' is the root-to-root distance). Shares are 0..1. Every value is a GAMEPLAY ABSTRACTION tuning starting point, not measured boxing data (revised after the boxing review, work/46/boxing-review.md; sources S21 to S26); the slice's developer may tune about 20 percent and records final values here. Stat-driven keys read data/balance/fighters.json stats (1..statMax).",
   "status": "DRAFT",
 
   "rangeBands": {
@@ -188,10 +188,11 @@
   },
 
   "health": {
-    "_comment": "Slice F2 (roadmap M1). Head damage per Landed head punch, x (1 + (attacker power - neutralStat) x powerPerPoint) x (1 - (defender chin - neutralStat) x chinPerPoint), x the stamina damage mult, x counter.damageMult. A body punch takes bodyHealthShare of that from health (the rest goes to bodyDamage). wearShare of every health loss also lowers the boxer's max health for the rest of the bout, but never by more than wearMaxLossShare of the base max (so a losing player is never ground down below 1 - wearMaxLossShare of full health); wearShare 0 switches wear off (optional, softened after the boxing review: no allowed source gives accumulating wear, it is a GAMEPLAY ABSTRACTION). Until slice F16 a boxer at 0 health is KO (roadmap M1); from F16 it is a knockdown. Ranges: wearShare 0 to 0.3; wearMaxLossShare 0 to 0.4.",
+    "_comment": "Slice F2 (roadmap M1; spec docs/specs/health-ko-points.md, issue #51) reads this whole block. Damage of a Landed punch = headDamage[kind] x (1 + (attacker power - neutralStat) x powerPerPoint) x (1 - (defender chin - neutralStat) x chinPerPoint) x the punch's stamina damage mult (carried from F1) x counter.damageMult (applied from slice F4; 1 in F2), x bodyHealthShare when the punch's target is Body (the rest goes to bodyDamage from slice F11). Key mapping: headDamage.jab for the jab, .cross for the cross, .hook for the lead and rear hook, .uppercut for the lead and rear uppercut. wearShare of every health loss also lowers the boxer's max health for the rest of the bout, but never by more than wearMaxLossShare of max (so a losing player is never ground down below 1 - wearMaxLossShare of full health); wearShare 0 switches wear off (optional, softened after the boxing review: no allowed source gives accumulating wear, it is a GAMEPLAY ABSTRACTION). In F2 nothing heals health, so wear is tracked but has no effect yet (the corner of F10/F17 and the heart of F20 heal only up to the worn max). Until slice F16 a boxer at 0 health is KO (roadmap M1); from F16 it is a knockdown. enabled false switches off health, KO, the points decision, the round end and their HUD (the bout is then identical to the build before F2). Ranges (validated by the F2 parser; a copy with a missing, wrong-type or out-of-range key throws naming it, e.g. health.headDamage.hook): max 50 to 300; neutralStat 1 to fighters.json statMax; every headDamage value 0.5 to 25, all four keys required; powerPerPoint 0 to 0.1; chinPerPoint 0 to 0.1; cross rule: for every stat 1..statMax both the power factor and the chin factor stay within 0.5 to 1.5; bodyHealthShare 0 to 1; wearShare 0 to 0.3; wearMaxLossShare 0 to 0.4. F2 TUNING: headDamage lowered from the draft 3/6/7/7 to 2/4/5/5 so a boxer who neither guards nor punches lasts about a minute against the shipped CPU (forgiving, spec AC-F2-7); the developer may tune about 20 percent to meet that band and records final values here.",
+    "enabled": true,
     "max": 100,
     "neutralStat": 5,
-    "headDamage": { "jab": 3, "cross": 6, "hook": 7, "uppercut": 7 },
+    "headDamage": { "jab": 2, "cross": 4, "hook": 5, "uppercut": 5 },
     "powerPerPoint": 0.06,
     "chinPerPoint": 0.05,
     "bodyHealthShare": 0.4,
@@ -296,7 +297,7 @@
   },
 
   "scoring": {
-    "_comment": "Slice F2 (one round) and F10 (per round). Ten-point must system with three judges in real bouts [S21]; GAMEPLAY ABSTRACTION: one scorer counting weighted landed punches. Per round: each boxer's points = sum of weights of his Landed punches (swelling and cuts never score, S22). The higher total wins the round winnerPoints to loserPoints; totals within evenMargin give winnerPoints each (a 10-10 round is very rare in real scoring [S22], so evenMargin is 0: only exactly equal totals tie; a value above 0 is a forgiving-but-unrealistic choice); each knockdown suffered deducts knockdownDeduct from the round (10-8, 10-7, 10-6 like real scoring [S22]) but never below roundFloorPoints. Bout: total points; equal = draw.",
+    "_comment": "Slice F2 (one round; spec docs/specs/health-ko-points.md, issue #51) parses and validates this whole block; F10 adds per-round scoring. Ten-point must system with three judges in real bouts [S21]; GAMEPLAY ABSTRACTION: one scorer counting weighted landed punches. Per round: each boxer's punch points = sum of weights of his Landed punches (Blocked, Slipped and missed punches score 0; swelling and cuts never score, S22). Weight of a Landed punch: bodyWeight if its target is Body (any kind); else jabWeight for a jab, powerWeight for a cross, either hook or either uppercut; + counterBonus if it is a Counter (slice F4; never in F2). The higher total wins the round winnerPoints to loserPoints; totals within evenMargin give winnerPoints each (a 10-10 round is very rare in real scoring [S22], so evenMargin is 0: only exactly equal totals tie; a value above 0 is a forgiving-but-unrealistic choice); each knockdown suffered deducts knockdownDeduct from the round (10-8, 10-7, 10-6 like real scoring [S22]) but never below roundFloorPoints (knockdowns exist from F16, so F2 never deducts). Bout: total points; equal = draw. Ranges (F2 parser, a bad copy throws naming the key): jabWeight, powerWeight, bodyWeight 0 to 5 with at least one above 0; counterBonus 0 to 5; evenMargin 0 to 5; winnerPoints whole 2 to 20; loserPoints whole 1 to winnerPoints - 1; knockdownDeduct whole 0 to 3; roundFloorPoints whole 1 to loserPoints.",
     "jabWeight": 1,
     "powerWeight": 2,
     "bodyWeight": 1,
@@ -306,6 +307,11 @@
     "loserPoints": 9,
     "knockdownDeduct": 1,
     "roundFloorPoints": 6
+  },
+
+  "boutEnd": {
+    "_comment": "Slice F2 (spec docs/specs/health-ko-points.md, issue #51): the single round of M1. roundSeconds is the length of the one round, counted in bout ticks (roundSeconds x player-moves.json tickRate, a whole number of ticks), replacing the constant Main.RoundSeconds. 180 s = the roadmap's M1 '3-minute round timer' and the real round length [S21]; slice F10 retires this key and uses rounds.durationSeconds (90 s, 3 rounds) instead (client question Q1 in the spec). Range: 30 to 300, and roundSeconds x tickRate must be whole.",
+    "roundSeconds": 180
   },
 
   "camera": {
