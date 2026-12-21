@@ -1,0 +1,1 @@
+- 2026-12-21 intake: route table (new combat mechanic), slice F3, issue #53
