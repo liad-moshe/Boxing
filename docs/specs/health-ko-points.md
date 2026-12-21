@@ -245,12 +245,18 @@ at most 15 (the 25 cap is not reached in F2).
 
 ## Boxing notes
 Lasting notes: docs/boxing/bout-structure.md (scoring, knockdowns, fatigue). Every real-boxing claim below is for
-boxing-consultant to check (Q10 of the architecture marks F2 for a realism review); see "Claims for boxing-consultant".
-- Rounds in the ABC unified rules last 3 minutes [S21]; the M1 single round of 180 s matches that length.
-- Bouts are scored with the ten-point must system [S21]; a round usually goes 10-9 and a 10-10 round is very rare [S22].
-- Blocked or deflected punches do not score [S15]; a scoring blow must land cleanly on the target area with the knuckle
-  part of the glove [S20]. Slipped and blocked punches therefore add no punch points and no damage in the game.
-- Lab fatigue lowered punch force by a few percent [S23][S24]; that is the real basis of the tired damage multiplier.
+boxing-consultant checked (Q10 of the architecture marks F2 for a realism review; reviewed 2026-12-21, all wording below
+is the consultant's).
+- Rounds in the ABC unified rules (professional rules) last 3 minutes [S21]; the M1 single round of 180 s matches that length.
+- Bouts are scored with the ten-point must system [S21]; a 10-9 card covers a round that goes from close to clearly
+  one-sided, 10-8 is for an extremely one-sided round or a knockdown, and a 10-10 round is very rare [S22].
+- Blocked or deflected punches are not counted when scoring [S15][S27]; a scoring blow must connect cleanly on the target
+  area with the knuckle part of the glove [S20]. No allowed source names a slipped punch, but it never reaches the target, so
+  it cannot meet that clean-contact test; the game gives it no points and no damage.
+- Laboratory leg fatigue lowered punch force by about 4 percent overall and by about 7 to 8 percent for the cross and lead
+  hook [S24], and lowered force for every punch type in another study [S23]. Neither study used a real bout or measured hand
+  speed.
+- A KO on the last tick beats the decision: a knocked-down boxer cannot be saved by the bell [S21][S22].
 - Winners landed a higher share of their punches; volume did not separate winners from losers [S25].
 
 GAMEPLAY ABSTRACTION: one health bar per boxer that landed punches drain, and a KO the moment it is empty, instead of a
@@ -263,31 +269,32 @@ GAMEPLAY ABSTRACTION: body punches take `bodyHealthShare` of the head damage fro
 the body is a long-term target in the game (F11), not a fast way to the KO.
 GAMEPLAY ABSTRACTION: wear lowers max health by a small capped share of each loss instead of the unmeasured loss of a
 boxer's resilience (no allowed source gives accumulating wear) — gives later rounds an arc; invisible in F2.
-GAMEPLAY ABSTRACTION: Tired and Exhausted damage x`tiredDamageMult` and x`exhaustedDamageMult` instead of a force loss of a
-few percent [S23][S24] — the player must feel stamina.
-GAMEPLAY ABSTRACTION: one scorer counts weighted landed punches (power punches count double, body punches like a jab)
-instead of three judges weighing clean punching, effective aggression, defence and ring generalship [S21][S15][S20] —
-readable and testable; the weights are game values, not a rule.
+GAMEPLAY ABSTRACTION: Tired and Exhausted damage x`tiredDamageMult` and x`exhaustedDamageMult` (x0.85 and x0.65 shipped)
+instead of a measured force loss of about 4 to 8 percent [S23][S24] — the player must feel stamina.
+GAMEPLAY ABSTRACTION: one scorer adds fixed points per landed punch (a cross, hook or uppercut counts double a jab or a body
+punch) instead of three judges who credit direct clean punches without a per-type value and also weigh the effect of the
+blows [S21][S15][S27][S20] — readable and testable; the weights are game values, not a rule.
+GAMEPLAY ABSTRACTION: "chin" is a roster stat that scales the damage a boxer takes from each landed punch instead of any
+measured trait of a boxer's ability to absorb a punch (no allowed source gives one; [S12] measures dummy head
+accelerations only) — readable, testable roster differences. HUD and roster text show "Chin" as a label with a number only,
+with no wording such as "jaw strength" or a real-boxing explanation.
+GAMEPLAY ABSTRACTION: a Blocked punch deals no health damage instead of any force transmitted through a guard (no allowed
+source measures it) — readable defence; the blocked-hit stamina cost (F1) is the price of blocking [S15][S27].
+GAMEPLAY ABSTRACTION: a landed punch changes no fighter state in F2 instead of the measured head acceleration of a struck
+boxer [S12][S13] — keeps the F2 slice small; stagger and wobble come with F5 and F8.
 GAMEPLAY ABSTRACTION: an M1 bout is one round decided on that round's card instead of a multi-round bout [S21] — short
 sessions; F10 brings 3 rounds.
-GAMEPLAY ABSTRACTION: both boxers at 0 health on the same tick is a draw ("double KO") — a game tie-break for a rare
-simultaneous landing; no claim about real rules is made (see claim 7).
+GAMEPLAY ABSTRACTION: both boxers at 0 health on the same tick is an instant draw ("double KO") instead of a count that runs
+while either boxer is down and ends in a technical draw only if both stay down to ten, with a boxer who rises first winning
+[S28][S29] (US state rules, not the national ABC rules; the ABC Unified Rules text does not cover the case [S21]) — no
+count or referee in F2 (F16 adds the knockdown count).
 GAMEPLAY ABSTRACTION: every boxer has the same `health.max`; only power and chin differ — keeps the roster stats the only
 difference (symmetry).
 
-### Claims for boxing-consultant
-1. 3-minute rounds in the ABC unified rules [S21] (used for the 180 s round).
-2. Ten-point must; 10-9 usual, 10-10 very rare [S21][S22] (R8, `evenMargin` 0).
-3. Blocked and deflected punches do not score; clean knuckle-part contact on the target area is required [S15][S20] (R2,
-   R6: Blocked/Slipped give no damage and no points). Is "a slipped punch does not score" covered by these, or does it need
-   its own citation?
-4. Weighting power punches above jabs: is there any allowed source that judges credit heavier clean punches more, or must
-   it stay a pure abstraction (as written)?
-5. Fatigue lowers punch force a few percent [S23][S24] (the condition multiplier, already reviewed in F1).
-6. "Chin" as a boxer's ability to take a punch: present only as a game stat (no claim made); confirm no wording in the
-   spec or HUD implies a measured trait.
-7. Simultaneous knockdowns (double KO): what do the ABC unified rules or the referee handbook say? The game calls it a
-   draw as a game rule; if a sourced rule exists, the abstraction line should cite it.
+### Boxing review result (2026-12-21)
+All seven claims were checked and have an allowed source or a GAMEPLAY ABSTRACTION line above (new registry entries S27 to
+S29 in docs/boxing/sources.md). Caveat: the newer ABC Unified Rules PDF and the World Boxing PDFs could not be read, so
+"current edition" is not confirmed; nothing here depends on a rule known to have changed. S28 and S29 are US state rules.
 
 ## Out of scope
 - Several rounds, per-round cards, corner and any health recovery (F10, F17); the worn max shown on the HUD (F10).
@@ -319,4 +326,3 @@ For the client (the Producer relays them at G2; each has a recommendation):
   knockdown slice F16 and the damage visuals of F8.
 - Q3. After the bout ends, **Escape back to the menu only** (as today), or also a rematch key (Enter: a new bout with the
   same boxers)? Recommendation: Escape only in F2 to stay inside the slice size; a rematch key can be a small follow-up.
-For boxing-consultant: the seven claims above.

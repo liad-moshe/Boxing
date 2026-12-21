@@ -1,3 +1,4 @@
 - 2026-12-21 intake: route table (new combat mechanic), slice F2, issue #51
 - 2026-12-21 G1: client approved route
 - 2026-12-21 game-designer: DONE — docs/specs/health-ko-points.md drafted, balance edited; 3 client questions, 7 claims for boxing-consultant
+- 2026-12-21 boxing-consultant: DONE — 7 claims checked (OK 6, CHANGE 4, ABSTRACTION 3), S27-S29 added; wording applied to spec by Producer
