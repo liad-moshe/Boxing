@@ -1,1 +1,2 @@
 - 2026-12-21 intake: route table (new combat mechanic), slice F2, issue #51
+- 2026-12-21 G1: client approved route
