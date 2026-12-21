@@ -1,9 +1,0 @@
-- 2026-12-21 intake: route table (new combat mechanic), slice F2, issue #51
-- 2026-12-21 G1: client approved route
-- 2026-12-21 game-designer: DONE — docs/specs/health-ko-points.md drafted, balance edited; 3 client questions, 7 claims for boxing-consultant
-- 2026-12-21 boxing-consultant: DONE — 7 claims checked (OK 6, CHANGE 4, ABSTRACTION 3), S27-S29 added; wording applied to spec by Producer
-- 2026-12-21 G2: client approved spec; Q1 180 s, Q2 freeze plus text, Q3 Escape only (defaults)
-- 2026-12-21 developer: DONE — F2 built; build ok, 1862 tests pass, smoke PASS; diff ~730 non-test + ~820 test/smoke lines, 3 systems -> ESCALATE diff size, G1 re-ask pending
-- 2026-12-21 G1 re-ask: client accepted diff size (~1550 lines, 3 systems); continue to QA
-- 2026-12-21 qa: PASS — 0 defects; 1862+ tests, smoke PASS; added HealthQaTests; note: SmokeHealth literals 3600/60 (observation)
-- 2026-12-21 kb-keeper: DONE — feature-map (5 rows added, 9 changed), ui-map (3 added, 2 changed); input-map unchanged. Note: Main.Clock not read by any fight rule (documented as-is)
