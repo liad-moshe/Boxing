@@ -4,3 +4,4 @@
 - 2026-12-21 boxing-consultant: DONE — 7 claims checked (OK 6, CHANGE 4, ABSTRACTION 3), S27-S29 added; wording applied to spec by Producer
 - 2026-12-21 G2: client approved spec; Q1 180 s, Q2 freeze plus text, Q3 Escape only (defaults)
 - 2026-12-21 developer: DONE — F2 built; build ok, 1862 tests pass, smoke PASS; diff ~730 non-test + ~820 test/smoke lines, 3 systems -> ESCALATE diff size, G1 re-ask pending
+- 2026-12-21 G1 re-ask: client accepted diff size (~1550 lines, 3 systems); continue to QA
