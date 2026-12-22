@@ -3,3 +3,4 @@
 - 2026-12-21 game-designer: DONE — docs/specs/range-bands-reach.md draft; midMaxM 1.25->1.33; Q1-Q5 open; ESCALATE boxing-consultant
 - 2026-12-21 boxing-consultant: DONE — work/53/boxing-review.md; S30 added; claim1 CHANGE, claim2 OK, claim3 ABSTRACTION, claim4 CHANGE (deferred)
 - 2026-12-21 game-designer (sonnet, wording): DONE — boxing wording applied to spec
+- 2026-12-22 G2: spec approved by client; Q1 no band word, Q2 keep ~3%, Q3 roster text later (<=F12), Q4 wire restRegenMult, Q5 setup check E3
