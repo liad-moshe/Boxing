@@ -28,6 +28,7 @@ public static class GameSession
     private static AiTuning? _ai;
     private static StaminaTuning? _stamina;
     private static HealthRules? _rules;
+    private static RangeTuning? _range;
 
     public static string? PlayerId { get; set; }
 
@@ -70,6 +71,12 @@ public static class GameSession
 
     /// <summary>Smoke hook only: rules used instead of the shipped file until set back to null.</summary>
     public static HealthRules? RulesOverride { get; set; }
+
+    /// <summary>The range bands and live reach blocks (slice F3, fight-feel.json), loaded once and validated against the move data and the roster's stat ceiling. The smoke can replace it for the rings it builds next (<see cref="RangeOverride"/>).</summary>
+    public static RangeTuning Range => RangeOverride ?? (_range ??= RangeTuning.Parse(FileAccess.GetFileAsString(FightFeelPath), Moves, Roster.StatMax));
+
+    /// <summary>Smoke hook only: a tuning used instead of the shipped file until set back to null.</summary>
+    public static RangeTuning? RangeOverride { get; set; }
 
     public static void Clear()
     {

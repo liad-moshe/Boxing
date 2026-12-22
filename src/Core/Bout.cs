@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Boxing.Core;
 
@@ -23,13 +24,25 @@ public sealed class Bout
     private int _tick;
     private readonly HealthSetup? _health;
     private readonly int _tickRate;
+    private readonly RangeTuning? _rangeTuning;
 
     /// <param name="rangeProbe">Test hook replacing the root-gap computation (player X, CPU world X); null means the plain difference.</param>
     /// <param name="stamina">Slice F1: each boxer's stamina meter (the CPU is under the same rules); null or disabled means none, and the bout is exactly as before F1.</param>
     /// <param name="health">Slice F2: health, punch points, the round clock, KO and the points decision; null or disabled means none, and the bout never ends (exactly as before F2).</param>
-    public Bout(MoveSet moves, AiTuning ai, double playerX, double opponentX, Func<double, double, double>? rangeProbe = null, StaminaSetup? stamina = null, HealthSetup? health = null)
+    /// <param name="range">Slice F3: the range band, each boxer's live reach and the Outside rest regen; null means none (exactly as before F3). Throws when the CPU's Stalk zone would be Outside (E3).</param>
+    public Bout(MoveSet moves, AiTuning ai, double playerX, double opponentX, Func<double, double, double>? rangeProbe = null, StaminaSetup? stamina = null, HealthSetup? health = null, RangeSetup? range = null)
     {
         _tickRate = moves.TickRate;
+        var playerReachMult = 1.0;
+        var cpuReachMult = 1.0;
+        if (range is { } rangeRules)
+        {
+            rangeRules.Tuning.CheckEngage(ai);
+            _rangeTuning = rangeRules.Tuning;
+            playerReachMult = rangeRules.Tuning.ReachMult(rangeRules.PlayerReach);
+            cpuReachMult = rangeRules.Tuning.ReachMult(rangeRules.CpuReach);
+        }
+
         if (health is { Rules.Health.Enabled: true } rules)
         {
             _health = rules;
@@ -37,17 +50,30 @@ public sealed class Bout
             CpuHealth = new Health(rules.Rules.Health);
         }
 
-        Player = new PlayerFighter(moves, playerX, opponentX);
-        Cpu = new PlayerFighter(moves, -opponentX, -playerX);
+        Player = new PlayerFighter(moves, playerX, opponentX) { ReachMult = playerReachMult };
+        Cpu = new PlayerFighter(moves, -opponentX, -playerX) { ReachMult = cpuReachMult };
         if (stamina is { Tuning.Enabled: true } setup)
         {
             Player.Stamina = new Stamina(setup.Tuning, setup.PlayerStat, moves.TickRate);
             Cpu.Stamina = new Stamina(setup.Tuning, setup.CpuStat, moves.TickRate);
         }
 
-        Brain = new AiBrain(ai);
+        // Slice F3 R2.4: the defence read compares the gap with the player's effective reach, handed to the brain as plain numbers inside its tuning (the brain still takes only the tuning).
+        Brain = new AiBrain(_rangeTuning is null ? ai : ai with { PunchReachM = ScaledReach(ai, playerReachMult) });
         _range = rangeProbe ?? ((player, cpu) => cpu - player);
         Gap = opponentX - playerX;
+        Band = _rangeTuning?.PlainBand(Gap);
+    }
+
+    private static Dictionary<FighterState, double> ScaledReach(AiTuning ai, double mult)
+    {
+        var scaled = new Dictionary<FighterState, double>();
+        foreach (var (kind, reach) in ai.PunchReachM)
+        {
+            scaled[kind] = reach * mult;
+        }
+
+        return scaled;
     }
 
     public PlayerFighter Player { get; }
@@ -62,6 +88,9 @@ public sealed class Bout
 
     /// <summary>The root gap computed on the latest tick (the tick's one range query).</summary>
     public double Gap { get; private set; }
+
+    /// <summary>The range band of the latest tick (slice F3 R1, from the tick's one range query), or null when range is off. Read-only: it changes no input, position or timing.</summary>
+    public RangeBand? Band { get; private set; }
 
     /// <summary>The input the brain gave the CPU on the latest tick.</summary>
     public FighterInput CpuInput { get; private set; }
@@ -134,6 +163,11 @@ public sealed class Bout
         Cpu.DeferStaminaSettle = true;
         Player.Tick(playerInput, CpuX);
         Gap = _range(Player.X, CpuX);
+        if (_rangeTuning is { } tuning && Band is { } band)
+        {
+            Band = tuning.Next(band, Gap);
+        }
+
         var view = new AiView(
             Gap, Cpu.State, Cpu.Phase, Cpu.PhaseFrame, Player.State, Player.Phase, Player.PhaseFrame, Player.Target, _tick, _playerPunchLanded);
         var decided = Brain.Decide(view);
@@ -162,8 +196,9 @@ public sealed class Bout
             ResolveHealth(rules);
         }
 
-        Player.SettleStamina();
-        Cpu.SettleStamina();
+        var outside = Band == RangeBand.Outside;
+        Player.SettleStamina(outside);
+        Cpu.SettleStamina(outside);
         Player.DeferStaminaSettle = false;
         Cpu.DeferStaminaSettle = false;
     }

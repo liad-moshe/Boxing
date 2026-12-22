@@ -4,3 +4,6 @@
 - 2026-12-21 boxing-consultant: DONE — work/53/boxing-review.md; S30 added; claim1 CHANGE, claim2 OK, claim3 ABSTRACTION, claim4 CHANGE (deferred)
 - 2026-12-21 game-designer (sonnet, wording): DONE — boxing wording applied to spec
 - 2026-12-22 G2: spec approved by client; Q1 no band word, Q2 keep ~3%, Q3 roster text later (<=F12), Q4 wire restRegenMult, Q5 setup check E3
+- 2026-12-22 developer: Core band, live reach, Outside regen, E1-E3 tests, adapters done; 1953 tests (45 new); smoke pending
+- 2026-12-22 developer: DONE — build 0 warn/0 err, tests 1908 passed (45 new, 1 pre-existing skip), build-solutions exit 0, smoke PASS (17341 frames, no ERROR lines, no leftover godot process). Not done: smoke edge-of-reach for CPU-as-Ghost (AC-F3-5 CPU part); docs/specs/stamina-condition.md AC33.3 wording is outside developer write paths
+- 2026-12-22 developer: DONE — F3 built; build ok, 1908 tests pass (45 new), smoke PASS; diff ~774 lines (~225 src/game/data, ~550 tests), 3 systems -> diff-size G1 re-ask pending; gaps: AC-F3-5 Ghost-CPU edge smoke not added; stamina-condition.md AC33.3 note not updated

@@ -78,13 +78,16 @@ public sealed class Stamina
         _lastCostTick = _ticks + 1;
     }
 
-    /// <summary>Ends the tick in progress: regen (only once the delay since the last cost is over; x guardRegenMult while <paramref name="guarding"/>), then the condition.</summary>
-    public void Settle(bool guarding)
+    /// <summary>
+    /// Ends the tick in progress: regen (only once the delay since the last cost is over; x guardRegenMult while <paramref name="guarding"/>, x restRegenMult when
+    /// <paramref name="resting"/>: slice F3 R3, the Outside band and not punching), then the condition.
+    /// </summary>
+    public void Settle(bool guarding, bool resting = false)
     {
         _ticks++;
         if (_lastCostTick == 0 || _ticks - _lastCostTick >= _tuning.RegenDelayFrames)
         {
-            Current = Math.Min(Max, Current + _tuning.RegenPerSecond * (guarding ? _tuning.GuardRegenMult : 1.0) / _tickRate);
+            Current = Math.Min(Max, Current + _tuning.RegenPerSecond * (guarding ? _tuning.GuardRegenMult : 1.0) * (resting ? _tuning.RestRegenMult : 1.0) / _tickRate);
         }
 
         Evaluate();
