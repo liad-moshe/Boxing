@@ -84,6 +84,10 @@ public partial class Smoke
             await Timed("ai-glove", AiGloveScript);
             GameSession.Clear();
 
+            // Issue #53 slice F3: the glove at the edge of live reach (AC-F3-5).
+            await Timed("range-edge", RangeEdgeScript);
+            GameSession.Clear();
+
             // Issue #48 slice F1: the stamina bars (AC-F1-6). Every earlier section ran with stamina off, as the build before F1.
             await Timed("stamina", StaminaScript);
             GameSession.Clear();

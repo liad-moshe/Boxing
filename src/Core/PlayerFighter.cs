@@ -137,6 +137,9 @@ public sealed class PlayerFighter
 
     public double X { get; private set; }
 
+    /// <summary>Only for <see cref="Bout.PlacePlayerAtGap"/> (test and smoke hook).</summary>
+    internal void PlaceAt(double x) => X = x;
+
     /// <summary>The opponent's position of the latest tick: fixed unless <see cref="Tick(FighterInput, double)"/> moves it (issue #35, rule B1).</summary>
     public double OpponentX { get; private set; }
 

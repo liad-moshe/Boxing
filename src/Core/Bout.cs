@@ -110,6 +110,9 @@ public sealed class Bout
     /// </summary>
     public Func<AiView, FighterInput>? CpuInputOverride { get; set; }
 
+    /// <summary>Test and smoke hook: moves the player so that the root gap is exactly <paramref name="gap"/> (walking only moves in 3 cm steps). Nothing in the game calls it.</summary>
+    public void PlacePlayerAtGap(double gap) => Player.PlaceAt(CpuX - gap);
+
     /// <summary>The player's health (slice F2), or null when health is off.</summary>
     public Health? PlayerHealth { get; }
 

@@ -9,3 +9,5 @@
 - 2026-12-22 developer: DONE — F3 built; build ok, 1908 tests pass (45 new), smoke PASS; diff ~774 lines (~225 src/game/data, ~550 tests), 3 systems -> diff-size G1 re-ask pending; gaps: AC-F3-5 Ghost-CPU edge smoke not added; stamina-condition.md AC33.3 note not updated
 - 2026-12-23 G1 re-ask: client accepted diff size (~774 lines, ~225 non-test, 3 systems); continue to QA
 - 2026-12-24 qa: FAIL (1st) — AC-F3-5 smoke for CPU-as-Ghost / edge-of-reach missing; all else pass, 1929 tests pass; back to developer
+- 2026-12-24 developer: QA defect 1 fixed — smoke section range-edge (game/scenes/smoke/SmokeRange.cs, 64 throws) + smoke-only Bout.PlacePlayerAtGap; no geometry defect. Head punches use the existing shortfall allowance (maxShortfallM + 0.01), not the touchToleranceM + 0.01 that AC-F3-5 words (worst seen 2.4 cm, Anvil lead hook) — designer wording point
+- 2026-12-24 developer: DONE — AC-F3-5 range-edge smoke added (SmokeRange.cs, smoke-only PlacePlayerAtGap); 1930 tests pass, smoke PASS; +193 lines; ESCALATE AC-F3-5 wording (head punches use shortfall tolerance) -> game-designer

@@ -16,3 +16,8 @@
 - [x] D9 Smoke (AC-F3-5): the landed-punch sweep (SmokeContact) now runs Ghost to his effective reach; CPU-as-Ghost edge not added (diff budget, reported).
 - [x] D10 Data comments: fighters.json `_comment`, fight-feel.json top-level `_comment`, stamina `_comment` (restRegenMult now used).
 - [x] D11 Run build (warnaserror), tests, build-solutions and the smoke (bounded timeout, no leftover processes); log.md line.
+
+## QA fix 1 (defect 1: AC-F3-5 smoke missing)
+- [x] F1 Smoke-only placement hook `Bout.PlacePlayerAtGap` (internal `PlayerFighter.PlaceAt`). Test: RangeReachTests `TheSmokeHookPlacesThePlayerAtAnExactGapThatTheNextTickKeeps`.
+- [x] F2 game/scenes/smoke/SmokeRange.cs: Ghost vs Anvil and Anvil vs Ghost, AI on, player six kinds and CPU jab/cross, head and body, at effective reach and -0.01 m. Test: smoke section `range-edge`.
+- [x] F3 Build, tests, build-solutions, smoke.

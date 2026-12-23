@@ -60,6 +60,20 @@ public class RangeReachTests
         Assert.True(T.ReachMult(Reach("ghost")) > 1.0, "Ghost out-reaches Anvil");
     }
 
+    [Fact]
+    public void TheSmokeHookPlacesThePlayerAtAnExactGapThatTheNextTickKeeps()
+    {
+        var bout = NewBout(3.0, Reach("ghost"), Reach("anvil"));
+        bout.CpuInputOverride = _ => default;
+        var gap = bout.Player.EffectiveReachM(FighterState.Jab);
+        var cpuX = bout.CpuX;
+        bout.PlacePlayerAtGap(gap);
+        Assert.Equal(cpuX - gap, bout.Player.X, 12);
+        bout.Tick(default);
+        Assert.Equal(gap, bout.Gap, 12);
+        Assert.Equal(cpuX, bout.CpuX, 12);
+    }
+
     // ------------------------------------------------------------------ AC13.2
 
     /// <summary>One punch thrown by the player or the CPU at a gap; true when it reports Contact on its first Active tick.</summary>
