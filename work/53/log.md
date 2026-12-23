@@ -13,3 +13,4 @@
 - 2026-12-24 developer: DONE — AC-F3-5 range-edge smoke added (SmokeRange.cs, smoke-only PlacePlayerAtGap); 1930 tests pass, smoke PASS; +193 lines; ESCALATE AC-F3-5 wording (head punches use shortfall tolerance) -> game-designer
 - 2026-12-24 game-designer (sonnet): DONE — AC-F3-5 head tolerance clarified to existing contact rules (relaxes G2 wording for head punches, tell client in PR); AC33.3 and spec status fixed
 - 2026-12-24 qa: PASS — 1931 tests pass, 1 skipped; smoke PASS; only AC-F3-6 (client playtest) pending
+- 2026-12-24 kb-keeper: DONE — docs/kb/feature-map.md updated (6 rows added, 7 changed)
