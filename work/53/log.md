@@ -12,3 +12,4 @@
 - 2026-12-24 developer: QA defect 1 fixed — smoke section range-edge (game/scenes/smoke/SmokeRange.cs, 64 throws) + smoke-only Bout.PlacePlayerAtGap; no geometry defect. Head punches use the existing shortfall allowance (maxShortfallM + 0.01), not the touchToleranceM + 0.01 that AC-F3-5 words (worst seen 2.4 cm, Anvil lead hook) — designer wording point
 - 2026-12-24 developer: DONE — AC-F3-5 range-edge smoke added (SmokeRange.cs, smoke-only PlacePlayerAtGap); 1930 tests pass, smoke PASS; +193 lines; ESCALATE AC-F3-5 wording (head punches use shortfall tolerance) -> game-designer
 - 2026-12-24 game-designer (sonnet): DONE — AC-F3-5 head tolerance clarified to existing contact rules (relaxes G2 wording for head punches, tell client in PR); AC33.3 and spec status fixed
+- 2026-12-24 qa: PASS — 1931 tests pass, 1 skipped; smoke PASS; only AC-F3-6 (client playtest) pending

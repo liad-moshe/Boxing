@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -467,5 +469,32 @@ public class QaRangeAcceptanceTests
             _output.WriteLine($"seed {seed}: retreat on {trigger} after {waited / 60.0:0.0} s: Outside {outside} of 180 ticks, stamina {start:0.0} -> {meter.Current:0.0}");
             Assert.True(outside > 0, $"seed {seed}: never Outside");
         }
+    }
+
+    // ------------------------------------------------------------------ The smoke-only placement hook
+
+    /// <summary>
+    /// Bout.PlacePlayerAtGap (added for the AC-F3-5 smoke) must stay unreachable from gameplay: in the production sources (src/ and game/) it is named
+    /// only where it is declared, and only the smoke scene calls it.
+    /// </summary>
+    [Fact]
+    public void Qa_ThePlacementHookIsUsedOnlyByTheSmokeScene()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "Boxing.sln")))
+        {
+            root = root.Parent;
+        }
+
+        Assert.NotNull(root);
+        var users = new[] { "src", "game" }
+            .SelectMany(dir => Directory.EnumerateFiles(Path.Combine(root.FullName, dir), "*.cs", SearchOption.AllDirectories))
+            .Where(file => Regex.IsMatch(File.ReadAllText(file), @"\b(PlacePlayerAtGap|PlaceAt)\b"))
+            .Select(file => Path.GetRelativePath(root.FullName, file).Replace('\\', '/'))
+            .Where(path => !path.Contains("/obj/") && !path.Contains("/bin/"))
+            .OrderBy(path => path, StringComparer.Ordinal)
+            .ToArray();
+
+        Assert.Equal(new[] { "game/scenes/smoke/SmokeRange.cs", "src/Core/Bout.cs", "src/Core/PlayerFighter.cs" }, users);
     }
 }

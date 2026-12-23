@@ -2,7 +2,8 @@
 - [x] game-designer: docs/specs/range-bands-reach.md
 - [x] boxing-consultant: review spec section "Boxing claims for review"
 - [x] G2 spec OK
-- [ ] developer, qa, kb-keeper
+- [x] developer, qa
+- [ ] kb-keeper
 
 ## Developer steps (test first, `dotnet test tests/Core.Tests` after each)
 - [x] D1 `RangeTuning` parser (rangeBands + reach blocks, cross rules, E3 `CheckEngage`) in src/Core/RangeTuning.cs. Tests: AC1.1, AC1.2 (RangeTuningTests).
