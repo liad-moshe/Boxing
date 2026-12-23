@@ -1,6 +1,6 @@
 # Spec: Range bands and live reach (slice F3)
 
-Status: DRAFT   Issue: #53
+Status: APPROVED (G2, 2026-12-22)   Issue: #53
 
 Slice F3 of docs/specs/fight-feel-architecture.md (APPROVED at G2, 2026-12-17; Part 2 "T2 Range band" and "Reach versus
 pressure" (live reach only), Part 4 T7 (the Outside rest regen), AC1, AC12, AC13, Q4, boxing claim 8). This is the short
@@ -231,10 +231,12 @@ use any stats in 1..`statMax`.
 - AC-F3-5. (S) **Given** the ring with Ghost against Anvil (and Anvil against Ghost), the AI on and a scripted punch per
   kind and target at the gap equal to the attacker's effective reach of that kind (and at that gap - 0.01), for the player's
   punches and, via `CpuInputOverride`, the CPU's jab and cross, **then** the existing glove-surface checks of `SmokeContact`
-  (and of ai-opponent.md AC36 for the CPU) hold on every tick: a landing glove touches the surface within
-  `contact.touchToleranceM` + 0.01 m, never sinks in by more than `contact.penetrationToleranceM` + 0.01 m, its arm stretch
-  stays within `contact.maxArmStretch`, and a Head punch beyond the head-reach limit is the short miss of
-  head-body-punches.md Design 4b; **and** every existing smoke check passes unchanged with Anvil against Anvil.
+  (and of ai-opponent.md AC36 for the CPU) hold on every tick: on the contact tick a landing Body punch's glove is short of
+  the surface by at most `contact.touchToleranceM` + 0.01 m and a landing Head punch's by at most `aim.maxShortfallM` +
+  0.01 m (both in data/balance/hit-reaction.json), the glove never sinks in by more than `contact.penetrationToleranceM` +
+  0.01 m, its arm stretch stays within `contact.maxArmStretch`, and a Head punch beyond the head-reach limit is the short
+  miss of head-body-punches.md Design 4b; **and** every existing smoke check passes unchanged with Anvil against Anvil.
+  Clarified 2026-12-24 to match the existing contact rules; this relaxes the G2 wording for Head punches.
 - AC-F3-6. (P) The five playtest items below.
 
 ## Balance values
