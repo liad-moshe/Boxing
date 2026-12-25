@@ -1,12 +1,9 @@
-# QA report: task 55, slice F4 "Overcommit and counters" (commit ecbbefa)
+# QA report: task 55, slice F4 "Overcommit and counters" (re-check of commit cf6b5ba)
 
-VERDICT: FAIL
+VERDICT: PASS
 
-One defect, low severity: AC-F4-1 does not hold while the CPU is inside its own combo reset. All other criteria checked pass
-(AC-F4-4 is the client playtest). This is the first FAIL on this task.
-
-The four tests that reproduce the defect are left failing in `tests/Core.Tests/QaOvercommitAcceptanceTests.cs`, so
-`dotnet test` (and CI) stays red until the defect is fixed or the designer changes the criterion.
+The one defect of cycle 1 (AC-F4-1 inside the CPU's own combo reset) is fixed, following the R6 clarification after G2
+(game-designer, option a). All criteria pass. AC-F4-4 is the client playtest.
 
 ## Acceptance criteria
 
@@ -24,9 +21,9 @@ The four tests that reproduce the defect are left failing in `tests/Core.Tests/Q
 | AC22.3 | `Qa_AC22_3_...` (all power punch pairs, contact offsets -3 to +3) | PASS |
 | AC22.4 | `Qa_AC22_4_...` (all punches, head and torso, frame counts, 3000 ticks of stacking) | PASS |
 | AC22.5 | Headless smoke section `counter` (developer's `SmokeCounter.cs`, assertions reviewed: text, colour, duration, hidden on ordinary/blocked/slipped, layout at 1280x720, 960x720, 1152x648); `Qa_R5_ANewerCounterReplacesTheText...`; QA layout measurement (below) | PASS |
-| AC-F4-1 | `Qa_AC_F4_1_...` (five kinds on W + delay, one draw, Counter; guarding CPU; broken conditions; shipped chance gave 542 of 1000); `Qa_R6_...` (Tired and Exhausted timing) | **FAIL** (defect 1) |
-| AC23 | `Qa_AC23_...`, independent scripts: fundamentals better in 10 of 10 seeds, M = 83, F = 0. Same numbers as `work/55/ac23.md`. Shipped values unchanged | PASS |
-| AC-F4-2 | Golden hash recomputed on an export of `main` (7092d0f): `16685237770633258676`, same on the branch. 40 extra random-input seeds (87168 ticks) also identical between `main` and branch. `Qa_AC_F4_2_...` (determinism, inert without setup); developer's budget test passes. The only change to an existing test file is 3 added lines in `TestData.cs` | PASS |
+| AC-F4-1 | `Qa_AC_F4_1_...` (five kinds on W + delay, one draw, Counter; guarding CPU; broken conditions, now including the CPU's own reset; shipped chance gave 542 of 1000; 3000 random CPU histories; 60 ordinary bouts); `Qa_R6_...` (Tired and Exhausted timing) | PASS |
+| AC23 | Re-run after the fix. `Qa_AC23_...`, independent scripts: fundamentals better in 10 of 10 seeds, M = 83, F = 0. The developer test's per-seed rows are identical to `work/55/ac23.md`. Shipped values unchanged | PASS |
+| AC-F4-2 | Golden hash recomputed on an export of `main` (7092d0f): `16685237770633258676`, same on the branch (rechecked at cf6b5ba). 40 extra random-input seeds (87168 ticks) also identical between `main` and branch. `Qa_AC_F4_2_...` (determinism, inert without setup); developer's budget test passes. The only change to an existing test file is 3 added lines in `TestData.cs` | PASS |
 | AC-F4-3 | `Qa_AC_F4_3_TheForgivingBandsOfF2StillHold`, without and with range | PASS |
 | AC-F4-4 | Playtest checklist below | Client, at G3 |
 
@@ -35,11 +32,10 @@ The four tests that reproduce the defect are left failing in `tests/Core.Tests/Q
 | # | Command | Exit | Result |
 |---|---|---|---|
 | 1 | `dotnet build Boxing.sln -warnaserror` | 0 | 0 warnings, 0 errors |
-| 2 | `dotnet test tests/Core.Tests`, developer's tree | 0 | 2191 passed, 0 failed, 1 skipped (pre-existing) |
-| 2 | same, with the QA tests added | 1 | 2280 passed, **4 failed** (all defect 1), 1 skipped, 2285 total |
+| 2 | `dotnet test tests/Core.Tests` | 0 | 2303 passed, 0 failed, 1 skipped (pre-existing), 2304 total |
 | 3 | `godot --headless --path . --build-solutions --quit` | 0 | no tracked file rewritten |
-| 4 | `godot --headless --path . res://game/scenes/smoke/Smoke.tscn` | 0 | `SMOKE: PASS`, no `ERROR` / `SCRIPT ERROR` / `Unhandled exception`, 391 s |
-| 4b | same with `--fixed-fps 60` (as CI) | 0 | `SMOKE: PASS`, no forbidden strings, 28 s |
+| 4 | `godot --headless --path . res://game/scenes/smoke/Smoke.tscn` | 0 | `SMOKE: PASS`, no `ERROR` / `SCRIPT ERROR` / `Unhandled exception`, 392 s |
+| 4b | same with `--fixed-fps 60` (as CI) | 0 | `SMOKE: PASS`, no forbidden strings, 26 s |
 
 Run 4 uses the wall clock (issue #38) and needs more than 300 s on this machine; CI uses `--fixed-fps 60`, so it is not affected.
 
@@ -49,36 +45,22 @@ Run 4 uses the wall clock (issue #38) and needs more than 300 s on this machine;
 - External assets: none added. No `#pragma` or warning suppression. No protected path changed.
 - KB: no missing backticked path; every `[input]` action is in `docs/kb/input-map.md`.
 
-## Defects
+## Re-check of defect 1 (AC-F4-1), fixed
 
-### 1. AC-F4-1: the CPU's punish starts late, or not at all, inside its own combo reset (low)
+The fix: the brain's view has a new yes/no value, `CpuCanCounter`, from `PlayerFighter.CanStartNextTick`. A CPU that cannot start
+the cross draws nothing, presses nothing, does not enter Recover and does not check that whiff again. The brain still receives only
+numbers and yes/no values.
 
-AC-F4-1 says that with chance 1 and every R6 condition met, the CPU **starts** the cross on tick W + delay. In the 10-tick reset
-(rule C7) after its own cross, the CPU fighter is Idle, so every R6 condition holds, but a cross is not a named follow-up of a
-cross. The brain still draws, enters Recover and presses; the press only goes into the 8-tick input buffer.
+Verified independently (all in `tests/Core.Tests/QaOvercommitAcceptanceTests.cs`):
+- `Qa_AC_F4_1_AnIdleCpuInsideItsOwnResetNeitherDraws...` (replaces the four old tests; reset ticks 2 to 10): every tick equals a
+  bout whose punish chance is 0.
+- `Qa_AC_F4_1_ACpuThatCanStartTheCross...`: it still punishes on the check tick after the reset, and inside the reset after a jab.
+- `Qa_AC_F4_1_ThePunishHappensExactlyWhenARealCrossPressWouldStart`: 3000 random CPU histories; the punish happens exactly when a
+  real cross press on that tick would start (329 punished, 434 free but in reset, 2237 busy).
+- `Qa_AC_F4_1_InOrdinaryPlayEveryPunishPressStartsOnItsOwnTick`: 60 bouts, 423 punish presses, none late or lost.
+- Against the pre-fix `src/` (ecbbefa, in a scratch copy), 11 of the 22 `Qa_AC_F4_1` tests fail, so they detect the defect.
 
-Reproduce: `dotnet test tests/Core.Tests --filter "FullyQualifiedName~AnIdleCpuInsideItsOwnReset"`.
-1. The CPU presses cross on tick 100 (it lasts 20 ticks).
-2. The player presses a lead hook that misses (short head miss), timed so W + 3 falls on reset tick k.
-
-| Reset tick k | Cross starts |
-|---|---|
-| 2 | never (the buffered press expires), although the draw is used and the brain backs off |
-| 3 | 8 ticks late |
-| 6 | 5 ticks late |
-| 10 | 1 tick late |
-
-After a CPU **jab** the cross is a named follow-up and starts on time.
-
-How often in ordinary play (temporary probe, shipped data, 200 bouts per style, then deleted): masher 2 late of 1482 punishes,
-random input 9 late of 890, hook-misser 0 of 1785; none lost. A client is unlikely to notice it.
-
-It needs a decision (game-designer), because R6 says the brain "presses" and AC-F4-1 says the CPU "starts":
-- (a) a fighter that cannot start the counter punch is not free: no draw, no punish (developer change and one R6 line); or
-- (b) keep the behaviour and reword AC-F4-1 ("presses on W + delay; rule C7 still applies"). No code change; QA rewrites the four
-  tests and the verdict becomes PASS.
-
-Changing rule C7 itself is out of scope in the spec.
+No open defects.
 
 ## Observations (not defects of this slice)
 

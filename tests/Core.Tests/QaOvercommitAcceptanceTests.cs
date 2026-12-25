@@ -990,31 +990,154 @@ public class QaOvercommitAcceptanceTests
     }
 
     /// <summary>
-    /// AC-F4-1 with the CPU just past a cross of its own: the fighter is Idle (an R6 condition) but inside the reset of rule C7, where a cross is not a
-    /// follow-up of a cross. Every R6 condition holds, so the AC says the punish punch starts on W + delay.
+    /// A CPU fighter scripted to throw <paramref name="cpuPunch"/> on tick 100, then driven by the brain; the player's lead hook misses, timed so that the
+    /// punish check falls on tick <paramref name="resetTick"/> of the CPU's own C7 reset (tick 1 is the first tick after its punch).
     /// </summary>
-    [Theory]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(6)]
-    [InlineData(10)]
-    public void Qa_AC_F4_1_AnIdleCpuInsideItsOwnResetStartsThePunishOnWPlusTheDelay(int resetTick)
+    private static (List<(long Draws, FighterInput Input, FighterState Cpu, AiState Brain)> Seen, int Check) AfterCpuPunch(double chance, FighterState cpuPunch, int resetTick)
     {
         const int CpuPress = 100;
-        var cross = Moves.Get(FighterState.Cross);
-        var firstIdle = CpuPress + cross.TotalFrames; // reset tick 1
-        var check = firstIdle + resetTick - 1;
+        var total = Moves.Get(cpuPunch).TotalFrames;
+        var check = CpuPress + total + resetTick - 1;
         var hook = Moves.Get(FighterState.LeadHook);
         var playerPress = check - Rules.AiPunishDelayFrames - hook.StartupFrames - hook.ActiveFrames;
+        var bout = Make(Still.EngageGapM, Rules with { AiPunishChance = chance });
+        bout.Player.HeadReach = (_, _) => false;
+        var seen = new List<(long, FighterInput, FighterState, AiState)>();
+        for (var tick = 1; tick <= check + 40; tick++)
+        {
+            bout.CpuInputOverride = tick == CpuPress ? _ => Press(cpuPunch) : tick > CpuPress && tick < CpuPress + total ? _ => default : null;
+            bout.Tick(tick == playerPress ? Press(FighterState.LeadHook) : default);
+            seen.Add((bout.Brain.Random.Draws, bout.CpuInput, bout.Cpu.State, bout.Brain.State));
+        }
 
-        var result = Punished(
-            FighterState.LeadHook,
-            cpuScript: tick => tick == CpuPress ? Press(FighterState.Cross) : tick < CpuPress + cross.TotalFrames ? default(FighterInput) : null,
-            playerPress: playerPress);
+        return (seen, check);
+    }
 
-        _output.WriteLine($"reset tick {resetTick}: press {result.PressTick}, start {(result.StartTick == 0 ? "never" : result.StartTick.ToString())}, draws {result.Draws}, brain {result.Brain}");
-        Assert.Equal(check, result.PressTick);
-        Assert.True(result.StartTick == check, $"the CPU pressed on tick {check} but its cross started on {(result.StartTick == 0 ? "no tick at all" : "tick " + result.StartTick)}");
+    public static IEnumerable<object[]> ResetTicks() => Enumerable.Range(2, Moves.UnnamedResetFrames - 1).Select(k => new object[] { k });
+
+    /// <summary>
+    /// R6 clarification (after G2): inside its own reset after a cross the CPU cannot start a cross, so there is no draw, no press, no Recover and no later
+    /// check: every tick equals a bout whose punish chance is 0.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(ResetTicks))]
+    public void Qa_AC_F4_1_AnIdleCpuInsideItsOwnResetNeitherDrawsNorPunishesNorChecksAgain(int resetTick)
+    {
+        var (seen, check) = AfterCpuPunch(1, FighterState.Cross, resetTick);
+        var (without, _) = AfterCpuPunch(0, FighterState.Cross, resetTick);
+        Assert.Equal(FighterState.Idle, seen[check - 2].Cpu); // R6's other fighter condition holds: the brain's view shows it Idle
+        Assert.Equal(without, seen);
+        Assert.All(seen.Skip(check - 1), s => Assert.Equal((FighterState.Idle, false, AiState.Stalk), (s.Cpu, s.Input.CrossPressed, s.Brain)));
+    }
+
+    /// <summary>The other side of the clarification: after the reset, and inside the reset after a jab (the cross is its named follow-up), the punish starts on the check tick.</summary>
+    [Fact]
+    public void Qa_AC_F4_1_ACpuThatCanStartTheCrossPunishesOnTheCheckTick()
+    {
+        var cases = new List<(FighterState Punch, int ResetTick)> { (FighterState.Cross, Moves.UnnamedResetFrames + 1) };
+        cases.AddRange(Enumerable.Range(2, Moves.UnnamedResetFrames - 1).Select(k => (FighterState.Jab, k)));
+        foreach (var (punch, resetTick) in cases)
+        {
+            var (seen, check) = AfterCpuPunch(1, punch, resetTick);
+            var at = seen[check - 1];
+            Assert.True(at.Cpu == FighterState.Cross && at.Brain == AiState.Recover && at.Input.CrossPressed, $"{punch}, reset tick {resetTick}: {at}");
+            Assert.Equal(1, at.Draws - seen[check - 2].Draws);
+        }
+    }
+
+    /// <summary>
+    /// Black box over random CPU histories (jabs, crosses, slips, guard, so any chain and reset state): the CPU punishes on tick T exactly when it was free
+    /// after T - 1 and a cross pressed on T would really start on T (found by replaying the same history and pressing it).
+    /// </summary>
+    [Fact]
+    public void Qa_AC_F4_1_ThePunishHappensExactlyWhenARealCrossPressWouldStart()
+    {
+        var hook = Moves.Get(FighterState.LeadHook);
+        int yes = 0, noInReset = 0, noBusy = 0;
+        for (var seed = 1; seed <= 3000; seed++)
+        {
+            var random = new AiRandom(seed);
+            var check = 140 + (int)(random.Next() * 80);
+            var script = new FighterInput[check + 1];
+            var guardFrom = 100 + (int)(random.Next() * 120);
+            for (var tick = 100; tick < check; tick++)
+            {
+                var r = (int)(random.Next() * 24);
+                script[tick] = new FighterInput(
+                    GuardHeld: tick >= guardFrom && tick < guardFrom + 25,
+                    BodyHeld: random.Next() < 0.3,
+                    JabPressed: r is 0 or 1,
+                    CrossPressed: r == 2,
+                    SlipLeftPressed: r == 3 && random.Next() < 0.3);
+            }
+
+            var playerPress = check - Rules.AiPunishDelayFrames - hook.StartupFrames - hook.ActiveFrames;
+            (FighterState Before, FighterState After, long Draws, AiState Brain) Replay(FighterInput? atCheck, double chance = 1)
+            {
+                var bout = Make(Still.EngageGapM, Rules with { AiPunishChance = chance });
+                bout.Player.HeadReach = (_, _) => false;
+                for (var tick = 1; tick < check; tick++)
+                {
+                    var input = script[tick];
+                    bout.CpuInputOverride = _ => input;
+                    bout.Tick(tick == playerPress ? Press(FighterState.LeadHook) : default);
+                }
+
+                var before = bout.Cpu.State;
+                var draws = bout.Brain.Random.Draws;
+                bout.CpuInputOverride = atCheck is { } pressed ? _ => pressed : null;
+                bout.Tick(default);
+                return (before, bout.Cpu.State, bout.Brain.Random.Draws - draws, bout.Brain.State);
+            }
+
+            var real = Replay(Press(FighterState.Cross));
+            var brain = Replay(null);
+            var free = real.Before is FighterState.Idle or FighterState.GuardRaising or FighterState.Guarding;
+            var expected = free && real.After == FighterState.Cross;
+            var punished = free && brain.After == FighterState.Cross;
+            Assert.True(expected == punished, $"seed {seed}, tick {check}: CPU {real.Before}, a real press gives {real.After}, the brain gives {brain.After}");
+            if (!expected)
+            {
+                // Nothing drawn and no Recover: the tick is the one a bout that never punishes has.
+                Assert.Equal(Replay(null, 0), brain);
+            }
+
+            yes += expected ? 1 : 0;
+            noInReset += free && !expected ? 1 : 0;
+            noBusy += free ? 0 : 1;
+        }
+
+        _output.WriteLine($"3000 histories: {yes} punished, {noInReset} free but in reset, {noBusy} busy");
+        Assert.True(yes > 300 && noInReset > 50, $"the histories are too narrow: {yes} punished, {noInReset} in reset");
+    }
+
+    /// <summary>In ordinary play with the shipped CPU no punish press is ever late or lost.</summary>
+    [Fact]
+    public void Qa_AC_F4_1_InOrdinaryPlayEveryPunishPressStartsOnItsOwnTick()
+    {
+        var presses = 0;
+        for (var seed = 1; seed <= 60; seed++)
+        {
+            var bout = Ring(seed, Rules);
+            var random = new AiRandom(9000 + seed);
+            for (var tick = 0; bout.Result is null; tick++)
+            {
+                var inReach = bout.Gap <= bout.Player.EffectiveReachM(FighterState.Cross);
+                var input = seed % 2 == 0 ? Noise(random)
+                    : (inReach && tick % 6 == 0 ? Press(All[(int)(6 * random.Next())]) : default) with { MoveAxis = inReach ? 0 : 1 };
+                var before = bout.Cpu.State;
+                bout.Tick(input);
+                if (bout.CpuInput.CrossPressed && bout.Player.InWhiffRecovery && bout.Brain.State == AiState.Recover
+                    && before is FighterState.Idle or FighterState.GuardRaising or FighterState.Guarding)
+                {
+                    presses++;
+                    Assert.True(bout.Cpu.State == FighterState.Cross && bout.Cpu.Phase == MovePhase.Startup, $"seed {seed}, tick {tick}: pressed from {before}, got {bout.Cpu.State}");
+                }
+            }
+        }
+
+        _output.WriteLine($"{presses} punish presses");
+        Assert.True(presses > 200, $"only {presses} punish presses");
     }
 
     [Fact]
