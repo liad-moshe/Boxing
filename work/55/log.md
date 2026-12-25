@@ -7,3 +7,4 @@
 - 2026-12-26 game-designer: DONE — approved wording fixes A-D applied; spec marked APPROVED
 - 2026-12-26 developer: DONE — F4 built; 2191 tests pass (1 skipped, pre-existing), smoke PASS; AC23 10/10 with shipped values, nothing tuned
 - 2026-12-26 qa: FAIL (cycle 1) — AC-F4-1: CPU punish starts late or never inside its own combo reset; 4 tests red; escalated to game-designer
+- 2026-12-26 game-designer: DONE — option (a): a CPU that cannot start the counter punch gets no draw or punish (R6 clarification after G2; AC-F4-1 unchanged)

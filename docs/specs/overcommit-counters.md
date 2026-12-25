@@ -123,13 +123,17 @@ architecture allows "a minimal CPU use of its mechanic only where an AC needs it
 - When a player's power punch enters WhiffRecovery on tick W, the brain checks **once**, on tick W + `counter.aiPunishDelayFrames`.
   It may punish only if: the player is still in that WhiffRecovery; the brain is in Approach, Stalk or Recover; its fighter is
   Idle, GuardRaising or Guarding; and the gap is within the CPU's effective reach of `defence.counterPunch` (ai-opponent.json).
+  *Clarification after G2 (2026-12-26):* its fighter must also be able to start that punch, so that a press on this tick
+  starts it. Inside its own rule C7 reset it cannot, unless the punch is a named follow-up there (the cross is after the
+  CPU's jab, not after its cross). Then nothing is drawn or pressed, and there is no later check for this whiff.
 - If so, it draws one number. Below `aiPunishChance` it enters Recover (as after its slip-counter) and presses
   `defence.counterPunch` to the head on that tick. Otherwise it carries on as if nothing happened. There is no tell: the
   player's own miss is the warning.
 - If any condition fails, or `aiPunishChance` is 0, nothing is drawn. The defence read (ai-opponent.md D1) of the same tick
   goes first; if it starts a defence there is no punish check.
-- The brain gets one more yes/no value in its view (player in WhiffRecovery) and plain numbers in its tuning: no fighter,
-  geometry or delegate (ai-opponent.md AC9 still holds).
+- The brain gets two more yes/no values in its view (player in WhiffRecovery; and, clarification after G2 2026-12-26, its
+  fighter can start `defence.counterPunch` now) and plain numbers in its tuning: no fighter, geometry or delegate
+  (ai-opponent.md AC9 still holds).
 - Shipped timing: a Fresh CPU's cross lands on the 11th tick of the player's Recovery, inside every window of R3. A Tired
   CPU's lands on the 14th (too late for a missed cross), an Exhausted one's on the 17th (only rear hook and uppercut).
 - Known limitation: the brain knows no head-reach table, so an Anvil CPU punishing Ghost from beyond about 1.00 m throws a
