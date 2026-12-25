@@ -1,0 +1,1 @@
+- 2026-12-25 intake: route table (new combat mechanic); G1 pending
