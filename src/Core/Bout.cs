@@ -25,12 +25,14 @@ public sealed class Bout
     private readonly HealthSetup? _health;
     private readonly int _tickRate;
     private readonly RangeTuning? _rangeTuning;
+    private readonly OvercommitTuning? _overcommit;
 
+    /// <param name="overcommit">Slice F4: longer Recovery for a whiffed power punch, Counters and the CPU's minimal whiff punish; null means none (exactly as before F4).</param>
     /// <param name="rangeProbe">Test hook replacing the root-gap computation (player X, CPU world X); null means the plain difference.</param>
     /// <param name="stamina">Slice F1: each boxer's stamina meter (the CPU is under the same rules); null or disabled means none, and the bout is exactly as before F1.</param>
     /// <param name="health">Slice F2: health, punch points, the round clock, KO and the points decision; null or disabled means none, and the bout never ends (exactly as before F2).</param>
     /// <param name="range">Slice F3: the range band, each boxer's live reach and the Outside rest regen; null means none (exactly as before F3). Throws when the CPU's Stalk zone would be Outside (E3).</param>
-    public Bout(MoveSet moves, AiTuning ai, double playerX, double opponentX, Func<double, double, double>? rangeProbe = null, StaminaSetup? stamina = null, HealthSetup? health = null, RangeSetup? range = null)
+    public Bout(MoveSet moves, AiTuning ai, double playerX, double opponentX, Func<double, double, double>? rangeProbe = null, StaminaSetup? stamina = null, HealthSetup? health = null, RangeSetup? range = null, OvercommitTuning? overcommit = null)
     {
         _tickRate = moves.TickRate;
         var playerReachMult = 1.0;
@@ -50,8 +52,9 @@ public sealed class Bout
             CpuHealth = new Health(rules.Rules.Health);
         }
 
-        Player = new PlayerFighter(moves, playerX, opponentX) { ReachMult = playerReachMult };
-        Cpu = new PlayerFighter(moves, -opponentX, -playerX) { ReachMult = cpuReachMult };
+        _overcommit = overcommit;
+        Player = new PlayerFighter(moves, playerX, opponentX) { ReachMult = playerReachMult, Overcommit = overcommit };
+        Cpu = new PlayerFighter(moves, -opponentX, -playerX) { ReachMult = cpuReachMult, Overcommit = overcommit };
         if (stamina is { Tuning.Enabled: true } setup)
         {
             Player.Stamina = new Stamina(setup.Tuning, setup.PlayerStat, moves.TickRate);
@@ -59,7 +62,15 @@ public sealed class Bout
         }
 
         // Slice F3 R2.4: the defence read compares the gap with the player's effective reach, handed to the brain as plain numbers inside its tuning (the brain still takes only the tuning).
-        Brain = new AiBrain(_rangeTuning is null ? ai : ai with { PunchReachM = ScaledReach(ai, playerReachMult) });
+        var tuned = _rangeTuning is null ? ai : ai with { PunchReachM = ScaledReach(ai, playerReachMult) };
+
+        // Slice F4 R6: the punish needs only plain numbers too, the chance, the delay and the CPU's own effective reach.
+        if (overcommit is not null)
+        {
+            tuned = tuned with { PunishChance = overcommit.AiPunishChance, PunishDelayFrames = overcommit.AiPunishDelayFrames, PunishReachM = Cpu.EffectiveReachM(ai.CounterPunch) };
+        }
+
+        Brain = new AiBrain(tuned);
         _range = rangeProbe ?? ((player, cpu) => cpu - player);
         Gap = opponentX - playerX;
         Band = _rangeTuning?.PlainBand(Gap);
@@ -172,7 +183,7 @@ public sealed class Bout
         }
 
         var view = new AiView(
-            Gap, Cpu.State, Cpu.Phase, Cpu.PhaseFrame, Player.State, Player.Phase, Player.PhaseFrame, Player.Target, _tick, _playerPunchLanded);
+            Gap, Cpu.State, Cpu.Phase, Cpu.PhaseFrame, Player.State, Player.Phase, Player.PhaseFrame, Player.Target, _tick, _playerPunchLanded, Player.InWhiffRecovery);
         var decided = Brain.Decide(view);
         CpuInput = CpuInputOverride is { } scripted ? scripted(view) : decided;
         Cpu.Tick(CpuInput, -Player.X);
@@ -180,7 +191,19 @@ public sealed class Bout
         // B3 step 5: the outcome of each Contact of this tick, from the defender's state after both fighters ticked (Part H).
         PlayerStrike = Resolve(Player, Cpu);
         CpuStrike = Resolve(Cpu, Player);
-        CpuHit = CpuStrike is { Outcome: HitOutcome.Landed } landed ? new CpuHit(landed.Kind, landed.Target) : null;
+
+        // Slice F4 R1: a Slipped punch is a whiff, noted on its thrower.
+        if (PlayerStrike is { Outcome: HitOutcome.Slipped })
+        {
+            Player.NoteSlipped();
+        }
+
+        if (CpuStrike is { Outcome: HitOutcome.Slipped })
+        {
+            Cpu.NoteSlipped();
+        }
+
+        CpuHit =CpuStrike is { Outcome: HitOutcome.Landed } landed ? new CpuHit(landed.Kind, landed.Target) : null;
         _playerPunchLanded = PlayerStrike is { Outcome: HitOutcome.Landed };
 
         // Slice F1 R2 and R3: the defender whose held guard blocked a punch pays blockedHit on the contact tick; then both meters end the tick (regen, condition).
@@ -213,14 +236,14 @@ public sealed class Bout
         var scoring = setup.Rules.Scoring;
         if (PlayerStrike is { Outcome: HitOutcome.Landed } byPlayer)
         {
-            CpuHealth!.Lose(health.Damage(byPlayer.Kind, byPlayer.Target, setup.PlayerPower, setup.CpuChin, Player.PunchDamageMult));
-            PlayerPunchPoints += scoring.Weight(byPlayer.Kind, byPlayer.Target);
+            CpuHealth!.Lose(health.Damage(byPlayer.Kind, byPlayer.Target, setup.PlayerPower, setup.CpuChin, Player.PunchDamageMult, DamageMultOf(byPlayer)));
+            PlayerPunchPoints += scoring.Weight(byPlayer.Kind, byPlayer.Target) + (byPlayer.Counter ? scoring.CounterBonus : 0);
         }
 
         if (CpuStrike is { Outcome: HitOutcome.Landed } byCpu)
         {
-            PlayerHealth!.Lose(health.Damage(byCpu.Kind, byCpu.Target, setup.CpuPower, setup.PlayerChin, Cpu.PunchDamageMult));
-            CpuPunchPoints += scoring.Weight(byCpu.Kind, byCpu.Target);
+            PlayerHealth!.Lose(health.Damage(byCpu.Kind, byCpu.Target, setup.CpuPower, setup.PlayerChin, Cpu.PunchDamageMult, DamageMultOf(byCpu)));
+            CpuPunchPoints += scoring.Weight(byCpu.Kind, byCpu.Target) + (byCpu.Counter ? scoring.CounterBonus : 0);
         }
 
         var playerDown = PlayerHealth!.IsEmpty;
@@ -238,8 +261,20 @@ public sealed class Bout
         }
     }
 
-    private static Strike? Resolve(PlayerFighter attacker, PlayerFighter defender) =>
-        attacker.Contact != ContactKind.None && attacker.Target is { } target
-            ? new Strike(attacker.Contact, target, HitRules.Decide(attacker.Contact, target, defender.IsBlocking, defender.IsEvading))
-            : null;
+    /// <summary>Slice F4 R4: the factor a Counter puts on the peaks of the struck boxer's hit reaction; 1 for an ordinary hit.</summary>
+    public double ReactionMult(Strike strike) => strike.Counter && _overcommit is { } rules ? rules.ReactionMult : 1.0;
+
+    private double DamageMultOf(Strike strike) => strike.Counter && _overcommit is { } rules ? rules.DamageMult : 1.0;
+
+    /// <summary>The outcome (Part H) and, with overcommit on, the Counter flag (slice F4 R3): a Landed punch on a boxer in power Startup or WhiffRecovery, read after both ticked.</summary>
+    private Strike? Resolve(PlayerFighter attacker, PlayerFighter defender)
+    {
+        if (attacker.Contact == ContactKind.None || attacker.Target is not { } target)
+        {
+            return null;
+        }
+
+        var outcome = HitRules.Decide(attacker.Contact, target, defender.IsBlocking, defender.IsEvading);
+        return new Strike(attacker.Contact, target, outcome, _overcommit is not null && outcome == HitOutcome.Landed && defender.IsOpenToCounter);
+    }
 }

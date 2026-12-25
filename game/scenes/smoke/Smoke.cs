@@ -31,6 +31,8 @@ public partial class Smoke : Node
             GameSession.StaminaOverride = GameSession.Stamina with { Enabled = false };
             // Health (issue #51) ends the bout on a KO or time-up; the older checks assume the build before it. HealthScript switches it on.
             GameSession.RulesOverride = GameSession.Rules with { Health = GameSession.Rules.Health with { Enabled = false } };
+            // Overcommit (issue #55) lengthens a missed power punch and lets the CPU punish it; the older checks assume the build before it. CounterScript switches it on.
+            GameSession.OvercommitEnabled = false;
             // The CPU walks when the AI is on; every older check assumes a still opponent (issue #35, rule B6). SmokeAi.cs switches it on for its own checks.
             AiSwitch.Enabled = false;
             // Issue #31: headless render frames follow the wall clock (hitches up to 0.15 s measured), so the camera is stepped by the physics

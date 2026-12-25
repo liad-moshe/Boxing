@@ -173,7 +173,7 @@ public partial class OpponentController : Node
         var startedUsec = Time.GetTicksUsec();
         if (_pending is { } impact)
         {
-            _reaction.Register(impact.Kind, impact.Part, impact.GloveSide, impact.AttackerFacing);
+            _reaction.Register(impact.Kind, impact.Part, impact.GloveSide, impact.AttackerFacing, impact.PeakMult);
             _pending = null;
         }
 

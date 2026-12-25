@@ -50,6 +50,9 @@ public sealed class ContactBanner
         }
     }
 
+    /// <summary>Slice F4 R5: "Counter!" for a Counter by the player, "CPU Counter!" for one by the CPU.</summary>
+    public void ShowCounter(bool byPlayer) => ShowText(byPlayer ? "Counter!" : "CPU Counter!");
+
     private static string PunchName(ContactKind kind) => kind switch
     {
         ContactKind.Jab => "Jab",

@@ -5,3 +5,4 @@
 - 2026-12-25 G2: pending
 - 2026-12-26 G2: client approved the spec ("Spec OK"): Q1 lurch waits for F8, Q2 CPU punishes at 50%, wording fixes A-D accepted
 - 2026-12-26 game-designer: DONE — approved wording fixes A-D applied; spec marked APPROVED
+- 2026-12-26 developer: DONE — F4 built; 2191 tests pass (1 skipped, pre-existing), smoke PASS; AC23 10/10 with shipped values, nothing tuned

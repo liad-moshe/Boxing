@@ -74,6 +74,9 @@ internal static class TestData
 
     public static StaminaTuning Stamina() => StaminaTuning.Parse(FightFeelText(), Roster().StatMax);
 
+    /// <summary>The F4 blocks (overcommit, counter) of the shipped fight-feel.json.</summary>
+    public static OvercommitTuning Overcommit() => OvercommitTuning.Parse(FightFeelText());
+
     /// <summary>The shipped fight-feel text with one edit applied to its parsed tree (the edit gets the root; use <c>root["stamina"]</c>).</summary>
     public static string FightFeelEdited(Action<JsonNode> edit)
     {

@@ -46,7 +46,7 @@ public sealed record HealthTuning(
         _ => 0,
     };
 
-    /// <summary>R2: the health a Landed punch takes. <paramref name="counterMult"/> is 1 in F2.</summary>
+    /// <summary>R2: the health a Landed punch takes. <paramref name="counterMult"/> is counter.damageMult for a Counter (slice F4), else 1.</summary>
     public double Damage(ContactKind kind, PunchTarget target, int attackerPower, int defenderChin, double conditionMult, double counterMult = 1.0) =>
         HeadDamage(kind) * PowerFactor(attackerPower) * ChinFactor(defenderChin) * conditionMult * counterMult * (target == PunchTarget.Body ? BodyHealthShare : 1.0);
 }
@@ -67,7 +67,7 @@ public sealed record ScoringTuning(
     public bool WholeWeights =>
         JabWeight == Math.Floor(JabWeight) && PowerWeight == Math.Floor(PowerWeight) && BodyWeight == Math.Floor(BodyWeight) && CounterBonus == Math.Floor(CounterBonus);
 
-    /// <summary>R6: the points of one Landed punch (the counter bonus comes with slice F4).</summary>
+    /// <summary>R6: the points of one Landed punch, without <see cref="CounterBonus"/>, which the bout adds for a Counter (slice F4).</summary>
     public double Weight(ContactKind kind, PunchTarget target) =>
         target == PunchTarget.Body ? BodyWeight : kind == ContactKind.Jab ? JabWeight : PowerWeight;
 

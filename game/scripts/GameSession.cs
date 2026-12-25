@@ -29,6 +29,7 @@ public static class GameSession
     private static StaminaTuning? _stamina;
     private static HealthRules? _rules;
     private static RangeTuning? _range;
+    private static OvercommitTuning? _overcommit;
 
     public static string? PlayerId { get; set; }
 
@@ -77,6 +78,12 @@ public static class GameSession
 
     /// <summary>Smoke hook only: a tuning used instead of the shipped file until set back to null.</summary>
     public static RangeTuning? RangeOverride { get; set; }
+
+    /// <summary>The overcommit and counter blocks (slice F4, fight-feel.json), loaded once. The game always uses them; see <see cref="OvercommitEnabled"/>.</summary>
+    public static OvercommitTuning Overcommit => _overcommit ??= OvercommitTuning.Parse(FileAccess.GetFileAsString(FightFeelPath));
+
+    /// <summary>Smoke hook only: false builds the next rings without overcommit (exactly as before F4), for the older checks.</summary>
+    public static bool OvercommitEnabled { get; set; } = true;
 
     public static void Clear()
     {

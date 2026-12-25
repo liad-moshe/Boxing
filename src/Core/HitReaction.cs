@@ -10,8 +10,8 @@ public enum StruckPart
     Torso,
 }
 
-/// <summary>A landed punch as the struck boxer's reaction needs it: the punch kind, the part struck, the striking glove and which way the attacker faces.</summary>
-public readonly record struct ContactImpact(ContactKind Kind, StruckPart Part, BodySide GloveSide, int AttackerFacing);
+/// <summary>A landed punch as the struck boxer's reaction needs it: the punch kind, the part struck, the striking glove, which way the attacker faces and the Counter factor on the peaks (slice F4).</summary>
+public readonly record struct ContactImpact(ContactKind Kind, StruckPart Part, BodySide GloveSide, int AttackerFacing, double PeakMult = 1.0);
 
 /// <summary>
 /// The struck boxer's reaction amounts for one tick. HeadPitchDeg tips the head back about the base of the skull, TorsoPitchDeg leans the upper
@@ -54,7 +54,8 @@ public sealed class HitReaction
 
     /// <param name="gloveSide">The striking glove (anatomical side of the attacker; its lane is -Z x facing for the left glove).</param>
     /// <param name="attackerFacing">+1 if the attacker faces +X, -1 if it faces -X.</param>
-    public void Register(ContactKind kind, StruckPart part, BodySide gloveSide, int attackerFacing)
+    /// <param name="peakMult">Slice F4 R4: every peak amount of the punch is multiplied by this (a Counter), before the stack cap; 1 for an ordinary hit.</param>
+    public void Register(ContactKind kind, StruckPart part, BodySide gloveSide, int attackerFacing, double peakMult = 1.0)
     {
         var p = kind switch
         {
@@ -76,7 +77,7 @@ public sealed class HitReaction
         for (var i = 0; i < 5; i++)
         {
             _from[i] = _value[i];
-            _peak[i] = Math.Max(_from[i], Math.Min(_from[i] + punch[i], _t.StackCapShare * caps[i]));
+            _peak[i] = Math.Max(_from[i], Math.Min(_from[i] + (punch[i] * peakMult), _t.StackCapShare * caps[i]));
         }
 
         _attack = p.AttackFrames;
