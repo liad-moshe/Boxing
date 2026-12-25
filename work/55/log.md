@@ -10,3 +10,4 @@
 - 2026-12-26 game-designer: DONE — option (a): a CPU that cannot start the counter punch gets no draw or punish (R6 clarification after G2; AC-F4-1 unchanged)
 - 2026-12-26 developer: DONE — AC-F4-1 fixed (CpuCanCounter); 2291 pass, 4 old-rule QA tests red for QA to update, 1 skipped; smoke PASS; AC23 unchanged
 - 2026-12-26 qa: PASS — AC-F4-1 fixed; 2303 tests pass, 1 skipped; smoke PASS; AC23 10/10
+- 2026-12-26 kb-keeper: DONE — feature-map and ui-map updated for F4; no input change
