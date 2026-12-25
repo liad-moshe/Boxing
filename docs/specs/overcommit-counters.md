@@ -1,6 +1,6 @@
 # Spec: Overcommit and counters (slice F4)
 
-Status: DRAFT   Issue: #55
+Status: APPROVED (G2, 2026-12-26)   Issue: #55
 
 Slice F4 of docs/specs/fight-feel-architecture.md (APPROVED at G2, 2026-12-17; Part 3 "T5 Overcommitment and counters",
 AC1, AC21, AC22, AC23, Q6, boxing claim 7). This is the short slice spec the architecture asks for: it carves F4 out and
@@ -254,26 +254,29 @@ restarts its attack cooldown, so a masher who keeps landing is rarely attacked. 
 Size estimate: about 250 to 330 lines of implementation, without tests.
 
 ## Boxing notes
-Lasting note: docs/boxing/defence-and-distance.md. Claim 7 of the architecture covers this slice; it adds no new claim.
+Lasting note: docs/boxing/defence-and-distance.md. Claim 7 of the architecture covers this slice; the one addition to it is
+counters after a block [S2].
 - Coaches teach returning to a balanced stance after punching [S19].
 - A defence is followed by a counter, for example a slip and then a punch [S2][S3][S19].
 - A step back lets the punch fall short, and the boxer then comes back into range [S2][S3][S19].
 - A jab that lands before an incoming lead hook disrupts the attack [S3][S19].
 - In one study of elite amateur bouts, winners threw fewer air punches than losers [S25] (an association, not a cause).
 
-GAMEPLAY ABSTRACTION: a missed power punch gets a fixed number of extra Recovery ticks and a stamina cost instead of the unmeasured
-loss of balance a real miss may cause [S19] — a readable price for wild punches.
+GAMEPLAY ABSTRACTION: a missed power punch gets a fixed number of extra Recovery ticks and a stamina cost instead of any measured
+cost of a miss (coaches teach returning to a balanced stance after punching [S19]; no registered source read for this slice
+measures what a miss costs) — a readable price for wild punches.
 GAMEPLAY ABSTRACTION: a hit in a fixed window gets a damage, reaction and points bonus instead of any measured effect (no allowed
 source gives a vulnerability window or a counter bonus) — makes timing pay visibly.
-GAMEPLAY ABSTRACTION: the jab is exempt from both windows, although a real jab can be countered too — it stays the safe probe.
-GAMEPLAY ABSTRACTION: a blocked power punch leaves no opening instead of the counters real boxers also throw after a block [S2][S3]
-— one simple lesson: make him miss.
+GAMEPLAY ABSTRACTION: the jab is exempt from both windows, although coaches teach counters against the jab too [S2] — it stays
+the safe probe.
+GAMEPLAY ABSTRACTION: a blocked power punch gets no extra Recovery and no Counter window instead of the counters coaches teach
+after a block, for example a jab after blocking a lead hook [S2] — one simple lesson: make him miss.
 GAMEPLAY ABSTRACTION: the CPU punishes a miss by a fixed delay and a chance instead of reading the opponent — forgiving, testable.
 
 ### Boxing claims for review (boxing-consultant)
 1. The five sourced lines above, as worded (architecture claim 7, already reviewed).
-2. "Counters real boxers also throw after a block" [S2][S3]: the registry note for S3 says "counter after a defence"; confirm that it
-   covers blocks, or reword.
+2. Resolved (boxing review, 2026-12-25): counters after a block hold on [S2]. [S3] was dropped from that line because its block
+   case was not checked.
 
 ## Out of scope
 - Momentum, fury and surge (F15); hit-stop, exchange, shake and the event list (F5); any sound (F9).
@@ -292,8 +295,8 @@ Five things the client checks by hand at G3. Pick Anvil for both boxers.
 5. Play one round mashing every punch key and one round with jabs, guard and slips: mashing gets you countered much more often, and the patient round clearly goes better.
 
 ## QUESTIONS
-For the client (the Producer relays them at G2):
-- Q1. The approved design also has the boxer's body lurch forward on a big miss. Recommendation: **leave the lurch to slice F8** (the
-  visual slice) and let the slower glove show the miss for now. The alternative adds an animation system to this slice.
-- Q2. The CPU gets one new habit: when you miss a big punch within its reach, it answers with a cross about half the time.
-  Recommendation: **yes, at 50 percent**. Without it your misses are rarely punished; the number is one data value.
+None open. The client answered both at G2 (2026-12-26):
+- Q1. The approved design also has the boxer's body lurch forward on a big miss. **Answer: the lurch waits for slice F8** (the
+  visual slice); in F4 the slower glove shows the miss.
+- Q2. The CPU gets one new habit: when you miss a big punch within its reach, it answers with a cross. **Answer: yes, it
+  punishes about half of those misses** (`counter.aiPunishChance`).
