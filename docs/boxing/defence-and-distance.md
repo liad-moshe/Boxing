@@ -12,6 +12,15 @@ Added for issue #35 (AI opponent). Sources are in sources.md. Section and page n
 - Combinations: one-two (jab, then rear straight to the head) [S1][S3]; body jab then rear straight to the head is a two-punch example in [S3]; the Boxing Canada beginner manual teaches body jab then jab to the head [S1].
 - Pace: elite amateurs throw about 20 punches per minute (Olympic bouts) and about 21 (World Championships) [S17][S18]; the abstracts do not separate thrown from landed, and give 2.5 and 3.6 defensive movements per minute without a definition [S17][S18].
 
+## Range bands and reach (added for issue #53, slice F3)
+- Range: stepping just out of reach and returning is a taught defence, and the jab is taught to find and keep the range [S2][S3][S19]. Elite amateur bouts show long-range straight punching and short-range hooking as distinct ways of working [S18]. No allowed source gives distances in metres, named range bands, or any recovery of stamina by moving away.
+- Reach: heavyweight world-title champions (1889 to 2019) averaged about 3.6 cm more reach than the challengers as a group, from media-archive figures; an observational group-mean association in one weight class, with no stated way reach was measured and no per-boxer effect [S26][S30]. It does not show that reach wins fights, and it gives no basis for a percentage or for converting arm span into punching distance.
+- Style labels ("out-boxer", "slugger") are not defined in any allowed source read for this project; they are fictional character flavour in the game, not claims.
+
+GAMEPLAY ABSTRACTION: three named range bands with fixed metre thresholds and a hysteresis lag instead of continuous distance [S2][S3][S19][S18] — readable states for the camera and later rules.
+GAMEPLAY ABSTRACTION: a boxer out of range who is not punching regains stamina faster instead of a sourced recovery rule (none exists in the allowed sources; [S23][S24][S25] cover fatigue effects only) — a readable game reason to step out.
+GAMEPLAY ABSTRACTION: the reach stat scales punch reach by a small fixed share per point instead of a measured arm span [S26][S30] — makes the stat count without deciding fights; the edge is set in centimetres of the same size as the champions' group average, a tuning value.
+
 ## Game implications
 - A CPU that throws one plan (1 to 2 punches) every 2.5 to 3.5 s is at about 23 to 32 punches per minute with the shipped weights: slightly above the elite average, so its forgiveness must come from the tell, the cooldown and the back-off, not from a low punch count.
 - The rule that a guard blocks head punches only is a simplification: a real guard also stops body punches with elbows and forearms [S1][S3]. The body-punch counter to a guarding CPU is a game choice (spec QUESTION C4), not a boxing fact.

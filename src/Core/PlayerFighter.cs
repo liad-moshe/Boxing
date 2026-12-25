@@ -125,13 +125,20 @@ public sealed class PlayerFighter
     /// </summary>
     public bool DeferStaminaSettle { get; set; }
 
-    /// <summary>Ends the tick for the meter: regen (guard multiplier by the state now), then the condition. Called by the bout, or by <see cref="Tick(FighterInput)"/> standalone.</summary>
-    public void SettleStamina() => Stamina?.Settle(State is FighterState.GuardRaising or FighterState.Guarding);
+    /// <summary>
+    /// Ends the tick for the meter: regen (guard multiplier by the state now; the Outside rest multiplier of slice F3 R3 when <paramref name="outsideBand"/> and the state is not a punch),
+    /// then the condition. Called by the bout, or by <see cref="Tick(FighterInput)"/> standalone (no band).
+    /// </summary>
+    public void SettleStamina(bool outsideBand = false) =>
+        Stamina?.Settle(State is FighterState.GuardRaising or FighterState.Guarding, outsideBand && !MoveSet.IsPunch(State));
 
     /// <summary>1-based tick inside GuardRaising (1 to raiseFrames); 0 in every other state.</summary>
     public int GuardFrame { get; private set; }
 
     public double X { get; private set; }
+
+    /// <summary>Only for <see cref="Bout.PlacePlayerAtGap"/> (test and smoke hook).</summary>
+    internal void PlaceAt(double x) => X = x;
 
     /// <summary>The opponent's position of the latest tick: fixed unless <see cref="Tick(FighterInput, double)"/> moves it (issue #35, rule B1).</summary>
     public double OpponentX { get; private set; }
@@ -301,7 +308,13 @@ public sealed class PlayerFighter
         _ => ContactKind.RearUppercut,
     };
 
-    private bool InReach(FighterState punch) => OpponentX - X <= _moves.Get(punch).ReachM + ReachEpsilon;
+    /// <summary>This boxer's reach multiplier (slice F3 R2), fixed for the bout by the <see cref="Bout"/>; 1 means the base reach of the move data.</summary>
+    public double ReachMult { get; set; } = 1.0;
+
+    /// <summary>The effective reach of a punch kind: the move data's <c>reachM</c> times <see cref="ReachMult"/> (slice F3 R2).</summary>
+    public double EffectiveReachM(FighterState punch) => _moves.Get(punch).ReachM * ReachMult;
+
+    private bool InReach(FighterState punch) => OpponentX - X <= EffectiveReachM(punch) + ReachEpsilon;
 
     private static bool IsSlip(FighterState state) => state is FighterState.SlipLeft or FighterState.SlipRight;
 

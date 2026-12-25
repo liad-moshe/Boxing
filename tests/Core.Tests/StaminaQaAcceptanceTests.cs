@@ -92,12 +92,15 @@ public class StaminaQaAcceptanceTests
     }
 
     [Fact]
-    public void AC33_3_AGapInTheOutsideBandRegensAtTheSameRateAsAnyOtherGapBeforeSliceF3()
+    public void AC33_3_AGapInTheOutsideBandRegensRestRegenMultTimesFasterOnlyWithTheRangeRulesOfSliceF3()
     {
-        double RegenOverOneSecond(double gap)
+        var range = TestData.Range();
+
+        // Slice F3 R3 supersedes F1's "no rest multiplier": the band decides, and with restRegenMult 1 (or no range rules) every gap regens alike.
+        double RegenOverOneSecond(double gap, bool withRange = true, double restMult = 1.0)
         {
             var idle = TestData.AiNoDefence() with { AttackChance = 0 };
-            var bout = new Bout(Moves, idle, -gap / 2, gap / 2, null, new StaminaSetup(T, T.NeutralStat, T.NeutralStat));
+            var bout = new Bout(Moves, idle, -gap / 2, gap / 2, null, new StaminaSetup(T with { RestRegenMult = restMult }, T.NeutralStat, T.NeutralStat), null, withRange ? new RangeSetup(range, 5, 5) : null);
             var meter = bout.Player.Stamina!;
             meter.Set(0.5 * meter.Max);
             var start = meter.Current;
@@ -109,10 +112,13 @@ public class StaminaQaAcceptanceTests
             return meter.Current - start;
         }
 
-        var near = RegenOverOneSecond(0.9);
-        var far = RegenOverOneSecond(4.0);
+        var near = RegenOverOneSecond(0.9, restMult: T.RestRegenMult);
+        var far = RegenOverOneSecond(4.0, restMult: T.RestRegenMult);
         Assert.Equal(T.RegenPerSecond, near, 6);
-        Assert.Equal(near, far, 9);
+        Assert.Equal(T.RegenPerSecond * T.RestRegenMult, far, 6);
+        Assert.Equal(near, RegenOverOneSecond(0.9, withRange: false, restMult: T.RestRegenMult), 9);
+        Assert.Equal(near, RegenOverOneSecond(4.0, withRange: false, restMult: T.RestRegenMult), 9);
+        Assert.Equal(near, RegenOverOneSecond(4.0), 9);
         Assert.True(T.RestRegenMult > 1.0, "restRegenMult is shipped above 1 so a wrongly applied rest multiplier would show here");
     }
 }

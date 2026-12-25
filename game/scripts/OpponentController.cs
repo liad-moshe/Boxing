@@ -105,7 +105,7 @@ public partial class OpponentController : Node
     {
         HeadReachSetupCalls++;
         var yaw = PoseBlend.FullTurnDeg(kind, _moves.Visual, _stance);
-        return _contact.HeadReachLimit(_animator.RestArm(StanceRules.PunchSide(kind, _stance)), default, new UpperState(yaw, default), _moves.MinSeparationM, _moves.Get(kind).ReachM);
+        return _contact.HeadReachLimit(_animator.RestArm(StanceRules.PunchSide(kind, _stance)), default, new UpperState(yaw, default), _moves.MinSeparationM, _bout!.Cpu.EffectiveReachM(kind));
     }
 
     /// <summary>

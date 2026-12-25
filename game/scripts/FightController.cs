@@ -114,7 +114,8 @@ public partial class FightController : Node
         _stance = stance;
         _playerRoot = playerRoot;
         Bout = new Bout(moves, GameSession.Ai, roster.PlayerX, roster.OpponentX, null, new StaminaSetup(GameSession.Stamina, player.Stats["stamina"], opponent.Stats["stamina"]),
-            new HealthSetup(GameSession.Rules, player.Stats["power"], player.Stats["chin"], opponent.Stats["power"], opponent.Stats["chin"]));
+            new HealthSetup(GameSession.Rules, player.Stats["power"], player.Stats["chin"], opponent.Stats["power"], opponent.Stats["chin"]),
+            new RangeSetup(GameSession.Range, player.Stats["reach"], opponent.Stats["reach"]));
         Fighter = Bout.Player;
         _lastX = Fighter.X;
         _banner = new ContactBanner(moves.ContactTextFrames);
@@ -347,7 +348,7 @@ public partial class FightController : Node
             _opponent.Struck,
             new UpperState(yaw, new Vec3(_upperOffset.X, _upperOffset.Y, _upperOffset.Z)),
             _moves.MinSeparationM,
-            _moves.Get(move).ReachM,
+            Fighter.EffectiveReachM(move),
             HookStyleOf(move, side, 0.0));
     }
 

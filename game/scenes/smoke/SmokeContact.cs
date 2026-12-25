@@ -159,7 +159,7 @@ public partial class Smoke
             (InputActions.FightLeadUppercut, FighterState.LeadUppercut, ContactKind.LeadUppercut), (InputActions.FightRearUppercut, FighterState.RearUppercut, ContactKind.RearUppercut),
         })
         {
-            var reach = moves.Get(state).ReachM;
+            var reach = fight.Fighter.EffectiveReachM(state); // slice F3: the player's live reach (Ghost's edge is a few cm past the base reach)
             var end = body ? reach : Math.Min(reach, fight.HeadReachLimit(state));
             var straight = state is FighterState.Jab or FighterState.Cross;
             if (straight || farPass)

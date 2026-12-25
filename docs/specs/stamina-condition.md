@@ -146,8 +146,9 @@ parsed data file (never literals), so a tuning change of 20 percent keeps them g
   charged only his own stamina.
 - AC33.3. (Core) **Given** stamina below max and the last cost on tick c, **then** ticks c+1 to c+`regenDelayFrames`-1 add
   nothing, tick c+`regenDelayFrames` and every later tick add `regenPerSecond` / tickRate, a new cost on any tick restarts
-  the delay, stamina never exceeds max, and a boxer at an Outside-band gap regens at the same rate as at any other gap
-  (no rest multiplier before slice F3).
+  the delay, stamina never exceeds max, and in F1 a boxer at an Outside-band gap regens at the same rate as at any other
+  gap; slice F3 wires `restRegenMult` for Outside (range-bands-reach.md R3), so from F3 on the equal rate holds only with
+  `restRegenMult` 1.
 - AC33.4. (Core) **Given** regen is running, **when** the boxer's state at the end of the tick is GuardRaising or
   Guarding, **then** that tick's regen is x `guardRegenMult`; in any other state (Idle, a punch, a slip) it is x 1.
 - AC33.5. (Core) **Given** stamina 0 (set by test hook or by play), **when** any press that would start at full stamina is
