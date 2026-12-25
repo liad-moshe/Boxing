@@ -26,6 +26,7 @@ public sealed class Bout
     private readonly int _tickRate;
     private readonly RangeTuning? _rangeTuning;
     private readonly OvercommitTuning? _overcommit;
+    private readonly FighterState _counterPunch;
 
     /// <param name="overcommit">Slice F4: longer Recovery for a whiffed power punch, Counters and the CPU's minimal whiff punish; null means none (exactly as before F4).</param>
     /// <param name="rangeProbe">Test hook replacing the root-gap computation (player X, CPU world X); null means the plain difference.</param>
@@ -35,6 +36,7 @@ public sealed class Bout
     public Bout(MoveSet moves, AiTuning ai, double playerX, double opponentX, Func<double, double, double>? rangeProbe = null, StaminaSetup? stamina = null, HealthSetup? health = null, RangeSetup? range = null, OvercommitTuning? overcommit = null)
     {
         _tickRate = moves.TickRate;
+        _counterPunch = ai.CounterPunch;
         var playerReachMult = 1.0;
         var cpuReachMult = 1.0;
         if (range is { } rangeRules)
@@ -183,7 +185,8 @@ public sealed class Bout
         }
 
         var view = new AiView(
-            Gap, Cpu.State, Cpu.Phase, Cpu.PhaseFrame, Player.State, Player.Phase, Player.PhaseFrame, Player.Target, _tick, _playerPunchLanded, Player.InWhiffRecovery);
+            Gap, Cpu.State, Cpu.Phase, Cpu.PhaseFrame, Player.State, Player.Phase, Player.PhaseFrame, Player.Target, _tick, _playerPunchLanded, Player.InWhiffRecovery,
+            Cpu.CanStartNextTick(_counterPunch));
         var decided = Brain.Decide(view);
         CpuInput = CpuInputOverride is { } scripted ? scripted(view) : decided;
         Cpu.Tick(CpuInput, -Player.X);

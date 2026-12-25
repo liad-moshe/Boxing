@@ -414,6 +414,13 @@ public sealed class PlayerFighter
 
     private bool InReset => _tickNumber <= _resetLastTick;
 
+    /// <summary>
+    /// Slice F4 R6: whether a fresh head press of <paramref name="punch"/> (guard let go) on the next tick would start it on that tick. The fighter must be free
+    /// now; then only the reset of rule C7 can stop it, unless the punch is a named follow-up there.
+    /// </summary>
+    internal bool CanStartNextTick(FighterState punch) =>
+        IsFree(State) && (_tickNumber + 1 > _resetLastTick || IsFollowUp(_chain[^1].Move, punch, bodyHeld: false));
+
     private bool Cancels(FighterState from, FighterState move)
     {
         foreach (var target in _moves.Get(from).CancelInto)

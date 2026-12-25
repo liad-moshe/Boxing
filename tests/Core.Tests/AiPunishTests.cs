@@ -103,6 +103,54 @@ public class AiPunishTests
         Assert.All(seen, s => Assert.Equal(FighterState.Idle, s.Cpu));
     }
 
+    // ---- R6 clarification: the CPU's fighter must be able to start the punch on the check tick.
+
+    private const int CpuPress = 100;
+
+    /// <summary>
+    /// The CPU's fighter throws <paramref name="cpuPunch"/> (scripted) on tick 100, then the brain drives it again. A player lead hook misses, timed so that the
+    /// punish check falls on tick <paramref name="resetTick"/> of the CPU's own C7 reset (tick 1 is the first tick after its punch; past unnamedResetFrames it is over).
+    /// </summary>
+    private static (List<Seen> Seen, int Check) WatchAfterCpuPunch(OvercommitTuning rules, FighterState cpuPunch, int resetTick)
+    {
+        var bout = NewBout(rules);
+        var check = CpuPress + Moves.Get(cpuPunch).TotalFrames - 1 + resetTick;
+        var press = check - Delay - Moves.Get(FighterState.LeadHook).StartupFrames - Moves.Get(FighterState.LeadHook).ActiveFrames;
+        var seen = new List<Seen>();
+        for (var tick = 1; tick <= check + 30; tick++)
+        {
+            bout.CpuInputOverride = tick == CpuPress ? _ => Sim.Press(cpuPunch) : null;
+            bout.Tick(tick == press ? Sim.Press(FighterState.LeadHook) : default);
+            seen.Add(new Seen(tick, bout.Brain.Random.Draws, bout.Cpu.State, bout.Brain.State, bout.CpuInput, bout.CpuStrike));
+        }
+
+        return (seen, check);
+    }
+
+    public static IEnumerable<object[]> ResetTicks() => Enumerable.Range(2, Moves.UnnamedResetFrames - 1).Select(k => new object[] { k });
+
+    [Theory]
+    [MemberData(nameof(ResetTicks))]
+    public void AC_F4_1_ACpuThatCannotStartThePunchInItsOwnResetNeitherDrawsNorPressesNorChecksAgain(int resetTick)
+    {
+        var (seen, check) = WatchAfterCpuPunch(Always, FighterState.Cross, resetTick);
+        var (without, _) = WatchAfterCpuPunch(Overcommit with { AiPunishChance = 0 }, FighterState.Cross, resetTick);
+        Assert.Equal(FighterState.Idle, seen[check - 2].Cpu);
+        Assert.Equal(without.Select(s => (s.Draws, s.Input, s.Cpu, s.Brain)), seen.Select(s => (s.Draws, s.Input, s.Cpu, s.Brain)));
+        Assert.All(seen.Skip(check - 1), s => Assert.Equal(FighterState.Idle, s.Cpu));
+    }
+
+    [Theory]
+    [InlineData(FighterState.Cross, 1)] // the first tick after the reset
+    [InlineData(FighterState.Jab, -8)] // inside the reset after a jab, where the cross is a named follow-up
+    public void AC_F4_1_ACpuThatCanStartThePunchStartsItOnTheCheckTick(FighterState cpuPunch, int fromResetEnd)
+    {
+        var (seen, check) = WatchAfterCpuPunch(Always, cpuPunch, Moves.UnnamedResetFrames + fromResetEnd);
+        Assert.Equal(Still.CounterPunch, seen[check - 1].Cpu);
+        Assert.Equal(AiState.Recover, seen[check - 1].Brain);
+        Assert.Equal(1, seen[check - 1].Draws - seen[check - 2].Draws);
+    }
+
     // ---- The brain alone: the other conditions, one broken at a time.
 
     private static readonly AiTuning Punisher = Still with { PunishChance = 1, PunishDelayFrames = 3, PunishReachM = Reach };

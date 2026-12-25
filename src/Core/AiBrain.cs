@@ -18,7 +18,7 @@ public enum AiState
 /// What the brain may look at on one tick (rule B3 step 3): numbers only, never a fighter or a geometry query (rule P1). <c>Gap</c> is the root gap
 /// computed once for this tick; the player's values are those after the player's tick; <c>PlayerPunchLanded</c> is true when a player punch landed
 /// on the CPU on the previous tick. The CPU values are those after the CPU's own previous tick. <c>PlayerWhiffing</c> (slice F4 R6): the player is in the
-/// longer Recovery of a whiffed power punch.
+/// longer Recovery of a whiffed power punch. <c>CpuCanCounter</c> (R6): the CPU's fighter can start defence.counterPunch now, so a press on this tick starts it.
 /// </summary>
 public readonly record struct AiView(
     double Gap,
@@ -31,7 +31,8 @@ public readonly record struct AiView(
     PunchTarget? PlayerTarget,
     int Tick,
     bool PlayerPunchLanded,
-    bool PlayerWhiffing = false);
+    bool PlayerWhiffing = false,
+    bool CpuCanCounter = true);
 
 /// <summary>
 /// The CPU's decisions, one call per bout tick (docs/specs/ai-opponent.md Part A). It waits, walks in to the engage gap, holds there (Stalk), rolls to
@@ -241,6 +242,7 @@ public sealed class AiBrain
         if (_tuning.PunishChance <= 0
             || State is not (AiState.Approach or AiState.Stalk or AiState.Recover)
             || view.CpuState is not (FighterState.Idle or FighterState.GuardRaising or FighterState.Guarding)
+            || !view.CpuCanCounter
             || view.Gap > _tuning.PunishReachM + GapEpsilon
             || Random.Next() >= _tuning.PunishChance)
         {
