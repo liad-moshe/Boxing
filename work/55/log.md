@@ -1,1 +1,3 @@
 - 2026-12-25 intake: route table (new combat mechanic); G1 pending
+- 2026-12-25 G1: client approved the route ("Route OK")
+- 2026-12-25 game-designer: DONE — draft spec docs/specs/overcommit-counters.md, overcommit/counter data; Q1 (lurch to F8), Q2 (CPU punishes misses 50%) for G2; AC23 not yet run
