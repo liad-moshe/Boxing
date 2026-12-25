@@ -1,3 +1,5 @@
 - 2026-12-25 intake: route table (new combat mechanic); G1 pending
 - 2026-12-25 G1: client approved the route ("Route OK")
 - 2026-12-25 game-designer: DONE — draft spec docs/specs/overcommit-counters.md, overcommit/counter data; Q1 (lurch to F8), Q2 (CPU punishes misses 50%) for G2; AC23 not yet run
+- 2026-12-25 boxing-consultant: BLOCKED on spec edits only (path guard) — review done: 6 OK, 4 wording changes, 2 abstraction; texts A-D in boxing-review.md not yet applied, surfaced to client at G2
+- 2026-12-25 G2: pending
