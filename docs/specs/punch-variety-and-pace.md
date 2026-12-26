@@ -74,6 +74,8 @@ The startups were already at or under a measured throw-to-contact time [S6]; wha
 | footwork -> `smoothing.upperBodyFrames` | 5 | **4** | Required: it must be <= the smallest punch startup minus `combo.flowSkipFrames` (5 - 1), see Part C and AC14. |
 | New punches (step 2 / 3) | none | lead hook 7/3/11 (21), rear hook 8/3/13 (24), lead uppercut 7/3/11 (21), rear uppercut 8/3/13 (24) | Hooks are delivered slower than jab and cross [S4]; uppercut timing has no source, set like the hooks (GAMEPLAY ABSTRACTION). |
 
+**Amended by slice F4 (overcommit-counters.md R2):** a cross, hook or uppercut that whiffs has `overcommit.extraRecoveryFrames` more Recovery ticks than listed here (the jab never does), so its total and the gap to an unnamed next punch (C7) grow by the same ticks; cancels are unchanged.
+
 Unchanged on purpose: reach of jab and cross, `guard.moveSpeedMultiplier`, every `hit-reaction.json` reaction frame count (the combo stacking check still passes with the faster moves, AC15), `camera.json`, the start positions.
 
 Effective rhythm (for the client briefing, derived from the data): a one-two now completes in 27 ticks (0.45 s) instead of 35 (0.58 s), or 26 ticks with the combo flow skip; a jab, cross, jab (One-Two-Jab), each pressed as soon as allowed, takes 29 ticks (0.48 s) from the first press to the last glove back. **Amended by playtest fix 1:** a 4-punch string jab, cross, jab, cross is no longer one flowing chain (it took 42 ticks); the fourth punch is not a named follow-up, so it waits (see C7 and the before/after table).
