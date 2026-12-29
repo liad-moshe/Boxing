@@ -1,0 +1,1 @@
+- 2026-12-29 intake: route bug fix; client chose to run it in this session, after merging PR #56
