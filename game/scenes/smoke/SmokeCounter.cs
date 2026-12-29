@@ -157,24 +157,8 @@ public partial class Smoke
             Expect(label.Visible && label.Text == "CPU Counter!" && fight.HealthHud.EndText.Visible, $"{when}: after the ending Counter the label reads '{label.Text}' (visible {label.Visible})");
 
             var counter = TextRect(label, label.Text);
-            var others = new List<(string Name, Rect2 Rect)>
-            {
-                ("clock", TextRect(fight.HealthHud.Clock, fight.HealthHud.Clock.Text)),
-                ("contact text", TextRect(fight.ContactLabel, "Contact: Lead Uppercut")),
-                ("combo text", TextRect(fight.ComboLabel, "Combo: Jab to the Head, Jab to the Body")),
-                ("hit text", TextRect(fight.HitTakenLabel, "Hit by CPU: Lead Uppercut")),
-                ("end text", TextRect(fight.HealthHud.EndText, fight.HealthHud.EndText.Text)),
-                ("aim text", new Rect2(fight.AimLabel.Position, fight.AimLabel.Size)),
-                ("hint", new Rect2(fight.HintLabel.Position, fight.HintLabel.Size)),
-            };
-            foreach (var (side, health, stamina) in new[] { ("YOU", fight.HealthHud.You, fight.StaminaHud.You), ("CPU", fight.HealthHud.Cpu, fight.StaminaHud.Cpu) })
-            {
-                others.Add(($"{side} health", new Rect2(health.Back.Position, health.Back.Size)));
-                others.Add(($"{side} stamina", new Rect2(stamina.Back.Position, stamina.Back.Size)));
-                others.Add(($"{side} tag", new Rect2(stamina.Tag.Position, stamina.Tag.Size)));
-                others.Add(($"{side} word", new Rect2(stamina.Word.Position, stamina.Word.Size)));
-            }
-
+            var others = HudRects(fight).FindAll(o => o.Name != "counter text");
+            others.Add(("end text", TextRect(fight.HealthHud.EndText, fight.HealthHud.EndText.Text)));
             foreach (var (name, rect) in others)
             {
                 Expect(!counter.Intersects(rect), $"{when}: the counter text {counter} overlaps the {name} {rect}");

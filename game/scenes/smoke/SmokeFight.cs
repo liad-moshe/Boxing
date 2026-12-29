@@ -100,6 +100,10 @@ public partial class Smoke
             await Timed("counter", CounterScript);
             GameSession.Clear();
 
+            // Issue #57: every end text fits the window at narrow and wide sizes.
+            await Timed("end-text", EndTextScript);
+            GameSession.Clear();
+
             Expect(_turnSize.ContainsKey(Stance.Orthodox) && _turnSize.ContainsKey(Stance.Southpaw), "cross torso turn was not measured for both stances");
             Expect(
                 Math.Abs(_turnSize[Stance.Orthodox] - _turnSize[Stance.Southpaw]) <= 0.05f * _turnSize[Stance.Orthodox],
