@@ -47,6 +47,11 @@ public sealed class PlayerFighter
     private int _startupExtra;
     private double _damageMult = 1.0;
 
+    // Slice F4 (overcommit): the extra Recovery ticks of the current punch, fixed on its first Recovery tick when it is a whiff, and what became of its Contact.
+    private int _recoveryExtra;
+    private bool _whiffRecovery;
+    private bool _contactSlipped;
+
     // The reset of rule C7: the last tick of the window after an uncancelled punch end (0 = none). While _tickNumber <= this, only a named follow-up of
     // the chain's last punch may start; the chain is kept until something else starts.
     private int _resetLastTick;
@@ -115,6 +120,21 @@ public sealed class PlayerFighter
 
     /// <summary>The damage multiplier of the condition the current punch started in (1 when Fresh, with stamina off, or not punching); carried only, applied by slice F2.</summary>
     public double PunchDamageMult => MoveSet.IsPunch(State) ? _damageMult : 1.0;
+
+    /// <summary>The Recovery length of the current move in ticks: the move data's, plus the extra ticks of a whiffed power punch (slice F4 R2). 0 when the state is not a timed move.</summary>
+    public int RecoveryFrames => MoveSet.IsTimedMove(State) ? _moves.Get(State).RecoveryFrames + _recoveryExtra : 0;
+
+    /// <summary>The overcommit rules (slice F4), or null when they are off: then no punch is extended, charged or open (R8).</summary>
+    public OvercommitTuning? Overcommit { get; set; }
+
+    /// <summary>True from the first Recovery tick of a whiffed power punch to the last tick of its longer Recovery, or until it is cancelled (slice F4 R2).</summary>
+    public bool InWhiffRecovery => _whiffRecovery;
+
+    /// <summary>Slice F4 R3: a Landed punch on this boxer now is a Counter: he is in the Startup of a power punch, or in WhiffRecovery.</summary>
+    public bool IsOpenToCounter => _whiffRecovery || (IsPowerPunch(State) && Phase == MovePhase.Startup);
+
+    /// <summary>Called by the bout when this tick's Contact was Slipped (slice F4 R1): such a punch is a whiff.</summary>
+    internal void NoteSlipped() => _contactSlipped = true;
 
     /// <summary>The stamina meter (slice F1), or null when stamina is off: then nothing below changes the fight.</summary>
     public Stamina? Stamina { get; set; }
@@ -204,7 +224,7 @@ public sealed class PlayerFighter
         if (MoveSet.IsTimedMove(State))
         {
             _moveTick++;
-            if (_moveTick > _moves.Get(State).TotalFrames + _startupExtra)
+            if (_moveTick > _moves.Get(State).TotalFrames + _startupExtra + _recoveryExtra)
             {
                 if (MoveSet.IsPunch(State) && _moves.UnnamedResetFrames > 0)
                 {
@@ -213,7 +233,18 @@ public sealed class PlayerFighter
 
                 State = FighterState.Idle;
                 _moveTick = 0;
+                _recoveryExtra = 0;
+                _whiffRecovery = false;
             }
+        }
+
+        // Slice F4 R1 and R2: on the first Recovery tick of a power punch that hit nothing (no Contact, or a Slipped one) the Recovery grows and the extra cost is
+        // paid, before this tick's own action cost.
+        if (Overcommit is { } overcommit && IsPowerPunch(State) && Phase == MovePhase.Recovery && PhaseFrame == 1 && (!_contactReported || _contactSlipped))
+        {
+            _recoveryExtra = overcommit.ExtraRecoveryFrames(State);
+            _whiffRecovery = true;
+            Stamina?.Spend(Stamina.Costs.WhiffExtra);
         }
 
         // (2) Guard is level-based and only changes while the fighter is free.
@@ -318,6 +349,9 @@ public sealed class PlayerFighter
 
     private static bool IsSlip(FighterState state) => state is FighterState.SlipLeft or FighterState.SlipRight;
 
+    /// <summary>A power punch is a cross, either hook or either uppercut (slice F4): every punch but the jab.</summary>
+    private static bool IsPowerPunch(FighterState state) => MoveSet.IsPunch(state) && state != FighterState.Jab;
+
     private static bool IsFree(FighterState state) =>
         state is FighterState.Idle or FighterState.GuardRaising or FighterState.Guarding;
 
@@ -379,6 +413,13 @@ public sealed class PlayerFighter
     }
 
     private bool InReset => _tickNumber <= _resetLastTick;
+
+    /// <summary>
+    /// Slice F4 R6: whether a fresh head press of <paramref name="punch"/> (guard let go) on the next tick would start it on that tick. The fighter must be free
+    /// now; then only the reset of rule C7 can stop it, unless the punch is a named follow-up there.
+    /// </summary>
+    internal bool CanStartNextTick(FighterState punch) =>
+        IsFree(State) && (_tickNumber + 1 > _resetLastTick || IsFollowUp(_chain[^1].Move, punch, bodyHeld: false));
 
     private bool Cancels(FighterState from, FighterState move)
     {
@@ -458,5 +499,8 @@ public sealed class PlayerFighter
         _moveTick = 1 + skippedStartupFrames;
         GuardFrame = 0;
         _contactReported = false;
+        _contactSlipped = false;
+        _recoveryExtra = 0;
+        _whiffRecovery = false;
     }
 }

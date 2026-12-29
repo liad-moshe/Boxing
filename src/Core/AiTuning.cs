@@ -51,6 +51,16 @@ public sealed record AiTuning(
     /// </summary>
     public IReadOnlyDictionary<FighterState, int> SlipCounterPressTicks { get; init; } = new Dictionary<FighterState, int>();
 
+    /// <summary>
+    /// Slice F4 R6, the CPU's minimal whiff punish: counter.aiPunishChance and counter.aiPunishDelayFrames of fight-feel.json and the CPU's effective reach of
+    /// <see cref="CounterPunch"/>. Set by the <see cref="Bout"/> (not part of ai-opponent.json); a chance of 0 (the default) means the CPU never punishes and draws nothing.
+    /// </summary>
+    public double PunishChance { get; init; }
+
+    public int PunishDelayFrames { get; init; }
+
+    public double PunishReachM { get; init; }
+
     /// <summary>Parses and validates;<paramref name="moves"/> supplies the reach values and the combo table the plans are checked against.</summary>
     public static AiTuning Parse(string json, MoveSet moves)
     {

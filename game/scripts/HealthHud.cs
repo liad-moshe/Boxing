@@ -32,6 +32,9 @@ public sealed class HealthHud
     /// <summary>One plain solid colour, clearly different from the three stamina colours (M2 restyles).</summary>
     public static readonly Color FillColor = new(0.25f, 0.55f, 0.95f);
 
+    /// <summary>The end text starts here, just below the "Counter!" line (slice F4 R5), so a Counter that ends the fight stays readable on a 648 px high window too.</summary>
+    private const float EndTextTop = 262f;
+
     private const float BarY = 12f;
     private const float BarHeight = 16f;
     private const float ClockY = 4f;
@@ -46,7 +49,8 @@ public sealed class HealthHud
         Clock = FightController.MakeLabel("RoundClock", string.Empty, 36);
         EndText = FightController.MakeLabel("EndText", string.Empty, 56);
         EndText.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        EndText.VerticalAlignment = VerticalAlignment.Center;
+        EndText.OffsetTop = EndTextTop;
+        EndText.VerticalAlignment = VerticalAlignment.Top;
         foreach (var bar in new[] { You, Cpu })
         {
             layer.AddChild(bar.Back);

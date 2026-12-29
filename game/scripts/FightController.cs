@@ -45,6 +45,8 @@ public partial class FightController : Node
     private HitReaction _hitReaction = null!;
     private ContactBanner _hitTakenBanner = null!;
     private Label _hitTakenLabel = null!;
+    private ContactBanner _counterBanner = null!;
+    private Label _counterLabel = null!;
     private double _attackerHeight;
     private double _attackerWidth;
     private Vector3 _upperOffset;
@@ -78,6 +80,9 @@ public partial class FightController : Node
 
     /// <summary>The "Hit by CPU: ..." label (issue #35 step 1b), directly under the combo text, visible while its banner is.</summary>
     public Label HitTakenLabel => _hitTakenLabel;
+
+    /// <summary>The "Counter!" / "CPU Counter!" label (slice F4 R5), directly under the "Hit by CPU" text, visible while its banner is.</summary>
+    public Label CounterLabel => _counterLabel;
 
     /// <summary>The outcome (Part H) of the player's punch on the latest physics tick; Landed when there was no contact or the AI is off (smoke and tests).</summary>
     public HitOutcome LastPlayerOutcome => _playerOutcome;
@@ -115,12 +120,14 @@ public partial class FightController : Node
         _playerRoot = playerRoot;
         Bout = new Bout(moves, GameSession.Ai, roster.PlayerX, roster.OpponentX, null, new StaminaSetup(GameSession.Stamina, player.Stats["stamina"], opponent.Stats["stamina"]),
             new HealthSetup(GameSession.Rules, player.Stats["power"], player.Stats["chin"], opponent.Stats["power"], opponent.Stats["chin"]),
-            new RangeSetup(GameSession.Range, player.Stats["reach"], opponent.Stats["reach"]));
+            new RangeSetup(GameSession.Range, player.Stats["reach"], opponent.Stats["reach"]),
+            GameSession.OvercommitEnabled ? GameSession.Overcommit : null);
         Fighter = Bout.Player;
         _lastX = Fighter.X;
         _banner = new ContactBanner(moves.ContactTextFrames);
         _comboBanner = new ContactBanner(moves.ComboLabelFrames);
         _hitTakenBanner = new ContactBanner(moves.ContactTextFrames);
+        _counterBanner = new ContactBanner(moves.ContactTextFrames);
         _hitReaction = new HitReaction(hit.Reaction);
         _animator = new FighterAnimator(playerRoot, player, roster, moves, 1f, stance);
         _hit = hit;
@@ -162,6 +169,12 @@ public partial class FightController : Node
         _hitTakenLabel.Visible = false;
         hud.AddChild(_hitTakenLabel);
 
+        // Directly under the "Hit by CPU" line, the same outlined style and size: a Counter by either boxer (slice F4 R5).
+        _counterLabel = MakeLabel("CounterLabel", string.Empty, 32);
+        _counterLabel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide, Control.LayoutPresetMode.Minsize, 166 + (int)HealthHud.ClockHeight);
+        _counterLabel.Visible = false;
+        hud.AddChild(_counterLabel);
+
         _staminaHud.Refresh(Bout.Player.Stamina, Bout.Cpu.Stamina);
         _healthHud.Refresh(AiSwitch.Enabled ? Bout : null);
 
@@ -202,6 +215,7 @@ public partial class FightController : Node
         _banner.Tick();
         _comboBanner.Tick();
         _hitTakenBanner.Tick();
+        _counterBanner.Tick();
         // Slice F2 R7: once the bout has ended nothing starts or moves; the strikes and the contact of the end tick are not read a second time.
         _frozen = AiSwitch.Enabled && Bout.Result is not null;
         if (AiSwitch.Enabled)
@@ -237,8 +251,18 @@ public partial class FightController : Node
             GD.Print($"{_hitTakenBanner.Text} ({taken.Target}, gap {Bout.Gap:0.00} m)");
             if (taken.Outcome == HitOutcome.Landed && HitReactionSwitch.Enabled)
             {
-                _hitReaction.Register(taken.Kind, taken.Target == PunchTarget.Head ? StruckPart.Head : StruckPart.Torso, StanceRules.PunchSide(Bout.Cpu.State, _opponent.Stance), -1);
+                _hitReaction.Register(taken.Kind, taken.Target == PunchTarget.Head ? StruckPart.Head : StruckPart.Torso, StanceRules.PunchSide(Bout.Cpu.State, _opponent.Stance), -1, Bout.ReactionMult(taken));
             }
+        }
+
+        // Slice F4 R5: a Counter by either boxer (never both on one tick) shows its own text; a newer one replaces it, other hits do not.
+        if (AiSwitch.Enabled && Bout.PlayerStrike is { Counter: true })
+        {
+            ShowCounter(byPlayer: true);
+        }
+        else if (AiSwitch.Enabled && Bout.CpuStrike is { Counter: true })
+        {
+            ShowCounter(byPlayer: false);
         }
 
         var hitPose = _hitReaction.Step();
@@ -283,9 +307,19 @@ public partial class FightController : Node
         _comboLabel.Visible = _comboBanner.IsVisible;
         _hitTakenLabel.Text = _hitTakenBanner.Text;
         _hitTakenLabel.Visible = _hitTakenBanner.IsVisible;
+        _counterLabel.Text = _counterBanner.Text;
+        _counterLabel.Visible = _counterBanner.IsVisible;
         _staminaHud.Refresh(Bout.Player.Stamina, Bout.Cpu.Stamina);
         _healthHud.Refresh(AiSwitch.Enabled ? Bout : null);
         LastTickUsec = Time.GetTicksUsec() - startedUsec;
+    }
+
+    /// <summary>Starts the Counter text: white for the player's, the warm red of the "Hit by CPU" text for the CPU's.</summary>
+    private void ShowCounter(bool byPlayer)
+    {
+        _counterBanner.ShowCounter(byPlayer);
+        _counterLabel.AddThemeColorOverride("font_color", byPlayer ? AimHeadColor : HitTakenColor);
+        GD.Print(_counterBanner.Text);
     }
 
     /// <summary>
@@ -324,7 +358,8 @@ public partial class FightController : Node
             if (Fighter.Contact != ContactKind.None && !_frozen && Fighter.PunchWillLand && _playerOutcome == HitOutcome.Landed)
             {
                 _squash.Start(side);
-                ImpactLanded?.Invoke(new ContactImpact(Fighter.Contact, plan.Part, side, 1));
+                var peakMult = AiSwitch.Enabled && Bout.PlayerStrike is { } landed ? Bout.ReactionMult(landed) : 1.0;
+                ImpactLanded?.Invoke(new ContactImpact(Fighter.Contact, plan.Part, side, 1, peakMult));
             }
         }
 

@@ -41,9 +41,9 @@ public readonly record struct PoseBlend(
             case FighterState.RearUppercut:
                 return Punch(fighter, moves, stance);
             case FighterState.SlipLeft:
-                return new PoseBlend(0, 0, 0, 0, Amount(fighter, moves), EvadeSide.Left);
+                return new PoseBlend(0, 0, 0, 0, Amount(fighter), EvadeSide.Left);
             case FighterState.SlipRight:
-                return new PoseBlend(0, 0, 0, 0, Amount(fighter, moves), EvadeSide.Right);
+                return new PoseBlend(0, 0, 0, 0, Amount(fighter), EvadeSide.Right);
             default:
                 return default;
         }
@@ -68,7 +68,7 @@ public readonly record struct PoseBlend(
 
     private static PoseBlend Punch(PlayerFighter fighter, MoveSet moves, Stance stance)
     {
-        var amount = Amount(fighter, moves);
+        var amount = Amount(fighter);
         var left = StanceRules.PunchSide(fighter.State, stance) == BodySide.Left ? amount : 0;
         var right = StanceRules.PunchSide(fighter.State, stance) == BodySide.Right ? amount : 0;
         var turn = fighter.State == FighterState.Cross ? amount * StanceRules.MirrorSign(stance) : 0;
@@ -80,15 +80,15 @@ public readonly record struct PoseBlend(
     }
 
     /// <summary>Ramps up through Startup, holds 1 through Active, eases back down through Recovery (never exactly 0 until Idle).</summary>
-    private static double Amount(PlayerFighter fighter, MoveSet moves)
+    private static double Amount(PlayerFighter fighter)
     {
-        var def = moves.Get(fighter.State);
+        var recovery = fighter.RecoveryFrames; // longer for a whiffed power punch (slice F4), so the pose eases back over the longer length
         var frame = fighter.PhaseFrame;
         return fighter.Phase switch
         {
             MovePhase.Startup => frame / (double)fighter.StartupFrames,
             MovePhase.Active => 1.0,
-            _ => (def.RecoveryFrames - frame + 1) / (double)(def.RecoveryFrames + 1),
+            _ => (recovery - frame + 1) / (double)(recovery + 1),
         };
     }
 }

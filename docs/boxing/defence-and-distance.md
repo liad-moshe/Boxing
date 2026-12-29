@@ -21,6 +21,17 @@ GAMEPLAY ABSTRACTION: three named range bands with fixed metre thresholds and a 
 GAMEPLAY ABSTRACTION: a boxer out of range who is not punching regains stamina faster instead of a sourced recovery rule (none exists in the allowed sources; [S23][S24][S25] cover fatigue effects only) — a readable game reason to step out.
 GAMEPLAY ABSTRACTION: the reach stat scales punch reach by a small fixed share per point instead of a measured arm span [S26][S30] — makes the stat count without deciding fights; the edge is set in centimetres of the same size as the champions' group average, a tuning value.
 
+## Misses and counters (added for issue #55, slice F4)
+- Counter after a block or parry: taught, not only after a slip or step back. Examples are a straight punch after a forearm or elbow block of a straight punch, and a jab after blocking a lead hook (Tables 7.10 and 7.11, printed pages 106 and 107), and a parry that leaves the jabber open to a counter (pages 34 and 35) [S2]. Checked in the publisher PDF on 2026-12-25.
+- Jab: it can be countered too; the manual teaches several counters against it [S2].
+- No source in the registry read for this slice gives a vulnerability window in time, a damage bonus for a counter or a measured cost of a missed punch.
+
+GAMEPLAY ABSTRACTION: a missed power punch gets fixed extra Recovery and a stamina cost instead of a measured cost of a miss (coaches teach returning to a balanced stance after punching [S19]) — a readable price for wild punches.
+GAMEPLAY ABSTRACTION: a hit in a fixed window gets a damage, reaction and points bonus instead of any measured counter effect (none in the registry) — makes timing pay visibly.
+GAMEPLAY ABSTRACTION: the jab is exempt from both windows instead of being open to counters like other punches [S2] — it stays the safe probe.
+GAMEPLAY ABSTRACTION: a blocked power punch opens no Counter window instead of allowing the counter after a block [S2] — one lesson: make him miss.
+GAMEPLAY ABSTRACTION: the CPU punishes a miss by a fixed delay and a chance instead of recognising the chance to counter [S2] — forgiving and testable.
+
 ## Game implications
 - A CPU that throws one plan (1 to 2 punches) every 2.5 to 3.5 s is at about 23 to 32 punches per minute with the shipped weights: slightly above the elite average, so its forgiveness must come from the tell, the cooldown and the back-off, not from a low punch count.
 - The rule that a guard blocks head punches only is a simplification: a real guard also stops body punches with elbows and forearms [S1][S3]. The body-punch counter to a guarding CPU is a game choice (spec QUESTION C4), not a boxing fact.

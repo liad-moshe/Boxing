@@ -13,8 +13,8 @@ public enum HitOutcome
     Slipped,
 }
 
-/// <summary>A punch that reached its target on one tick, its aim and what became of it.</summary>
-public readonly record struct Strike(ContactKind Kind, PunchTarget Target, HitOutcome Outcome);
+/// <summary>A punch that reached its target on one tick, its aim and what became of it. <c>Counter</c> (slice F4 R3): a Landed punch on a boxer who was open to it.</summary>
+public readonly record struct Strike(ContactKind Kind, PunchTarget Target, HitOutcome Outcome, bool Counter = false);
 
 /// <summary>The hit-outcome rule of Part H, the same for both boxers. Pure: it reads the defender's state after both fighters ticked.</summary>
 public static class HitRules

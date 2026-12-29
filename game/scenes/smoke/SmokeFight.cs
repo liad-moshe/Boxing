@@ -96,6 +96,10 @@ public partial class Smoke
             await Timed("health", HealthScript);
             GameSession.Clear();
 
+            // Issue #55 slice F4: the Counter text (AC22.5). Every earlier section ran without overcommit, as the build before F4.
+            await Timed("counter", CounterScript);
+            GameSession.Clear();
+
             Expect(_turnSize.ContainsKey(Stance.Orthodox) && _turnSize.ContainsKey(Stance.Southpaw), "cross torso turn was not measured for both stances");
             Expect(
                 Math.Abs(_turnSize[Stance.Orthodox] - _turnSize[Stance.Southpaw]) <= 0.05f * _turnSize[Stance.Orthodox],
