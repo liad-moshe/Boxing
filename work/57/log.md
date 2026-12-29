@@ -1,4 +1,0 @@
-- 2026-12-29 intake: route bug fix; client chose to run it in this session, after merging PR #56
-- 2026-12-29 developer: DONE — end text shrinks to fit (56 pt where it fits), refits on resize; layout check failed before (20 entries), passes now; 2307 tests pass, 1 skipped; smoke PASS. Found: bottom controls hint also cut off below 1034 px (not changed)
-- 2026-12-29 qa: PASS — all five sizes and resize fit; new check fails on main; 2307 pass, 1 skipped; smoke PASS; smallest font 40 at 800x600
-- 2026-12-29 kb-keeper: DONE — ui-map and feature-map updated
