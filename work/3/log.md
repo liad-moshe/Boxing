@@ -1,1 +1,2 @@
 - 2027-01-01 intake: route UI change (designer, developer, qa, kb-keeper); waiting at G1
+- 2027-01-01 game-designer: DONE — spec draft docs/specs/licenses-screen.md; waiting at G2
