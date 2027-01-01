@@ -11,6 +11,6 @@ Spec: docs/specs/licenses-screen.md. One line per step, each with its test.
 - [x] 7. Game: menu shows New Game, Licenses, Exit; starts on the remembered item. Test: smoke (AC6, AC12, AC14).
 - [x] 8. Game: Licenses scene and thin screen script (RichTextLabel, literal text, header, Back, hint). Test: smoke (AC7 to AC9, AC11, AC13, AC15).
 - [x] 9. Smoke: `SmokeLicenses.cs` drives the real menu and screen; three-button check in `Smoke.cs`. Test: `SMOKE: licenses ok` and PASS.
-- [ ] 10. All four checks of docs/process/commands.md pass.
+- [x] 10. All four checks of docs/process/commands.md pass.
 
 Playtest checklist (spec) covers what only a person can judge: smooth held scrolling (AC10), dragging the scrollbar (AC11), narrow-window look (AC15).
