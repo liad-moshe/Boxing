@@ -25,6 +25,12 @@ G1 (the route includes game-designer), G2 (spec), G3, G4
 ## Model overrides           — role · opus · rule (a)/(b)/(c) · date
 none
 
+## Re-classification (2027-01-01, waiting at G1)
+The diff is about 1260 added lines (about 610 code and project settings, 340 smoke, 270 tests) in 3 systems,
+over the ~400-line limit in routing.md, so the task re-classifies as "New combat mechanic".
+Proposed: keep the approved spec (no designer re-run on opus), skip boxing-consultant (no boxing claim),
+continue with qa and kb-keeper.
+
 ## Constraints               — milestone scope, no external assets, files likely touched
 - Milestone 1 menu item (docs/roadmap.md). No external assets: default font, code-built UI only.
 - The license text comes from Engine.GetLicenseText(), Engine.GetCopyrightInfo() and

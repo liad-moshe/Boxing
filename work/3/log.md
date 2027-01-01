@@ -1,3 +1,5 @@
 - 2027-01-01 intake: route UI change (designer, developer, qa, kb-keeper); waiting at G1
 - 2027-01-01 game-designer: DONE — spec draft docs/specs/licenses-screen.md; waiting at G2
 - 2027-01-01 G2: approved by client; .NET third-party notices deferred to https://github.com/liad-moshe/Boxing/issues/59
+- 2027-01-01 developer: DONE — screen built; build 0 warnings, 2353 tests pass, 1 skipped, smoke PASS (headless)
+- 2027-01-01 re-classify: diff ~1260 added lines (> 400); re-asking G1 before qa
