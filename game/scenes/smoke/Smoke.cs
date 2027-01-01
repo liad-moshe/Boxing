@@ -56,9 +56,9 @@ public partial class Smoke : Node
 
             var menu = menuScene.Instantiate();
             AddChild(menu);
-            if (menu.GetNodeOrNull<Button>("Column/NewGame") is null || menu.GetNodeOrNull<Button>("Column/Exit") is null)
+            if (menu.GetNodeOrNull<Button>("Column/NewGame") is null || menu.GetNodeOrNull<Button>("Column/Licenses") is null || menu.GetNodeOrNull<Button>("Column/Exit") is null)
             {
-                Fail("Menu is missing its New Game / Exit buttons");
+                Fail("Menu is missing its New Game / Licenses / Exit buttons");
                 return;
             }
 

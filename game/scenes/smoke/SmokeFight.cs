@@ -104,6 +104,10 @@ public partial class Smoke
             await Timed("end-text", EndTextScript);
             GameSession.Clear();
 
+            // Issue #3: the Licenses menu entry and screen. Last: it frees the other sections' rings.
+            await Timed("licenses", LicensesScript);
+            GameSession.Clear();
+
             Expect(_turnSize.ContainsKey(Stance.Orthodox) && _turnSize.ContainsKey(Stance.Southpaw), "cross torso turn was not measured for both stances");
             Expect(
                 Math.Abs(_turnSize[Stance.Orthodox] - _turnSize[Stance.Southpaw]) <= 0.05f * _turnSize[Stance.Orthodox],

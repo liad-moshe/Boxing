@@ -40,6 +40,9 @@ public static class GameSession
 
     public static Stance? OpponentStance { get; set; }
 
+    /// <summary>The item the next main menu starts on (set when leaving Licenses). Not a pick, so <c>Clear</c> leaves it.</summary>
+    public static MenuStart MenuStart { get; } = new();
+
     /// <summary>The roster, loaded once from the data file (works in the editor and in exports).</summary>
     public static FighterRoster Roster => _roster ??= FighterRoster.Parse(FileAccess.GetFileAsString(RosterPath));
 
