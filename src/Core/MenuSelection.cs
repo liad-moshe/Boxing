@@ -7,10 +7,13 @@ public sealed class MenuSelection
 {
     private readonly int _itemCount;
 
-    public MenuSelection(int itemCount)
+    public MenuSelection(int itemCount, int startIndex = 0)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(itemCount, 1);
+        ArgumentOutOfRangeException.ThrowIfNegative(startIndex);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(startIndex, itemCount);
         _itemCount = itemCount;
+        SelectedIndex = startIndex;
     }
 
     public int SelectedIndex { get; private set; }

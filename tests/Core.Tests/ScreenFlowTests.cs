@@ -11,6 +11,12 @@ public class ScreenFlowTests
     }
 
     [Fact]
+    public void OnBack_FromLicenses_GoesToMenu_NeverQuits()
+    {
+        Assert.Equal(BackResult.GoToMenu, ScreenFlow.OnBack(Screen.Licenses));
+    }
+
+    [Fact]
     public void OnBack_FromCharacterSelect_GoesToMenu_NeverQuits()
     {
         Assert.Equal(BackResult.GoToMenu, ScreenFlow.OnBack(Screen.CharacterSelect));

@@ -5,6 +5,7 @@ public enum Screen
     Menu,
     CharacterSelect,
     Ring,
+    Licenses,
 }
 
 public enum BackResult
@@ -21,6 +22,7 @@ public static class ScreenFlow
         Screen.Ring => BackResult.GoToMenu,
         // Select step 2 -> step 1 is decided by CharacterSelectFlow.Back; this is the step-1 answer.
         Screen.CharacterSelect => BackResult.GoToMenu,
+        Screen.Licenses => BackResult.GoToMenu,
         _ => BackResult.QuitApp,
     };
 }

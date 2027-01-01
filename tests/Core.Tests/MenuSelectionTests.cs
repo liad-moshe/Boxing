@@ -12,6 +12,24 @@ public class MenuSelectionTests
     }
 
     [Fact]
+    public void New_OverThreeItems_StartsAtTheGivenIndex()
+    {
+        Assert.Equal(0, new MenuSelection(3).SelectedIndex);
+        var s = new MenuSelection(3, 1);
+        Assert.Equal(1, s.SelectedIndex);
+        s.MoveDown();
+        Assert.Equal(2, s.SelectedIndex);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(3)]
+    public void New_WithAStartIndexOutOfRange_Throws(int start)
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new MenuSelection(3, start));
+    }
+
+    [Fact]
     public void MoveDown_FromFirst_GoesToSecond()
     {
         var s = new MenuSelection(2);
