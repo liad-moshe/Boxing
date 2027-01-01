@@ -1,2 +1,3 @@
 - 2027-01-01 intake: route UI change (designer, developer, qa, kb-keeper); waiting at G1
 - 2027-01-01 game-designer: DONE — spec draft docs/specs/licenses-screen.md; waiting at G2
+- 2027-01-01 G2: approved by client; .NET third-party notices deferred to https://github.com/liad-moshe/Boxing/issues/59
