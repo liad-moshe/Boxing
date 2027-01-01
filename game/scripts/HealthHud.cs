@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Boxing.Core;
 using Godot;
 
@@ -35,11 +37,18 @@ public sealed class HealthHud
     /// <summary>The end text starts here, just below the "Counter!" line (slice F4 R5), so a Counter that ends the fight stays readable on a 648 px high window too.</summary>
     private const float EndTextTop = 262f;
 
+    /// <summary>The end text's size where the window is wide enough; a narrower window shrinks it (issue #57).</summary>
+    private const int EndTextFontSize = 56;
+
+    /// <summary>The room kept free on each side of the end text, enough for its outline.</summary>
+    private const float EndTextMargin = 16f;
+
     private const float BarY = 12f;
     private const float BarHeight = 16f;
     private const float ClockY = 4f;
 
     private readonly CanvasLayer _layer;
+    private float _endTextWindowWidth;
 
     public HealthHud(CanvasLayer layer)
     {
@@ -47,7 +56,7 @@ public sealed class HealthHud
         You = new HealthBarView(player: true);
         Cpu = new HealthBarView(player: false);
         Clock = FightController.MakeLabel("RoundClock", string.Empty, 36);
-        EndText = FightController.MakeLabel("EndText", string.Empty, 56);
+        EndText = FightController.MakeLabel("EndText", string.Empty, EndTextFontSize);
         EndText.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         EndText.OffsetTop = EndTextTop;
         EndText.VerticalAlignment = VerticalAlignment.Top;
@@ -90,7 +99,23 @@ public sealed class HealthHud
         Clock.Text = bout.ClockText ?? string.Empty;
         var lines = bout.EndLines;
         EndText.Visible = lines is not null;
-        EndText.Text = lines is null ? string.Empty : string.Join('\n', lines);
+        var text = lines is null ? string.Empty : string.Join('\n', lines);
+
+        // Measuring shapes the text, so it is done only when the text or the window width changes (a resize while it shows included).
+        if (lines is not null && (text != EndText.Text || width != _endTextWindowWidth))
+        {
+            FitEndText(lines, width);
+        }
+
+        EndText.Text = text;
+    }
+
+    private void FitEndText(IReadOnlyList<string> lines, float windowWidth)
+    {
+        _endTextWindowWidth = windowWidth;
+        var font = EndText.GetThemeFont("font");
+        var size = TextFit.FontSize(EndTextFontSize, windowWidth - (2 * EndTextMargin), fontSize => lines.Max(line => font.GetStringSize(line, fontSize: fontSize).X));
+        EndText.AddThemeFontSizeOverride("font_size", size);
     }
 
     private void SetVisible(bool visible)
